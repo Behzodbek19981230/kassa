@@ -18,6 +18,7 @@ import { buildCatalog, type CatalogProduct } from '@/pages/CatalogPage/catalog';
 import CatalogCartModal from '@/pages/CatalogPage/components/CatalogCartModal';
 import CatalogProductModal from '@/pages/CatalogPage/components/CatalogProductModal';
 import ProductCard from '@/pages/CatalogPage/components/ProductCard';
+import ProductGallery from '@/pages/CatalogPage/components/ProductGallery';
 import BlockedClientModal from '@/pages/PlaceOrderPage/components/BlockedClientModal';
 import ConfirmSaleModal from '@/pages/PlaceOrderPage/components/ConfirmSaleModal';
 import PayDebtModal from '@/pages/PlaceOrderPage/components/PayDebtModal';
@@ -45,6 +46,7 @@ export default function CatalogPage() {
 	const [blockedClient, setBlockedClient] = useState<Client | null>(null);
 	const loadedClients = useRef(new Map<string, Client>());
 	const [product, setProduct] = useState<CatalogProduct | null>(null);
+	const [galleryProduct, setGalleryProduct] = useState<CatalogProduct | null>(null);
 	const [checkout, setCheckout] = useState<'cart' | 'sale' | null>(null);
 
 	const [searchText, setSearchText] = useState('');
@@ -284,6 +286,7 @@ export default function CatalogPage() {
 									product={item}
 									inCart={item.variants.some((variant) => cartCounts.has(catalogCardId(variant)))}
 									onOpen={() => setProduct(item)}
+									onOpenImages={() => setGalleryProduct(item)}
 								/>
 							))}
 						</div>
@@ -319,6 +322,8 @@ export default function CatalogPage() {
 					cartCounts={cartCounts}
 				/>
 			)}
+
+			{galleryProduct && <ProductGallery product={galleryProduct} onClose={() => setGalleryProduct(null)} />}
 
 			{checkout === 'cart' && (
 				<CatalogCartModal

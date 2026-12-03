@@ -2,25 +2,33 @@ import { useState } from 'react';
 import { FaCheck, FaRegImage } from 'react-icons/fa';
 import { resolveMediaUrl } from '@/lib/media';
 import { formatNumber } from '@/lib/number';
+import { cn } from '@/lib/utils';
 import type { CatalogProduct } from '@/pages/CatalogPage/catalog';
 
 interface ProductCardProps {
 	product: CatalogProduct;
 	inCart: boolean;
 	onOpen: () => void;
+	onOpenImages: () => void;
 }
 
-export default function ProductCard({ product, inCart, onOpen }: ProductCardProps) {
+export default function ProductCard({ product, inCart, onOpen, onOpenImages }: ProductCardProps) {
 	const [failedSrc, setFailedSrc] = useState<string>();
 	const src = resolveMediaUrl(product.thumbnail);
 
+	const hasImages = product.variants.some((variant) => variant.image);
+
 	return (
-		<button
-			type='button'
-			onClick={onOpen}
-			className='flex cursor-pointer flex-col gap-2.5 rounded-xl border border-ca-border bg-ca-silver-light p-2.5 text-left transition-colors hover:border-ca-theme'
-		>
-			<div className='relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-[#e9edf2] text-[#6b7685]'>
+		<div className='relative flex flex-col rounded-xl border border-ca-border bg-ca-silver-light transition-colors hover:border-ca-theme'>
+			<button
+				type='button'
+				onClick={hasImages ? onOpenImages : onOpen}
+				aria-label={hasImages ? `${product.name} rasmlarini ko'rish` : product.name}
+				className={cn(
+					'm-2.5 mb-0 flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-[#e9edf2] text-[#6b7685]',
+					hasImages ? 'cursor-zoom-in' : 'cursor-pointer',
+				)}
+			>
 				{src && src !== failedSrc ? (
 					<img
 						src={src}
@@ -33,22 +41,26 @@ export default function ProductCard({ product, inCart, onOpen }: ProductCardProp
 				) : (
 					<FaRegImage className='text-4xl' />
 				)}
-				{inCart && (
-					<span className='absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-green-700 px-2 py-0.5 text-xs font-bold text-white'>
-						<FaCheck className='text-[10px]' /> Savatda
-					</span>
-				)}
-			</div>
-			<div className='flex min-w-0 flex-col gap-1 px-1 pb-1'>
-				<div className='text-base font-bold break-words text-ca-heading'>{product.name}</div>
-				<div className='text-sm text-ca-text'>{product.brandName}</div>
+			</button>
+			<button
+				type='button'
+				onClick={onOpen}
+				className='flex min-w-0 flex-1 cursor-pointer flex-col gap-1 px-3.5 pt-2.5 pb-3.5 text-left'
+			>
+				<span className='max-w-full text-base font-bold break-words text-ca-heading'>{product.name}</span>
+				<span className='text-sm text-ca-text'>{product.brandName}</span>
 				{product.sizesByType.map((line) => (
-					<div key={line.typeName} className='text-[13px] text-ca-text'>
+					<span key={line.typeName} className='text-[13px] text-ca-text'>
 						<span className='font-bold text-ca-heading'>{line.typeName}:</span>{' '}
 						{line.sizes.map((size) => formatNumber(size)).join(', ')}
-					</div>
+					</span>
 				))}
-			</div>
-		</button>
+			</button>
+			{inCart && (
+				<span className='pointer-events-none absolute top-[18px] left-[18px] inline-flex items-center gap-1 rounded-full bg-green-700 px-2 py-0.5 text-xs font-bold text-white'>
+					<FaCheck className='text-[10px]' /> Savatda
+				</span>
+			)}
+		</div>
 	);
 }

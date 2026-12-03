@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { warehouseImageService } from '@/services/warehouse-image/warehouse-image.service'
 import type { WarehouseImageListParams, WarehouseImageNumberChange } from '@/services/warehouse-image/warehouse-image.types'
 
@@ -13,6 +13,19 @@ export function useWarehouseImageListQuery(params?: WarehouseImageListParams) {
     queryFn: () => warehouseImageService.list(params),
     enabled: typeof params?.warehouse === 'number',
     placeholderData: (prev) => prev,
+  })
+}
+
+// The images of several product cards, in the order of the ids.
+export function useWarehouseImageListQueries(warehouseIds: number[]) {
+  return useQueries({
+    queries: warehouseIds.map((warehouse) => {
+      const params = { warehouse, limit: 100 }
+      return {
+        queryKey: warehouseImageKeys.list(params),
+        queryFn: () => warehouseImageService.list(params),
+      }
+    }),
   })
 }
 
