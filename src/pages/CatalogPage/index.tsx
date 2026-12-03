@@ -161,6 +161,7 @@ export default function CatalogPage() {
 		notify({ title: `Umumiy qarz: ${formatNumber(summary.total_debt, 2)} $` });
 		setCheckout(null);
 		setClientValue('');
+		navigate('/customer-order-history');
 	}
 
 	return (
