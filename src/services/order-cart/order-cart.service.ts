@@ -33,6 +33,10 @@ export const orderCartService = {
 		const { data } = await apiClient.put<OrderCartItem>(`/order-account-cart-draft/${id}/`, payload);
 		return data;
 	},
+	updateCount: async (id: number, count: number) => {
+		const { data } = await apiClient.patch<OrderCartItem>(`/order-account-cart-draft/${id}/`, { count });
+		return data;
+	},
 	remove: async (id: number) => {
 		await apiClient.delete(`/order-account-cart-draft/${id}/`);
 	},

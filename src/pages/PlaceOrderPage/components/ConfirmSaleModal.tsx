@@ -50,6 +50,7 @@ interface ConfirmSaleModalProps {
 	cartCount: number;
 	allSummDollar: number;
 	onConfirmed: (summary: ConfirmSaleSummary) => void;
+	cancelLabel?: string;
 }
 
 export default function ConfirmSaleModal({
@@ -60,6 +61,7 @@ export default function ConfirmSaleModal({
 	cartCount,
 	allSummDollar,
 	onConfirmed,
+	cancelLabel = 'Bekor qilish',
 }: ConfirmSaleModalProps) {
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
@@ -303,7 +305,7 @@ export default function ConfirmSaleModal({
 					</ModalBody>
 					<ModalFooter>
 						<Button type='button' variant='white' onClick={() => setOpen(false)}>
-							Bekor qilish
+							{cancelLabel}
 						</Button>
 						<Button type='submit' variant='danger' loading={confirmSaleMutation.isPending}>
 							<FaCashRegister className='mr-1.5' /> Sotishni tasdiqlash

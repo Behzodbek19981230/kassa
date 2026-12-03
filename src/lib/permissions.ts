@@ -165,6 +165,9 @@ export function usePermissions() {
 	const canDownloadOrderDebtPdf2 = isSuperAdmin || isAdmin;
 	const canDownloadOrderDebtPdf3 = roleKey != null && roleKey !== ROLE.SOTUVCHI && !isSkladXodim;
 
+	// "Katalog" (/catalog, ordering from product cards): any role that can place orders. TEMP (test): is_staff only.
+	const canViewCatalog = isStaff;
+
 	// "Kassa" (joriy kassa, harakatlar, topshirish, tarix): Super Admin + Admin. Cancelling a closing: Super Admin only.
 	// TEMP (test): is_staff only.
 	const canViewKassa = isStaff && (isSuperAdmin || isAdmin);
@@ -222,6 +225,7 @@ export function usePermissions() {
 		canViewClientDebtors,
 		canViewSoldHistory,
 		isStaff,
+		canViewCatalog,
 		canViewKassa,
 		canViewAllKassaTypes,
 		canViewPaymentCards,

@@ -16,6 +16,7 @@ import OrderAndDebtRoute from '@/components/auth/OrderAndDebtRoute';
 import ConsignorRoute from '@/components/auth/ConsignorRoute';
 import MyDebtRoute from '@/components/auth/MyDebtRoute';
 import ClientDebtorRoute from '@/components/auth/ClientDebtorRoute';
+import CatalogRoute from '@/components/auth/CatalogRoute';
 import KassaRoute from '@/components/auth/KassaRoute';
 import PaymentCardsRoute from '@/components/auth/PaymentCardsRoute';
 import UsersRoute from '@/components/auth/UsersRoute';
@@ -37,6 +38,7 @@ import PaymentCardPaymentsPage from '@/pages/system/PaymentCardPaymentsPage';
 import WarehousePage from '@/pages/WarehousePage';
 import WarehouseFormPage from '@/pages/WarehousePage/WarehouseFormPage';
 import WarehouseProductsPage from '@/pages/WarehouseProductsPage';
+import CatalogPage from '@/pages/CatalogPage';
 import PlaceOrderPage from '@/pages/PlaceOrderPage';
 import ImportPage from '@/pages/ImportPage';
 import CustomerOrderHistoryPage from '@/pages/CustomerOrderHistoryPage';
@@ -108,6 +110,10 @@ export default function App() {
 
 					<Route element={<WarehouseProductsRoute />}>
 						<Route path='warehouse-products' element={<WarehouseProductsPage />} />
+					</Route>
+					{/* "Katalog": for now only is_staff users (test). */}
+					<Route element={<CatalogRoute />}>
+						<Route path='catalog' element={<CatalogPage />} />
 					</Route>
 					<Route path='place-order' element={<PlaceOrderPage />} />
 					<Route element={<ImportRoute />}>

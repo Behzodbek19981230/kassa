@@ -163,6 +163,8 @@ export interface WarehouseAllListItem {
   count: number
   real_price: string
   image: string | null
+  /** 400px copy of `image`, for grids. */
+  thumbnail?: string | null
   is_active?: boolean
 }
 
@@ -200,6 +202,10 @@ export interface WarehouseAllListParams {
   brand?: number
   product_category?: number
   is_active?: boolean
+  /** true: only variants with stock; false: only those without. */
+  in_stock?: boolean
+  /** Matches the brand or product category name. */
+  search?: string
 }
 
 /** `warehouse/sklad-list/` — same shape as all-list, limited to one sklad's stock. */

@@ -4,6 +4,7 @@ export type SidebarIcon =
 	| 'dashboard'
 	| 'boxes'
 	| 'cart'
+	| 'catalog'
 	| 'history'
 	| 'balance-scale'
 	| 'chart-pie'
@@ -58,6 +59,8 @@ export interface SidebarMenuPermissions {
 	canViewSoldHistory: boolean;
 	/** Admin and Sklad Manager get "Hodimlar" as a top-level menu item (Super Admin has it under "Tizim boshqaruvi"). */
 	hasTopLevelUsersMenu: boolean;
+	/** "Katalog" menu (TEMP: is_staff only). */
+	canViewCatalog: boolean;
 	/** "Kassa" menu: Super Admin + Admin (TEMP: is_staff only). */
 	canViewKassa: boolean;
 	/** "Kassa > Umumiy holat" and the kassa type switcher: Super Admin + Admin. */

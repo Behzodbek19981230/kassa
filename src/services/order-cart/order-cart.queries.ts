@@ -15,10 +15,11 @@ const orderCartKeys = {
 };
 
 // Cart changes reserve/release stock, so the warehouse and per-sklad product counts change too.
+// Resolves once the cart itself is refetched.
 function invalidateCartAndStock(queryClient: QueryClient) {
-	queryClient.invalidateQueries({ queryKey: orderCartKeys.all });
 	queryClient.invalidateQueries({ queryKey: ['warehouse'] });
 	queryClient.invalidateQueries({ queryKey: ['sklad-products'] });
+	return queryClient.invalidateQueries({ queryKey: orderCartKeys.all });
 }
 
 export function useOrderCartListQuery(params?: OrderCartListParams, enabled = true) {
@@ -55,6 +56,15 @@ export function useUpdateOrderCartMutation() {
 		onSuccess: () => {
 			invalidateCartAndStock(queryClient);
 		},
+	});
+}
+
+export function useUpdateOrderCartCountMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ id, count }: { id: number; count: number }) => orderCartService.updateCount(id, count),
+		// Stays pending until the cart is refetched, so the next +/- click starts from the saved count.
+		onSuccess: () => invalidateCartAndStock(queryClient),
 	});
 }
 

@@ -68,6 +68,8 @@ interface ClientFormModalProps {
 	hideStatusFlags?: boolean;
 	/** Hides Qarz miqdori, Qarz limit and Keshbek; they are then not sent, so the server's defaults apply. */
 	hideDebtFields?: boolean;
+	/** Called with the new client after a successful create. */
+	onCreated?: (client: Client) => void;
 }
 
 function clientToFormValues(client: Client): ClientFormValues {
@@ -94,6 +96,7 @@ export default function ClientFormModal({
 	item,
 	hideStatusFlags = false,
 	hideDebtFields = false,
+	onCreated,
 }: ClientFormModalProps) {
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
@@ -213,8 +216,9 @@ export default function ClientFormModal({
 				await updateMutation.mutateAsync({ id: item.id, payload });
 				notify({ title: 'Mijoz yangilandi' });
 			} else {
-				await createMutation.mutateAsync(payload);
+				const created = await createMutation.mutateAsync(payload);
 				notify({ title: "Mijoz qo'shildi" });
+				onCreated?.(created);
 			}
 			setOpen(false);
 		} catch (err) {

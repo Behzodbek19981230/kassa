@@ -9,6 +9,8 @@ export const sidebarMenu: SidebarMenuItem[] = [
 		path: '/warehouse-products',
 		requiredPermission: 'canViewWarehouseProducts',
 	},
+	// TEMP (test): is_staff users only (see canViewCatalog).
+	{ id: 'catalog', icon: 'catalog', label: 'Katalog', path: '/catalog', requiredPermission: 'canViewCatalog' },
 	{ id: 'place-order', icon: 'cart', label: 'Buyurtma qilish', path: '/place-order' },
 	{
 		id: 'customer-order-history',
