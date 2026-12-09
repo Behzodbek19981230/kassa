@@ -58,7 +58,7 @@ export interface OrderAccountHistoryItem {
 	sum_dollar: string;
 	sum_cart: string;
 	sum_transfers: string;
-	/** The store card the card / transfer part went to. */
+	/** The store card the card part went to. */
 	payment_card?: number | null;
 	payment_card_detail?: Pick<PaymentCard, 'id' | 'name' | 'last4'> & Partial<Pick<PaymentCard, 'owner_name'>> | null;
 	cr_date: string;
@@ -159,7 +159,7 @@ export interface OrderAccountHistoryUpdateSalePayload {
 	sum_som: string | number;
 	sum_cart: string | number;
 	sum_transfers: string | number;
-	/** Required when `sum_cart` or `sum_transfers` is above 0, otherwise null. */
+	/** Required when `sum_cart` is above 0, otherwise null. */
 	payment_card: number | null;
 	zdacha_dollar?: string | number;
 	zdacha_sum?: string | number;
@@ -530,7 +530,7 @@ export interface PayDebtPayload {
 	sum_som: number;
 	summ_cart: number;
 	sum_transfers: number;
-	/** Required when `summ_cart` or `sum_transfers` is above 0, otherwise null. */
+	/** Required when `summ_cart` is above 0, otherwise null. */
 	payment_card: number | null;
 	exchange_rate: number;
 	discount_amount: number;

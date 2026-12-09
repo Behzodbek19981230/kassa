@@ -44,7 +44,7 @@ const confirmSaleFormSchema = z
 	payment_card: z.string(),
 	})
 	.superRefine((values, ctx) => {
-		if (needsPaymentCard(values.sum_cart, values.sum_transfers) && !values.payment_card) {
+		if (needsPaymentCard(values.sum_cart) && !values.payment_card) {
 			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
 		}
 	});
@@ -110,7 +110,7 @@ export default function ConfirmSaleModal({
 	const sumTransfers = watch('sum_transfers');
 	const zdachaDollar = watch('zdacha_dollar');
 	const zdachaSum = watch('zdacha_sum');
-	const paidByCard = needsPaymentCard(sumCart, sumTransfers);
+	const paidByCard = needsPaymentCard(sumCart);
 
 	// Som, card and transfer amounts are in so'm, so they are converted to dollars by the rate.
 	const somTotal = (Number(sumSom) || 0) + (Number(sumCart) || 0) + (Number(sumTransfers) || 0);
@@ -141,7 +141,7 @@ export default function ConfirmSaleModal({
 				sum_som: values.sum_som || '0',
 				sum_cart: values.sum_cart || '0',
 				sum_transfers: values.sum_transfers || '0',
-				payment_card: needsPaymentCard(values.sum_cart, values.sum_transfers) ? Number(values.payment_card) : null,
+				payment_card: needsPaymentCard(values.sum_cart) ? Number(values.payment_card) : null,
 				zdacha_dollar: values.zdacha_dollar || '0',
 				zdacha_sum: values.zdacha_sum || '0',
 				driver_info: values.driver_info?.trim(),

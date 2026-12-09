@@ -38,7 +38,7 @@ const payDebtFormSchema = z
 	payment_card: z.string(),
 	})
 	.superRefine((values, ctx) => {
-		if (needsPaymentCard(values.summ_cart, values.sum_transfers) && !values.payment_card) {
+		if (needsPaymentCard(values.summ_cart) && !values.payment_card) {
 			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
 		}
 	});
@@ -90,7 +90,7 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 	const discountAmount = watch('discount_amount');
 	const zdachaDollar = watch('zdacha_dollar');
 	const zdachaSum = watch('zdacha_sum');
-	const paidByCard = needsPaymentCard(summCart, sumTransfers);
+	const paidByCard = needsPaymentCard(summCart);
 
 	const somTotal = (Number(sumSom) || 0) + (Number(summCart) || 0) + (Number(sumTransfers) || 0);
 	// Change handed back to the client was not kept as payment, so it is taken off the total (same as the sale modal).
@@ -125,7 +125,7 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 				summ_dollar: Number(values.summ_dollar) || 0,
 				summ_cart: Number(values.summ_cart) || 0,
 				sum_transfers: Number(values.sum_transfers) || 0,
-				payment_card: needsPaymentCard(values.summ_cart, values.sum_transfers) ? Number(values.payment_card) : null,
+				payment_card: needsPaymentCard(values.summ_cart) ? Number(values.payment_card) : null,
 				zdacha_sum: Number(values.zdacha_sum) || 0,
 				zdacha_dollar: Number(values.zdacha_dollar) || 0,
 				all_summ_dollar: roundMoney(allSummDollar),
