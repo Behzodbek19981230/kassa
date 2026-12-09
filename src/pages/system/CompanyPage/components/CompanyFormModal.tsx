@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -19,6 +19,7 @@ import {
    Textarea,
    useNotification,
 } from '@/components/ui';
+import { resolveMediaUrl } from '@/lib/media';
 import { formatUzPhone, UZ_PHONE_REGEX } from '@/lib/phone';
 import { useCreateCompanyMutation, useUpdateCompanyMutation } from '@/services/company/company.queries';
 import type { Company, CompanyPayload } from '@/services/company/company.types';
@@ -27,10 +28,23 @@ import { regionService } from '@/services/region/region.service';
 
 import { getApiErrorMessage } from '@/lib/errors';
 
+/** The backend keeps these as strings of at most 255 characters. */
+const optionalText = z.string().trim().max(255, "255 ta belgidan oshmasligi kerak");
+
+/** An optional phone: empty, or a full "+998 XX XXX XX XX". */
+const optionalPhone = z
+   .string()
+   .refine((v) => v === '' || UZ_PHONE_REGEX.test(v), "Telefon raqami to'liq kiritilishi shart");
+
 const companyFormSchema = z.object({
    name: z.string().min(1, 'Nomi kiritilishi shart'),
+   firma_name: optionalText,
    code: z.string().min(1, 'Kodi kiritilishi shart'),
    phone: z.string().regex(UZ_PHONE_REGEX, "Telefon raqami to'liq kiritilishi shart"),
+   super_admin_name: optionalText,
+   super_admin_phone: optionalPhone,
+   admin_name: optionalText,
+   admin_phone: optionalPhone,
    region: z.string().min(1, 'Viloyat tanlanishi shart'),
    district: z.string().min(1, 'Tuman tanlanishi shart'),
    address: z.string().min(1, 'Manzil kiritilishi shart'),
@@ -51,13 +65,25 @@ interface CompanyFormModalProps {
    item?: Company;
 }
 
+/** An optional phone field: stays empty until a digit is typed, and goes back to empty when all digits are erased. */
+function toOptionalPhone(value: string) {
+   const digits = value.replace(/\D/g, '').replace(/^998/, '');
+   return digits ? formatUzPhone(value) : '';
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+   return (
+      <div className='mb-2 mt-4 text-[11px] font-semibold tracking-wide text-ca-theme uppercase first:mt-0'>
+         {children}
+      </div>
+   );
+}
+
 export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyFormModalProps) {
    const { notify } = useNotification();
    const [formError, setFormError] = useState('');
    const [logoFile, setLogoFile] = useState<File | null>(null);
-   const [logoPreview, setLogoPreview] = useState<string | null>(
-      import.meta.env.VITE_API_BASE_URL_WITHOUT_VERSION + (item?.logo ?? null),
-   );
+   const [logoPreview, setLogoPreview] = useState<string | undefined>(resolveMediaUrl(item?.logo));
 
    const {
       register,
@@ -72,8 +98,13 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
          mode === 'edit' && item
             ? {
                name: item.name,
+               firma_name: item.firma_name ?? '',
                code: item.code,
                phone: formatUzPhone(item.phone ?? ''),
+               super_admin_name: item.super_admin_name ?? '',
+               super_admin_phone: toOptionalPhone(item.super_admin_phone ?? ''),
+               admin_name: item.admin_name ?? '',
+               admin_phone: toOptionalPhone(item.admin_phone ?? ''),
                region: item.region ? String(item.region) : '',
                district: item.district ? String(item.district) : '',
                address: item.address,
@@ -86,8 +117,13 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
             }
             : {
                name: '',
+               firma_name: '',
                code: '',
                phone: '+998',
+               super_admin_name: '',
+               super_admin_phone: '',
+               admin_name: '',
+               admin_phone: '',
                region: '',
                district: '',
                address: '',
@@ -143,15 +179,20 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
    const handleLogoChange = (e: ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0] ?? null;
       setLogoFile(file);
-      setLogoPreview(file ? URL.createObjectURL(file) : (item?.logo ?? null));
+      setLogoPreview(file ? URL.createObjectURL(file) : resolveMediaUrl(item?.logo));
    };
 
    const onSubmit = handleSubmit(async (values) => {
       setFormError('');
       const payload: CompanyPayload = {
          name: values.name.trim(),
+         firma_name: values.firma_name,
          code: values.code.trim(),
          phone: values.phone.trim(),
+         super_admin_name: values.super_admin_name,
+         super_admin_phone: values.super_admin_phone,
+         admin_name: values.admin_name,
+         admin_phone: values.admin_phone,
          region: Number(values.region),
          district: Number(values.district),
          address: values.address.trim(),
@@ -177,9 +218,38 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
       }
    });
 
+   /** One responsible person: number badge, name and phone. */
+   const responsiblePerson = (index: number, nameKey: 'super_admin_name' | 'admin_name', phoneKey: 'super_admin_phone' | 'admin_phone') => (
+      <div className='mb-3 flex items-start gap-3'>
+         <div className='mt-7 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ca-theme/15 text-[11px] font-semibold text-ca-theme'>
+            {index}
+         </div>
+         <div className='grid flex-1 grid-cols-2 gap-3'>
+            <FormField label='Ism' error={errors[nameKey]?.message} horizontal={false} className='mb-0'>
+               <Input placeholder='Ism familiya' {...register(nameKey)} />
+            </FormField>
+            <FormField label='Telefon raqami' error={errors[phoneKey]?.message} horizontal={false} className='mb-0'>
+               <Controller
+                  name={phoneKey}
+                  control={control}
+                  render={({ field }) => (
+                     <Input
+                        inputMode='numeric'
+                        placeholder='+998 __ ___ __ __'
+                        value={field.value}
+                        onChange={(e) => field.onChange(toOptionalPhone(e.target.value))}
+                        onBlur={field.onBlur}
+                     />
+                  )}
+               />
+            </FormField>
+         </div>
+      </div>
+   );
+
    return (
       <Modal open={open} onOpenChange={setOpen}>
-         <ModalContent>
+         <ModalContent className='max-w-2xl'>
             <ModalHeader>
                <ModalTitle>{mode === 'edit' ? 'Tashkilotni tahrirlash' : "Tashkilot qo'shish"}</ModalTitle>
             </ModalHeader>
@@ -190,63 +260,60 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                         {formError}
                      </div>
                   )}
+
+                  <SectionTitle>Asosiy ma'lumotlar</SectionTitle>
                   <FormField label='Logo' horizontal={false} className='mb-3'>
                      <div className='flex items-center gap-3'>
-                        {logoPreview && (
-                           <img src={logoPreview} alt='Logo' className='h-12 w-12 rounded object-contain' />
+                        {logoPreview ? (
+                           <img
+                              src={logoPreview}
+                              alt='Logo'
+                              className='h-14 w-14 rounded-lg border border-ca-border object-contain'
+                           />
+                        ) : (
+                           <div className='flex h-14 w-14 items-center justify-center rounded-lg border border-ca-border bg-ca-silver text-[11px] text-ca-text'>
+                              Logo
+                           </div>
                         )}
                         <input type='file' accept='image/*' onChange={handleLogoChange} className='text-xs' />
                      </div>
                   </FormField>
                   <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField
-                        label='Nomi'
-                        error={errors.name?.message}
-                        required
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                     <FormField label='Nomi' error={errors.name?.message} required horizontal={false} className='mb-0'>
                         <Input {...register('name')} />
                      </FormField>
-                     <FormField
-                        label='Kodi'
-                        error={errors.code?.message}
-                        required
-                        horizontal={false}
-                        className='mb-0'
-                     >
-                        <Input {...register('code')} />
+                     <FormField label='Firma nomi' error={errors.firma_name?.message} horizontal={false} className='mb-0'>
+                        <Input placeholder='Masalan: Elegant Chinni MChJ' {...register('firma_name')} />
                      </FormField>
                   </div>
-                  <FormField
-                     label='Telefon'
-                     error={errors.phone?.message}
-                     required
-                     horizontal={false}
-                     className='mb-3'
-                  >
-                     <Controller
-                        name='phone'
-                        control={control}
-                        render={({ field }) => (
-                           <Input
-                              inputMode='numeric'
-                              placeholder='+998 XX XXX XX XX'
-                              value={field.value}
-                              onChange={(e) => field.onChange(formatUzPhone(e.target.value))}
-                              onBlur={field.onBlur}
-                           />
-                        )}
-                     />
-                  </FormField>
                   <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField
-                        label='Viloyat'
-                        error={errors.region?.message}
-                        required
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                     <FormField label='Kodi' error={errors.code?.message} required horizontal={false} className='mb-0'>
+                        <Input {...register('code')} />
+                     </FormField>
+                     <FormField label='Telefon' error={errors.phone?.message} required horizontal={false} className='mb-0'>
+                        <Controller
+                           name='phone'
+                           control={control}
+                           render={({ field }) => (
+                              <Input
+                                 inputMode='numeric'
+                                 placeholder='+998 XX XXX XX XX'
+                                 value={field.value}
+                                 onChange={(e) => field.onChange(formatUzPhone(e.target.value))}
+                                 onBlur={field.onBlur}
+                              />
+                           )}
+                        />
+                     </FormField>
+                  </div>
+
+                  <SectionTitle>Mas'ul shaxslar</SectionTitle>
+                  {responsiblePerson(1, 'super_admin_name', 'super_admin_phone')}
+                  {responsiblePerson(2, 'admin_name', 'admin_phone')}
+
+                  <SectionTitle>Manzil</SectionTitle>
+                  <div className='mb-3 grid grid-cols-2 gap-3'>
+                     <FormField label='Viloyat' error={errors.region?.message} required horizontal={false} className='mb-0'>
                         <Controller
                            name='region'
                            control={control}
@@ -263,13 +330,7 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                            )}
                         />
                      </FormField>
-                     <FormField
-                        label='Tuman'
-                        error={errors.district?.message}
-                        required
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                     <FormField label='Tuman' error={errors.district?.message} required horizontal={false} className='mb-0'>
                         <Controller
                            name='district'
                            control={control}
@@ -288,75 +349,49 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                         />
                      </FormField>
                   </div>
-                  <FormField
-                     label='Manzil'
-                     error={errors.address?.message}
-                     required
-                     horizontal={false}
-                     className='mb-3'
-                  >
+                  <FormField label='Manzil' error={errors.address?.message} required horizontal={false} className='mb-3'>
                      <Textarea rows={2} {...register('address')} />
                   </FormField>
+
+                  <SectionTitle>Ijtimoiy tarmoqlar</SectionTitle>
                   <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField
-                        label='Telegram bot'
-                        error={errors.telegram_bot_username?.message}
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                     <FormField label='Telegram bot' error={errors.telegram_bot_username?.message} horizontal={false} className='mb-0'>
                         <Input placeholder='@username' {...register('telegram_bot_username')} />
                      </FormField>
-                     <FormField
-                        label='Telegram kanal'
-                        error={errors.telegram_channel_url?.message}
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                     <FormField label='Telegram kanal' error={errors.telegram_channel_url?.message} horizontal={false} className='mb-0'>
                         <Input placeholder='https://t.me/...' {...register('telegram_channel_url')} />
                      </FormField>
                   </div>
-                  <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField
-                        label='Instagram'
-                        error={errors.instagram_url?.message}
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                  <div className='mb-4 grid grid-cols-2 gap-3'>
+                     <FormField label='Instagram' error={errors.instagram_url?.message} horizontal={false} className='mb-0'>
                         <Input placeholder='https://instagram.com/...' {...register('instagram_url')} />
                      </FormField>
-                     <FormField
-                        label='YouTube'
-                        error={errors.youtube_url?.message}
-                        horizontal={false}
-                        className='mb-0'
-                     >
+                     <FormField label='YouTube' error={errors.youtube_url?.message} horizontal={false} className='mb-0'>
                         <Input placeholder='https://youtube.com/...' {...register('youtube_url')} />
                      </FormField>
                   </div>
-                  <Controller
-                     name='active'
-                     control={control}
-                     render={({ field }) => (
-                        <Checkbox
-                           inline
-                           label='Faol'
-                           checked={field.value}
-                           onCheckedChange={(v) => field.onChange(!!v)}
-                        />
-                     )}
-                  />
-                  <Controller
-                     name='is_logistika'
-                     control={control}
-                     render={({ field }) => (
-                        <Checkbox
-                           inline
-                           label='Logistika'
-                           checked={field.value}
-                           onCheckedChange={(v) => field.onChange(!!v)}
-                        />
-                     )}
-                  />
+
+                  <div className='flex items-center gap-6'>
+                     <Controller
+                        name='active'
+                        control={control}
+                        render={({ field }) => (
+                           <Checkbox inline label='Faol' checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
+                        )}
+                     />
+                     <Controller
+                        name='is_logistika'
+                        control={control}
+                        render={({ field }) => (
+                           <Checkbox
+                              inline
+                              label='Logistika'
+                              checked={field.value}
+                              onCheckedChange={(v) => field.onChange(!!v)}
+                           />
+                        )}
+                     />
+                  </div>
                </ModalBody>
                <ModalFooter>
                   <Button type='button' variant='white' onClick={() => setOpen(false)}>

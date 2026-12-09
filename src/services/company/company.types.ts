@@ -20,6 +20,13 @@ export interface Company {
   telegram_channel_url: string | null
   instagram_url: string | null
   youtube_url: string | null
+  /** Legal (firm) name, e.g. "Elegant Chinni MChJ". */
+  firma_name?: string | null
+  /** Responsible people ("Mas'ul shaxslar"): 1 = super_admin_*, 2 = admin_*. All optional. */
+  super_admin_name?: string | null
+  super_admin_phone?: string | null
+  admin_name?: string | null
+  admin_phone?: string | null
 }
 
 export interface CompanyPayload {
@@ -35,6 +42,11 @@ export interface CompanyPayload {
   telegram_channel_url?: string
   instagram_url?: string
   youtube_url?: string
+  firma_name?: string
+  super_admin_name?: string
+  super_admin_phone?: string
+  admin_name?: string
+  admin_phone?: string
 }
 
 export type CompanyListParams = ListParams

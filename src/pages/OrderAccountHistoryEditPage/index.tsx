@@ -24,8 +24,11 @@ import {
 import type { OrderAccountHistoryUpdateSaleItemPayload } from '@/services/order-account-history/order-account-history.types';
 import { useProductAccountHistoryListQuery } from '@/services/product-account-history/product-account-history.queries';
 import { formatDate } from '@/lib/date';
+import PaymentCardSelect from '@/components/PaymentCardSelect';
+import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 
-const editOrderFormSchema = z.object({
+const editOrderFormSchema = z
+   .object({
    date: z.string().min(1, 'Sana kiritilishi shart'),
    exchange_rate: z.string().min(1, 'Dollar kursini kiriting'),
    discount_amount: z.string().optional(),
@@ -39,7 +42,13 @@ const editOrderFormSchema = z.object({
    order_commit: z.string().trim().min(1, 'Izoh kiritilishi shart'),
    order_account_status: z.boolean(),
    fast_order: z.boolean(),
-});
+   payment_card: z.string(),
+   })
+   .superRefine((values, ctx) => {
+      if (needsPaymentCard(values.sum_cart, values.sum_transfers) && !values.payment_card) {
+         ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
+      }
+   });
 
 type EditOrderFormValues = z.infer<typeof editOrderFormSchema>;
 
@@ -187,9 +196,12 @@ export default function OrderAccountHistoryEditPage() {
             order_commit: item.order_commit ?? '',
             order_account_status: Boolean(item.order_account_status),
             fast_order: Boolean(item.fast_order),
+            payment_card: item.payment_card ? String(item.payment_card) : '',
          }
          : undefined,
    });
+
+   const paidByCard = needsPaymentCard(watch('sum_cart'), watch('sum_transfers'));
 
    // Som, card and transfer amounts are in so'm, so they are converted to dollars by the rate.
    const rate = Number(watch('exchange_rate')) || 0;
@@ -251,6 +263,7 @@ export default function OrderAccountHistoryEditPage() {
                sum_som: values.sum_som || '0',
                sum_cart: values.sum_cart || '0',
                sum_transfers: values.sum_transfers || '0',
+               payment_card: needsPaymentCard(values.sum_cart, values.sum_transfers) ? Number(values.payment_card) : null,
                driver_info: values.driver_info?.trim(),
                comment: values.order_commit?.trim(),
                // Only a Super Admin may confirm, and a confirmed order stays confirmed.
@@ -439,6 +452,29 @@ export default function OrderAccountHistoryEditPage() {
                      />
                   </FormField>
                </div>
+
+               {paidByCard && (
+                  <FormField
+                     label='Karta'
+                     error={errors.payment_card?.message}
+                     required
+                     horizontal={false}
+                     className='mb-4'
+                  >
+                     <Controller
+                        name='payment_card'
+                        control={control}
+                        render={({ field }) => (
+                           <PaymentCardSelect
+                              value={field.value}
+                              onChange={field.onChange}
+                              savedCardId={item?.payment_card}
+                              savedCardDetail={item?.payment_card_detail}
+                           />
+                        )}
+                     />
+                  </FormField>
+               )}
 
                <div className='mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3'>
                   <FormField label='Qaytim ($)' horizontal={false} className='mb-0'>

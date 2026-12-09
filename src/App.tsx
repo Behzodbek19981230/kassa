@@ -211,7 +211,7 @@ export default function App() {
 
 					{/* System management ("Tizim boshqaruvi") is Super Admin only. */}
 					<Route element={<SuperAdminRoute />}>
-						{/* "Do'kon kartalari": for now only is_staff users (test). */}
+						{/* "Do'kon kartalari": Super Admin only. */}
 						<Route element={<PaymentCardsRoute />}>
 							<Route path='system/payment-cards' element={<PaymentCardPage />} />
 							<Route path='system/payment-cards/:id/payments' element={<PaymentCardPaymentsPage />} />

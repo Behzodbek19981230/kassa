@@ -15,9 +15,9 @@ const columnHelper = createColumnHelper<ExpenseType>();
 
 export default function ExpenseTypesTab() {
 	const { canWrite: canWriteCompany } = useCurrentCompany();
-	const { canManageExpenseTypes } = usePermissions();
-	// Every role may read the types; add / edit / delete are Super Admin only.
-	const canWrite = canWriteCompany && canManageExpenseTypes;
+	const { canAddExpenseTypes, canEditExpenseType } = usePermissions();
+	// Every role may read the types; only Super Admin may add, and edit / delete only their own types added today.
+	const canWrite = canWriteCompany && canAddExpenseTypes;
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -44,9 +44,10 @@ export default function ExpenseTypesTab() {
 			enableSorting: false,
 			enableColumnFilter: false,
 			size: 150,
-			cell: ({ row }) => (
-				<div className='flex justify-end gap-1'>
-					{canWrite && (
+			cell: ({ row }) =>
+				canWrite &&
+				canEditExpenseType(row.original) && (
+					<div className='flex justify-end gap-1'>
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
@@ -56,8 +57,6 @@ export default function ExpenseTypesTab() {
 							dialog={ExpenseTypeFormModal}
 							dialogProps={{ mode: 'edit' as const, item: row.original }}
 						/>
-					)}
-					{canWrite && (
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
@@ -67,14 +66,13 @@ export default function ExpenseTypesTab() {
 							dialog={DeleteExpenseTypeModal}
 							dialogProps={{ item: row.original }}
 						/>
-					)}
-				</div>
-			),
+					</div>
+				),
 		}),
 	];
 
 	// "Harakatlar" only holds edit / delete, so roles that may only read lose the whole column.
-	const columns = canManageExpenseTypes ? allColumns : allColumns.filter((c) => c.id !== 'actions');
+	const columns = canAddExpenseTypes ? allColumns : allColumns.filter((c) => c.id !== 'actions');
 
 	return (
 		<Panel

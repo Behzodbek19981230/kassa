@@ -16,13 +16,16 @@ import {
 	PriceInput,
 	useNotification,
 } from '@/components/ui';
+import PaymentCardSelect from '@/components/PaymentCardSelect';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber, roundMoney } from '@/lib/number';
 import { useClientQuery } from '@/services/client/client.queries';
 import { useCurrentCompany } from '@/lib/company';
 import { usePayDebtMutation } from '@/services/order-account-history/order-account-history.queries';
+import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 
-const payDebtFormSchema = z.object({
+const payDebtFormSchema = z
+	.object({
 	date: z.string().min(1, 'Sana kiritilishi shart'),
 	text: z.string().optional(),
 	discount_amount: z.string().optional(),
@@ -32,7 +35,13 @@ const payDebtFormSchema = z.object({
 	sum_transfers: z.string().trim().min(1, 'Summa transfer kiritilishi shart'),
 	zdacha_sum: z.string().optional(),
 	zdacha_dollar: z.string().optional(),
-});
+	payment_card: z.string(),
+	})
+	.superRefine((values, ctx) => {
+		if (needsPaymentCard(values.summ_cart, values.sum_transfers) && !values.payment_card) {
+			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
+		}
+	});
 
 type PayDebtFormValues = z.infer<typeof payDebtFormSchema>;
 
@@ -70,6 +79,7 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 			sum_transfers: '',
 			zdacha_sum: '0',
 			zdacha_dollar: '0',
+			payment_card: '',
 		},
 	});
 
@@ -80,6 +90,7 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 	const discountAmount = watch('discount_amount');
 	const zdachaDollar = watch('zdacha_dollar');
 	const zdachaSum = watch('zdacha_sum');
+	const paidByCard = needsPaymentCard(summCart, sumTransfers);
 
 	const somTotal = (Number(sumSom) || 0) + (Number(summCart) || 0) + (Number(sumTransfers) || 0);
 	// Change handed back to the client was not kept as payment, so it is taken off the total (same as the sale modal).
@@ -114,6 +125,7 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 				summ_dollar: Number(values.summ_dollar) || 0,
 				summ_cart: Number(values.summ_cart) || 0,
 				sum_transfers: Number(values.sum_transfers) || 0,
+				payment_card: needsPaymentCard(values.summ_cart, values.sum_transfers) ? Number(values.payment_card) : null,
 				zdacha_sum: Number(values.zdacha_sum) || 0,
 				zdacha_dollar: Number(values.zdacha_dollar) || 0,
 				all_summ_dollar: roundMoney(allSummDollar),
@@ -211,6 +223,18 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 								/>
 							</FormField>
 						</div>
+
+						{paidByCard && (
+							<FormField label='Karta' error={errors.payment_card?.message} required horizontal={false} className='mb-3'>
+								<Controller
+									name='payment_card'
+									control={control}
+									render={({ field }) => (
+										<PaymentCardSelect value={field.value} onChange={field.onChange} />
+									)}
+								/>
+							</FormField>
+						)}
 
 						<div className='mb-3 grid grid-cols-2 gap-3'>
 							<FormField label='Qaytim ($)' horizontal={false} className='mb-0'>

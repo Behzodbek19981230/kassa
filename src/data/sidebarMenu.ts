@@ -171,7 +171,7 @@ export const sidebarMenu: SidebarMenuItem[] = [
 				requiredPermission: 'canViewLogistika',
 			},
 			{
-				// TEMP (test): is_staff users only (see canViewPaymentCards).
+				// Super Admin only (see canViewPaymentCards).
 				id: 'payment-cards',
 				icon: 'credit-card',
 				label: "Do'kon kartalari",

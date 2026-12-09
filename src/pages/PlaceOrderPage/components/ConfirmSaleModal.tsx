@@ -24,8 +24,11 @@ import { formatNumber, roundMoney } from '@/lib/number';
 import { useConfirmSaleMutation } from '@/services/order-cart/order-cart.queries';
 import type { ConfirmSaleSummary } from '@/services/order-cart/order-cart.types';
 import { useCurrentCompany } from '@/lib/company';
+import PaymentCardSelect from '@/components/PaymentCardSelect';
+import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 
-const confirmSaleFormSchema = z.object({
+const confirmSaleFormSchema = z
+	.object({
 	date: z.string().min(1, 'Sana kiritilishi shart'),
 	discount_amount: z.string().optional(),
 	sum_dollar: z.string().trim().min(1, "To'langan summa ($) kiritilishi shart"),
@@ -38,7 +41,13 @@ const confirmSaleFormSchema = z.object({
 	comment: z.string().optional(),
 	order_account_status: z.boolean(),
 	fast_order: z.boolean(),
-});
+	payment_card: z.string(),
+	})
+	.superRefine((values, ctx) => {
+		if (needsPaymentCard(values.sum_cart, values.sum_transfers) && !values.payment_card) {
+			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
+		}
+	});
 
 type ConfirmSaleFormValues = z.infer<typeof confirmSaleFormSchema>;
 
@@ -90,6 +99,7 @@ export default function ConfirmSaleModal({
 			comment: '',
 			order_account_status: true,
 			fast_order: false,
+			payment_card: '',
 		},
 	});
 
@@ -100,6 +110,7 @@ export default function ConfirmSaleModal({
 	const sumTransfers = watch('sum_transfers');
 	const zdachaDollar = watch('zdacha_dollar');
 	const zdachaSum = watch('zdacha_sum');
+	const paidByCard = needsPaymentCard(sumCart, sumTransfers);
 
 	// Som, card and transfer amounts are in so'm, so they are converted to dollars by the rate.
 	const somTotal = (Number(sumSom) || 0) + (Number(sumCart) || 0) + (Number(sumTransfers) || 0);
@@ -130,6 +141,7 @@ export default function ConfirmSaleModal({
 				sum_som: values.sum_som || '0',
 				sum_cart: values.sum_cart || '0',
 				sum_transfers: values.sum_transfers || '0',
+				payment_card: needsPaymentCard(values.sum_cart, values.sum_transfers) ? Number(values.payment_card) : null,
 				zdacha_dollar: values.zdacha_dollar || '0',
 				zdacha_sum: values.zdacha_sum || '0',
 				driver_info: values.driver_info?.trim(),
@@ -250,6 +262,18 @@ export default function ConfirmSaleModal({
 								/>
 							</FormField>
 						</div>
+
+						{paidByCard && (
+							<FormField label='Karta' error={errors.payment_card?.message} required horizontal={false} className='mb-3'>
+								<Controller
+									name='payment_card'
+									control={control}
+									render={({ field }) => (
+										<PaymentCardSelect value={field.value} onChange={field.onChange} />
+									)}
+								/>
+							</FormField>
+						)}
 
 						<div className='mb-3 grid grid-cols-2 gap-3'>
 							<FormField label='Qaytim ($)' horizontal={false} className='mb-0'>

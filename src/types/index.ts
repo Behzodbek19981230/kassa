@@ -65,7 +65,7 @@ export interface SidebarMenuPermissions {
 	canViewKassa: boolean;
 	/** "Kassa > Umumiy holat" and the kassa type switcher: Super Admin + Admin. */
 	canViewAllKassaTypes: boolean;
-	/** "Do'kon kartalari": Super Admin (TEMP: is_staff only). */
+	/** "Do'kon kartalari": Super Admin only. */
 	canViewPaymentCards: boolean;
 	/** True for the Manager role, which only gets a trimmed-down "Tizim boshqaruvi"/"Sozlamalar". */
 	isManager: boolean;

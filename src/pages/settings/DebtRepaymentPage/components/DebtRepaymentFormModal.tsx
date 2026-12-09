@@ -29,8 +29,11 @@ import {
 } from '@/services/debt-repayment/debt-repayment.queries';
 import type { DebtRepayment, DebtRepaymentPayload } from '@/services/debt-repayment/debt-repayment.types';
 import { getApiErrorMessage } from '@/lib/errors';
+import PaymentCardSelect from '@/components/PaymentCardSelect';
+import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 
-const debtRepaymentFormSchema = z.object({
+const debtRepaymentFormSchema = z
+	.object({
 	client: z.string().min(1, 'Mijoz tanlanishi shart'),
 	date: z.string().min(1, 'Sana kiritilishi shart'),
 	text: z.string().optional(),
@@ -43,7 +46,13 @@ const debtRepaymentFormSchema = z.object({
 	zdacha_sum: z.string().optional(),
 	zdacha_dollar: z.string().optional(),
 	all_summ_dollar: z.string().min(1, 'Umumiy summa kiritilishi shart'),
-});
+	payment_card: z.string(),
+	})
+	.superRefine((values, ctx) => {
+		if (needsPaymentCard(values.summ_cart, values.sum_transfers) && !values.payment_card) {
+			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
+		}
+	});
 
 type DebtRepaymentFormValues = z.infer<typeof debtRepaymentFormSchema>;
 
@@ -73,6 +82,7 @@ function toFormValues(item: DebtRepayment): DebtRepaymentFormValues {
 		zdacha_sum: String(item.zdacha_sum),
 		zdacha_dollar: String(item.zdacha_dollar),
 		all_summ_dollar: String(item.all_summ_dollar),
+		payment_card: item.payment_card ? String(item.payment_card) : '',
 	};
 }
 
@@ -118,6 +128,7 @@ export default function DebtRepaymentFormModal({
 						zdacha_sum: '0',
 						zdacha_dollar: '0',
 						all_summ_dollar: '',
+						payment_card: '',
 					},
 	});
 
@@ -146,6 +157,7 @@ export default function DebtRepaymentFormModal({
 	const exchangeRate = watch('exchange_rate');
 	const zdachaSum = watch('zdacha_sum');
 	const zdachaDollar = watch('zdacha_dollar');
+	const paidByCard = needsPaymentCard(summCart, sumTransfers);
 
 	useEffect(() => {
 		const rate = Number(exchangeRate) || 0;
@@ -191,6 +203,7 @@ export default function DebtRepaymentFormModal({
 			summ_dollar: Number(values.summ_dollar) || 0,
 			summ_cart: Number(values.summ_cart) || 0,
 			sum_transfers: Number(values.sum_transfers) || 0,
+			payment_card: needsPaymentCard(values.summ_cart, values.sum_transfers) ? Number(values.payment_card) : null,
 			zdacha_sum: Number(values.zdacha_sum) || 0,
 			zdacha_dollar: Number(values.zdacha_dollar) || 0,
 			all_summ_dollar: allSummDollar,
@@ -335,6 +348,22 @@ export default function DebtRepaymentFormModal({
 								/>
 							</FormField>
 						</div>
+						{paidByCard && (
+							<FormField label='Karta' error={errors.payment_card?.message} required horizontal={false} className='mb-3'>
+								<Controller
+									name='payment_card'
+									control={control}
+									render={({ field }) => (
+										<PaymentCardSelect
+											value={field.value}
+											onChange={field.onChange}
+											savedCardId={currentItem?.payment_card}
+											savedCardDetail={currentItem?.payment_card_detail}
+										/>
+									)}
+								/>
+							</FormField>
+						)}
 						<div className='mb-3 grid grid-cols-2 gap-3'>
 							<FormField label="Qaytim (so'mda)" horizontal={false} className='mb-0'>
 								<Controller

@@ -6,6 +6,7 @@ import {
    FaMapMarkerAlt,
    FaPhone,
    FaTelegramPlane,
+   FaUser,
    FaYoutube,
 } from 'react-icons/fa';
 import { Badge, Button, buttonProps, Panel, Skeleton, Tooltip } from '@/components/ui';
@@ -16,7 +17,9 @@ import { resolveMediaUrl } from '@/lib/media';
 import CompanyFormModal from '@/pages/system/CompanyPage/components/CompanyFormModal';
 import { useCompanyQuery } from '@/services/company/company.queries';
 
-function InfoItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+/** One labelled fact with a round icon; an empty value hides the whole item. */
+function InfoItem({ icon, label, value }: { icon: React.ReactNode; label: string; value?: string | null }) {
+   if (!value?.trim()) return null;
    return (
       <div className='flex items-start gap-3'>
          <div className='mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ca-theme/10 text-ca-theme'>
@@ -27,6 +30,21 @@ function InfoItem({ icon, label, value }: { icon: React.ReactNode; label: string
             <div className='text-sm wrap-break-word whitespace-pre-line font-semibold text-ca-heading'>
                <span>{value}</span>
             </div>
+         </div>
+      </div>
+   );
+}
+
+/** A responsible person: name in bold, phone under it; whichever is empty is left out. */
+function PersonItem({ name, phone }: { name?: string | null; phone?: string | null }) {
+   return (
+      <div className='flex items-start gap-3'>
+         <div className='mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ca-theme/10 text-ca-theme'>
+            <FaUser />
+         </div>
+         <div className='min-w-0'>
+            {name?.trim() && <div className='text-sm font-semibold wrap-break-word text-ca-heading'>{name}</div>}
+            {phone?.trim() && <div className='text-xs text-ca-text'>{phone}</div>}
          </div>
       </div>
    );
@@ -69,7 +87,11 @@ export default function AboutPage() {
    const telegramUsername = company?.telegram_bot_username?.replace(/^@/, '');
    const hasSocialLinks =
       !!telegramUsername || !!company?.telegram_channel_url || !!company?.instagram_url || !!company?.youtube_url;
-   console.log(location);
+   // "Mas'ul shaxslar": the name is the heading, the phone sits under it; a person with neither is hidden.
+   const responsiblePeople = [
+      { name: company?.super_admin_name, phone: company?.super_admin_phone },
+      { name: company?.admin_name, phone: company?.admin_phone },
+   ].filter((p) => p.name?.trim() || p.phone?.trim());
 
    return (
       <>
@@ -110,7 +132,7 @@ export default function AboutPage() {
             ) : !company ? (
                <div className='py-10 text-center text-ca-text'>Tashkilot topilmadi</div>
             ) : (
-               <div className='max-w-3xl'>
+               <div className='max-w-5xl'>
                   <div className='flex flex-col gap-5 sm:flex-row sm:items-start'>
                      {company.logo ? (
                         <img
@@ -126,11 +148,17 @@ export default function AboutPage() {
 
                      <div className='min-w-0 flex-1'>
                         <div className='text-xl font-semibold '>{company.name}</div>
+                        {company.firma_name?.trim() && (
+                           <div className='mt-1 text-sm text-ca-text'>
+                              Firma: <span className='font-semibold text-ca-heading'>{company.firma_name}</span>
+                           </div>
+                        )}
                         <div className='mt-1.5 flex flex-wrap items-center gap-2'>
                            {company.code && <span className='text-xs text-ca-text'>Kod: {company.code}</span>}
                            <Badge variant={company.is_active ? 'success' : 'danger'}>
                               {company.is_active ? 'Faol' : 'Nofaol'}
                            </Badge>
+                           {company.is_logistika && <Badge variant='inverse'>Logistika</Badge>}
                         </div>
 
                         {hasSocialLinks && (
@@ -164,14 +192,18 @@ export default function AboutPage() {
                      </div>
                   </div>
 
-                  <div className='mt-6 grid grid-cols-1 gap-x-6 gap-y-5 border-t border-ca-border pt-5 sm:grid-cols-2'>
-                     {company && <InfoItem icon={<FaPhone />} label='Telefon' value={company.phone} />}
-
+                  <div className='mt-6 grid grid-cols-1 gap-x-6 gap-y-5 border-t border-ca-border pt-5 sm:grid-cols-2 lg:grid-cols-4'>
+                     <InfoItem icon={<FaPhone />} label='Telefon' value={company.phone} />
+                     {responsiblePeople.map((person, i) => (
+                        <PersonItem key={i} name={person.name} phone={person.phone} />
+                     ))}
                      <InfoItem icon={<FaMapMarkerAlt />} label='Hudud' value={location} />
-                     <div className='sm:col-span-2'>
-                        <InfoItem icon={<FaMapMarkerAlt />} label='Manzil' value={company?.address || '—'} />
-                     </div>
                   </div>
+                  {company.address?.trim() && (
+                     <div className='mt-5'>
+                        <InfoItem icon={<FaBuilding />} label='Manzil' value={company.address} />
+                     </div>
+                  )}
                </div>
             )}
          </Panel>

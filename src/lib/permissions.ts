@@ -33,6 +33,15 @@ function toIsoDay(value: string | null | undefined) {
 	return match ? `${match[3]}-${match[2]}-${match[1]}` : value.slice(0, 10);
 }
 
+/** The Tashkent calendar day ("2026-12-09") of an API datetime; a plain date is returned as it is. */
+function tashkentDay(value: string | null | undefined) {
+	if (!value) return '';
+	if (!value.includes('T')) return toIsoDay(value);
+	const time = new Date(value).getTime();
+	if (Number.isNaN(time)) return toIsoDay(value);
+	return new Date(time + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 export function usePermissions() {
 	const { data: userInfo } = useUserInfoQuery();
 	const roleKey = userInfo?.roles?.key ?? null;
@@ -159,13 +168,18 @@ export function usePermissions() {
 	// "Xarajatlar" (/system/expenses): Super Admin sees every expense; every other role (Admin, Manager,
 	// Sklad Manager, ...) only the ones they wrote themselves.
 	const canViewAllExpenses = isSuperAdmin;
-	// Edit / delete an expense: only its author. Super Admin on any day; everyone else only on the day it is dated.
+	// Edit / delete an expense: every role, Super Admin included, only their own and only on the day it is dated.
 	function canEditExpense(item: { created_by?: number | null; date_cr?: string | null }) {
 		if (currentUserId == null || item.created_by !== currentUserId) return false;
-		return isSuperAdmin || toIsoDay(item.date_cr) === todayTashkent();
+		return toIsoDay(item.date_cr) === todayTashkent();
 	}
-	// "Xarajat turi": every role may read; add / edit / delete are Super Admin only.
-	const canManageExpenseTypes = isSuperAdmin;
+	// "Xarajat turi": every role may read; only Super Admin may add, and edit / delete only the types
+	// they added themselves, on the day they added them.
+	const canAddExpenseTypes = isSuperAdmin;
+	function canEditExpenseType(item: { created_by?: number | null; created_time?: string | null }) {
+		if (!isSuperAdmin || currentUserId == null || item.created_by !== currentUserId) return false;
+		return tashkentDay(item.created_time) === todayTashkent();
+	}
 
 	// "Buyurtmalar va qarzlar" menu + page: every role except Sotuvchi and Sklad xodim (hidden until the role is known).
 	const canViewOrderAndDebt = roleKey != null && roleKey !== ROLE.SOTUVCHI && !isSkladXodim;
@@ -185,8 +199,8 @@ export function usePermissions() {
 	// The kassa is kept per user type (Do'kon / Sklad / Dastavka). Super Admin + Admin switch between the three and
 	// see "Umumiy holat"; anyone else is held to the kassa of their own `type` (the server enforces the same).
 	const canViewAllKassaTypes = isSuperAdmin || isAdmin;
-	// "Do'kon kartalari" (/system/payment-cards): Super Admin. TEMP (test): is_staff only.
-	const canViewPaymentCards = isStaff && isSuperAdmin;
+	// "Do'kon kartalari" (/system/payment-cards): Super Admin only.
+	const canViewPaymentCards = isSuperAdmin;
 	// Kassa action buttons (Kassani topshirish / boshlang'ich qoldiq, Tasdiqlayman, Bekor qilish, Excel, Chop etish):
 	// only users with `is_kassa`. Viewing (the eye buttons) is not affected.
 	const canOperateKassa = userInfo?.is_kassa === true;
@@ -263,7 +277,8 @@ export function usePermissions() {
 		canViewChangeLogs,
 		canViewAllExpenses,
 		canEditExpense,
-		canManageExpenseTypes,
+		canAddExpenseTypes,
+		canEditExpenseType,
 		canManageSystemUsers,
 		canManageStoreEmployees,
 		canManageSkladEmployees,

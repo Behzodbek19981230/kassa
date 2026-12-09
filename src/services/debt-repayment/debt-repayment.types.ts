@@ -1,4 +1,5 @@
 import type { ListParams, PaginationMeta } from '@/services/api/types'
+import type { PaymentCard } from '@/services/payment-card/payment-card.types'
 
 export interface DebtRepaymentCompanyDetail {
   id: number
@@ -54,6 +55,9 @@ export interface DebtRepayment {
   summ_dollar: string
   summ_cart: string
   sum_transfers: string
+  /** The store card the card / transfer part went to. */
+  payment_card?: number | null
+  payment_card_detail?: Pick<PaymentCard, 'id' | 'name' | 'last4'> & Partial<Pick<PaymentCard, 'owner_name'>> | null
   total_debt: string
   exchange_rate: string
   discount_amount: string
@@ -74,6 +78,8 @@ export interface DebtRepaymentPayload {
   summ_dollar: number
   summ_cart: number
   sum_transfers: number
+  /** Required when `summ_cart` or `sum_transfers` is above 0, otherwise null. */
+  payment_card: number | null
   total_debt: number
   exchange_rate: number
   discount_amount: number

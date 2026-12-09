@@ -16,6 +16,11 @@ function buildCompanyFormData(payload: CompanyPayload, logo?: File | null) {
   formData.append('telegram_channel_url', payload.telegram_channel_url ?? '')
   formData.append('instagram_url', payload.instagram_url ?? '')
   formData.append('youtube_url', payload.youtube_url ?? '')
+  formData.append('firma_name', payload.firma_name ?? '')
+  formData.append('super_admin_name', payload.super_admin_name ?? '')
+  formData.append('super_admin_phone', payload.super_admin_phone ?? '')
+  formData.append('admin_name', payload.admin_name ?? '')
+  formData.append('admin_phone', payload.admin_phone ?? '')
   if (logo) formData.append('logo', logo)
   return formData
 }

@@ -99,6 +99,8 @@ export interface ConfirmSalePayload {
 	sum_som: string | number;
 	sum_cart: string | number;
 	sum_transfers: string | number;
+	/** The store card the card / transfer part went to: required when either is above 0, otherwise null. */
+	payment_card: number | null;
 	zdacha_dollar: string | number;
 	zdacha_sum: string | number;
 	driver_info?: string;
