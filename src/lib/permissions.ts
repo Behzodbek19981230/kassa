@@ -156,6 +156,17 @@ export function usePermissions() {
 		return canEditCustomerOrder(item);
 	}
 
+	// "Xarajatlar" (/system/expenses): Super Admin sees every expense; every other role (Admin, Manager,
+	// Sklad Manager, ...) only the ones they wrote themselves.
+	const canViewAllExpenses = isSuperAdmin;
+	// Edit / delete an expense: only its author. Super Admin on any day; everyone else only on the day it is dated.
+	function canEditExpense(item: { created_by?: number | null; date_cr?: string | null }) {
+		if (currentUserId == null || item.created_by !== currentUserId) return false;
+		return isSuperAdmin || toIsoDay(item.date_cr) === todayTashkent();
+	}
+	// "Xarajat turi": every role may read; add / edit / delete are Super Admin only.
+	const canManageExpenseTypes = isSuperAdmin;
+
 	// "Buyurtmalar va qarzlar" menu + page: every role except Sotuvchi and Sklad xodim (hidden until the role is known).
 	const canViewOrderAndDebt = roleKey != null && roleKey !== ROLE.SOTUVCHI && !isSkladXodim;
 
@@ -176,7 +187,10 @@ export function usePermissions() {
 	const canViewAllKassaTypes = isSuperAdmin || isAdmin;
 	// "Do'kon kartalari" (/system/payment-cards): Super Admin. TEMP (test): is_staff only.
 	const canViewPaymentCards = isStaff && isSuperAdmin;
-	const canCancelCashClosing = isSuperAdmin;
+	// Kassa action buttons (Kassani topshirish / boshlang'ich qoldiq, Tasdiqlayman, Bekor qilish, Excel, Chop etish):
+	// only users with `is_kassa`. Viewing (the eye buttons) is not affected.
+	const canOperateKassa = userInfo?.is_kassa === true;
+	const canCancelCashClosing = isSuperAdmin && canOperateKassa;
 
 	// "Hodimlar" page (/system/users), one tab per kind of user:
 	//  1 "Tizim foydalanuvchilari" (users who log in) and 4 "Arxiv hodimlar": Super Admin only;
@@ -229,6 +243,7 @@ export function usePermissions() {
 		canViewKassa,
 		canViewAllKassaTypes,
 		canViewPaymentCards,
+		canOperateKassa,
 		canCancelCashClosing,
 		canManageMyDebts,
 		isSkladManager,
@@ -246,6 +261,9 @@ export function usePermissions() {
 		canEditDebtRepayment,
 		canEditVozvratOrder,
 		canViewChangeLogs,
+		canViewAllExpenses,
+		canEditExpense,
+		canManageExpenseTypes,
 		canManageSystemUsers,
 		canManageStoreEmployees,
 		canManageSkladEmployees,

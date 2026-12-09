@@ -88,7 +88,7 @@ export default function KassaClosingDetailPage() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const companyName = useCompanyName();
-	const { canCancelCashClosing } = usePermissions();
+	const { canCancelCashClosing, canOperateKassa } = usePermissions();
 	const pdf = usePdfOpener();
 	const excel = useFileDownloader();
 	const [cancelOpen, setCancelOpen] = useState(false);
@@ -178,24 +178,28 @@ export default function KassaClosingDetailPage() {
 							<FaListUl className='mr-1.5' /> Harakatlar
 						</Button>
 					)}
-					<Button
-						type='button'
-						variant='excel'
-						size='sm'
-						loading={excel.busy}
-						onClick={() => excel.download(() => cashRegisterService.closingExcel(closing.id, closing.number))}
-					>
-						<FaFileExcel className='mr-1.5' /> Excel
-					</Button>
-					<Button
-						type='button'
-						variant='purple'
-						size='sm'
-						loading={pdf.busy}
-						onClick={() => pdf.open(() => cashRegisterService.closingPdf(closing.id))}
-					>
-						<FaPrint className='mr-1.5' /> Chop etish
-					</Button>
+					{canOperateKassa && (
+						<>
+							<Button
+								type='button'
+								variant='excel'
+								size='sm'
+								loading={excel.busy}
+								onClick={() => excel.download(() => cashRegisterService.closingExcel(closing.id, closing.number))}
+							>
+								<FaFileExcel className='mr-1.5' /> Excel
+							</Button>
+							<Button
+								type='button'
+								variant='purple'
+								size='sm'
+								loading={pdf.busy}
+								onClick={() => pdf.open(() => cashRegisterService.closingPdf(closing.id))}
+							>
+								<FaPrint className='mr-1.5' /> Chop etish
+							</Button>
+						</>
+					)}
 					{canCancel && (
 						<Button type='button' variant='danger' size='sm' onClick={() => setCancelOpen(true)}>
 							<FaUndoAlt className='mr-1.5' /> Bekor qilish

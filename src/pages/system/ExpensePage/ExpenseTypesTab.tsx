@@ -5,6 +5,7 @@ import { Button, buttonProps, DataTable, Panel } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
+import { usePermissions } from '@/lib/permissions';
 import DeleteExpenseTypeModal from '@/pages/system/ExpensePage/components/DeleteExpenseTypeModal';
 import ExpenseTypeFormModal from '@/pages/system/ExpensePage/components/ExpenseTypeFormModal';
 import { useExpenseTypeListQuery } from '@/services/expense-type/expense-type.queries';
@@ -13,7 +14,10 @@ import type { ExpenseType } from '@/services/expense-type/expense-type.types';
 const columnHelper = createColumnHelper<ExpenseType>();
 
 export default function ExpenseTypesTab() {
-	const { canWrite } = useCurrentCompany();
+	const { canWrite: canWriteCompany } = useCurrentCompany();
+	const { canManageExpenseTypes } = usePermissions();
+	// Every role may read the types; add / edit / delete are Super Admin only.
+	const canWrite = canWriteCompany && canManageExpenseTypes;
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -31,7 +35,7 @@ export default function ExpenseTypesTab() {
 	const results = data?.results ?? [];
 	const paginationMeta = data?.pagination;
 
-	const columns = [
+	const allColumns = [
 		columnHelper.accessor('name', { header: 'Nomi', meta: { align: 'left' } }),
 		columnHelper.display({
 			id: 'actions',
@@ -68,6 +72,9 @@ export default function ExpenseTypesTab() {
 			),
 		}),
 	];
+
+	// "Harakatlar" only holds edit / delete, so roles that may only read lose the whole column.
+	const columns = canManageExpenseTypes ? allColumns : allColumns.filter((c) => c.id !== 'actions');
 
 	return (
 		<Panel

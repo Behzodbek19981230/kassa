@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Pagination, Panel } from '@/components/ui';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
+import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import {
 	CardBreakdown,
@@ -128,6 +129,8 @@ export default function KassaMovementsPage() {
 
 function KassaMovementsContent({ kassa }: { kassa: KassaTypeState }) {
 	const navigate = useNavigate();
+	// Excel is only for kassa users (`is_kassa`).
+	const { canOperateKassa } = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const closing = Number(searchParams.get('closing')) || undefined;
 	const rawDate = searchParams.get('date');
@@ -254,26 +257,28 @@ function KassaMovementsContent({ kassa }: { kassa: KassaTypeState }) {
 							<FaArrowLeft className='mr-1.5' /> Hisobotga qaytish
 						</Button>
 					)}
-					<Button
-						type='button'
-						variant='excel'
-						size='sm'
-						loading={excel.busy}
-						onClick={() =>
-							excel.download(() =>
-								date
-									? cashRegisterService.dailyExcel(type, date)
-									: cashRegisterService.movementsExcel({
-											user_type: closing ? undefined : type,
-											kind: kind || undefined,
-											closing,
-											created_by: createdBy,
-										}),
-							)
-						}
-					>
-						<FaFileExcel className='mr-1.5' /> Excel
-					</Button>
+					{canOperateKassa && (
+						<Button
+							type='button'
+							variant='excel'
+							size='sm'
+							loading={excel.busy}
+							onClick={() =>
+								excel.download(() =>
+									date
+										? cashRegisterService.dailyExcel(type, date)
+										: cashRegisterService.movementsExcel({
+												user_type: closing ? undefined : type,
+												kind: kind || undefined,
+												closing,
+												created_by: createdBy,
+											}),
+								)
+							}
+						>
+							<FaFileExcel className='mr-1.5' /> Excel
+						</Button>
+					)}
 				</>
 			}
 		>

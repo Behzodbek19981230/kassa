@@ -51,6 +51,8 @@ function KassaOverviewContent() {
 	const navigate = useNavigate();
 	const companyName = useCompanyName();
 	const { canWrite } = useCurrentCompany();
+	// Kassani topshirish is only for kassa users (`is_kassa`).
+	const { canOperateKassa } = usePermissions();
 	const { data, isLoading, isError, error, isFetching } = useCashRegisterSummaryQuery();
 
 	const title = <PanelTitle title='Kassa: umumiy holat' sub={companyName || undefined} />;
@@ -193,6 +195,7 @@ function KassaOverviewContent() {
 											title='Joriy kassani ochish'
 											onClick={() => navigate(`/kassa/current?type=${row.user_type}`)}
 										/>
+										{canOperateKassa && (
 										<button
 											type='button'
 											title={row.is_initial ? "Boshlang'ich qoldiqni kiritish" : 'Kassani topshirish'}
@@ -203,6 +206,7 @@ function KassaOverviewContent() {
 										>
 											<FaLock />
 										</button>
+										)}
 									</span>
 								</KTd>
 							</tr>

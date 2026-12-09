@@ -42,6 +42,8 @@ export interface User {
 	is_system_user?: boolean;
 	/** Django `is_staff`: features still under test (Kassa, kartalar, Hodimlar tabs 2–4) are shown only to these users. */
 	is_staff?: boolean;
+	/** Whether the user works the kassa: only then may they close it, print it or export it. */
+	is_kassa?: boolean;
 	date_joined: string;
 	role: number | null;
 	roles?: UserRoleDetail | null;

@@ -18,6 +18,7 @@ import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
+import { usePermissions } from '@/lib/permissions';
 import DeleteExpenseModal from '@/pages/system/ExpensePage/components/DeleteExpenseModal';
 import ExpenseFormModal from '@/pages/system/ExpensePage/components/ExpenseFormModal';
 import { useExpenseListQuery } from '@/services/expense/expense.queries';
@@ -34,6 +35,7 @@ const formatAmount = (value: string | number | null | undefined) => (Number(valu
 
 export default function ExpensesTab() {
 	const { canWrite } = useCurrentCompany();
+	const { roleKey, currentUserId, canViewAllExpenses, canEditExpense } = usePermissions();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -42,13 +44,18 @@ export default function ExpensesTab() {
 	const nameFilter = columnFilters.find((f) => f.id === 'nomi')?.value as string | undefined;
 	const typeFilter = columnFilters.find((f) => f.id === 'type')?.value as string | undefined;
 
-	const { data, isLoading, isFetching, isError, error, refetch } = useExpenseListQuery({
-		page: pagination.pageIndex + 1,
-		limit: pagination.pageSize,
-		search: nameFilter || undefined,
-		type: typeFilter ? Number(typeFilter) : undefined,
-		ordering,
-	});
+	// Every role but Super Admin sees only its own expenses; nothing is asked until the role and user are known.
+	const { data, isLoading, isFetching, isError, error, refetch } = useExpenseListQuery(
+		{
+			page: pagination.pageIndex + 1,
+			limit: pagination.pageSize,
+			search: nameFilter || undefined,
+			type: typeFilter ? Number(typeFilter) : undefined,
+			created_by: canViewAllExpenses ? undefined : (currentUserId ?? undefined),
+			ordering,
+		},
+		{ enabled: roleKey != null && currentUserId != null },
+	);
 
 	const results = data?.results ?? [];
 	const paginationMeta = data?.pagination;
@@ -130,9 +137,10 @@ export default function ExpensesTab() {
 			enableSorting: false,
 			enableColumnFilter: false,
 			size: 150,
-			cell: ({ row }) => (
-				<div className='flex justify-end gap-1'>
-					{canWrite && (
+			cell: ({ row }) =>
+				canWrite &&
+				canEditExpense(row.original) && (
+					<div className='flex justify-end gap-1'>
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
@@ -142,8 +150,6 @@ export default function ExpensesTab() {
 							dialog={ExpenseFormModal}
 							dialogProps={{ mode: 'edit' as const, item: row.original }}
 						/>
-					)}
-					{canWrite && (
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
@@ -153,9 +159,8 @@ export default function ExpensesTab() {
 							dialog={DeleteExpenseModal}
 							dialogProps={{ item: row.original }}
 						/>
-					)}
-				</div>
-			),
+					</div>
+				),
 		}),
 	];
 

@@ -7,10 +7,11 @@ const expenseKeys = {
   list: (params?: ExpenseListParams) => ['expenses', 'list', params] as const,
 }
 
-export function useExpenseListQuery(params?: ExpenseListParams) {
+export function useExpenseListQuery(params?: ExpenseListParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: expenseKeys.list(params),
     queryFn: () => expenseService.list(params),
+    enabled: options?.enabled ?? true,
     placeholderData: (prev) => prev,
   })
 }

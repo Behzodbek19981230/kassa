@@ -2,6 +2,7 @@ import { FaFileExcel, FaLock, FaPrint } from 'react-icons/fa';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Panel } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
+import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import CurrentTab from '@/pages/kassa/KassaCurrentPage/CurrentTab';
 import DailyTab from '@/pages/kassa/KassaCurrentPage/DailyTab';
@@ -31,6 +32,8 @@ function KassaCurrentContent({ kassa }: { kassa: KassaTypeState }) {
 
 	const companyName = useCompanyName();
 	const { canWrite } = useCurrentCompany();
+	// Excel, Chop etish and Kassani topshirish are only for kassa users (`is_kassa`).
+	const { canOperateKassa } = usePermissions();
 	const pdf = usePdfOpener();
 	const excel = useFileDownloader();
 	// The switcher shows each kassa's balance; only the roles that may switch get it.
@@ -50,6 +53,7 @@ function KassaCurrentContent({ kassa }: { kassa: KassaTypeState }) {
 		<Panel
 			title={<PanelTitle title='Joriy kassa' sub={[kassaTypeLabel(type), companyName].filter(Boolean).join(' · ')} />}
 			actions={
+				canOperateKassa && (
 				<>
 					{tab === 'daily' && (
 						<Button
@@ -86,6 +90,7 @@ function KassaCurrentContent({ kassa }: { kassa: KassaTypeState }) {
 						<FaLock className='mr-1.5' /> Kassani topshirish
 					</Button>
 				</>
+				)
 			}
 		>
 			{canPickType && (
@@ -123,7 +128,7 @@ function KassaCurrentContent({ kassa }: { kassa: KassaTypeState }) {
 			</div>
 
 			{tab === 'current' ? (
-				<CurrentTab type={type} canWrite={canWrite} />
+				<CurrentTab type={type} canWrite={canWrite} canOperateKassa={canOperateKassa} />
 			) : (
 				<DailyTab type={type} date={date} onDateChange={setDate} />
 			)}

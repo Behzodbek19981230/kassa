@@ -49,7 +49,8 @@ export default function KassaClosingsPage() {
 	const navigate = useNavigate();
 	const companyName = useCompanyName();
 	// Sellers only ever get their own type's closings from the server, so the filter is for admins.
-	const { canViewAllKassaTypes } = usePermissions();
+	// Chop etish is only for kassa users (`is_kassa`).
+	const { canViewAllKassaTypes, canOperateKassa } = usePermissions();
 	const pdf = usePdfOpener();
 	const [searchParams, setSearchParams] = useSearchParams();
 
@@ -291,16 +292,18 @@ export default function KassaClosingsPage() {
 											<KTd align='center'>
 												<span className='inline-flex gap-1'>
 													<EyeButton title='Aktni ochish' onClick={() => navigate(`/kassa/closings/${c.id}`)} />
-													<button
-														type='button'
-														title='Chop etish'
-														aria-label='Chop etish'
-														disabled={pdf.busy}
-														onClick={() => pdf.open(() => cashRegisterService.closingPdf(c.id))}
-														className='inline-flex h-6 w-7 items-center justify-center rounded-[3px] bg-ca-purple text-xs text-white hover:bg-violet-600 disabled:opacity-50'
-													>
-														<FaPrint />
-													</button>
+													{canOperateKassa && (
+														<button
+															type='button'
+															title='Chop etish'
+															aria-label='Chop etish'
+															disabled={pdf.busy}
+															onClick={() => pdf.open(() => cashRegisterService.closingPdf(c.id))}
+															className='inline-flex h-6 w-7 items-center justify-center rounded-[3px] bg-ca-purple text-xs text-white hover:bg-violet-600 disabled:opacity-50'
+														>
+															<FaPrint />
+														</button>
+													)}
 												</span>
 											</KTd>
 										</tr>

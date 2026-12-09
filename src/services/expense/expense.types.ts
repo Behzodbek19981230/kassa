@@ -19,6 +19,8 @@ export interface Expense {
 	date_cr: string;
 	company: number;
 	type: number;
+	/** The user who wrote the expense; only they may edit / delete it. */
+	created_by?: number | null;
 }
 
 export interface ExpensePayload {
@@ -37,4 +39,6 @@ export interface ExpensePayload {
 
 export interface ExpenseListParams extends ListParams {
 	type?: number;
+	/** Only expenses written by this user (every role but Super Admin is held to its own). */
+	created_by?: number;
 }

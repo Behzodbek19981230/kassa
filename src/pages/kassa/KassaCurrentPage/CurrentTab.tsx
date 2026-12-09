@@ -51,7 +51,16 @@ function channelStat(ch: CashRegisterChannel | undefined) {
  * Only records whose creator has this `type` are counted. Every card sits in one "Karta" column (the backend's
  * totals); a click on a card amount lists the cards behind it.
  */
-export default function CurrentTab({ type, canWrite }: { type: CashRegisterType; canWrite: boolean }) {
+export default function CurrentTab({
+	type,
+	canWrite,
+	canOperateKassa,
+}: {
+	type: CashRegisterType;
+	canWrite: boolean;
+	/** `is_kassa`: only then is the "Boshlang'ich qoldiqni kiritish" button shown. */
+	canOperateKassa: boolean;
+}) {
 	const navigate = useNavigate();
 	const { data, isLoading, isError, error, isFetching } = useCashRegisterCurrentQuery(type);
 	// `sources[correction].count` is null: the number of corrections comes from the movements' counts.
@@ -70,17 +79,19 @@ export default function CurrentTab({ type, canWrite }: { type: CashRegisterType;
 					sifatida yoziladi.
 				</InfoStrip>
 				<CardUnassignedWarning total={data.card_unassigned?.total} sources={data.card_unassigned?.sources} />
-				<div className='flex justify-center rounded-md border border-dashed border-ca-border py-10'>
-					<Button
-						type='button'
-						variant='success'
-						size='md'
-						disabled={!canWrite}
-						onClick={() => navigate(`/kassa/close?type=${type}`)}
-					>
-						<FaLock className='mr-1.5' /> Boshlang'ich qoldiqni kiritish
-					</Button>
-				</div>
+				{canOperateKassa && (
+					<div className='flex justify-center rounded-md border border-dashed border-ca-border py-10'>
+						<Button
+							type='button'
+							variant='success'
+							size='md'
+							disabled={!canWrite}
+							onClick={() => navigate(`/kassa/close?type=${type}`)}
+						>
+							<FaLock className='mr-1.5' /> Boshlang'ich qoldiqni kiritish
+						</Button>
+					</div>
+				)}
 			</div>
 		);
 	}

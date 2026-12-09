@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { FaArrowLeft, FaChevronDown, FaChevronRight, FaLock } from 'react-icons/fa';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Button, Combobox, Panel, PriceInput, Textarea, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { formatDateTime } from '@/lib/date';
-import { ROLE } from '@/lib/permissions';
+import { ROLE, usePermissions } from '@/lib/permissions';
 import { getApiErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import ConfirmCloseModal from '@/pages/kassa/KassaClosePage/ConfirmCloseModal';
@@ -94,6 +94,13 @@ function SummaryLine({ label, value, tone }: { label: ReactNode; value: ReactNod
  * the rest opens that type's next period. Only records entered by users of this type are in it.
  */
 export default function KassaClosePage() {
+	const { canOperateKassa } = usePermissions();
+	const [searchParams] = useSearchParams();
+	// Closing the kassa is only for kassa users (`is_kassa`); anyone else goes back to the current kassa.
+	if (!canOperateKassa) {
+		const type = searchParams.get('type');
+		return <Navigate to={type ? `/kassa/current?type=${type}` : '/kassa/current'} replace />;
+	}
 	return (
 		<KassaTypeBoundary title='Kassani topshirish'>
 			{/* A different type is a different kassa: nothing typed into the form carries over. */}
