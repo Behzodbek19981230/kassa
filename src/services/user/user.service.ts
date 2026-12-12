@@ -34,6 +34,7 @@ function buildUserFormData(payload: UserPayload, avatar?: File | null) {
   if (payload.password) formData.append('password', payload.password)
   if (payload.oylik_dollar != null) formData.append('oylik_dollar', payload.oylik_dollar)
   if (payload.oylik_som != null) formData.append('oylik_som', payload.oylik_som)
+  if (payload.is_login_blocked != null) formData.append('is_login_blocked', String(payload.is_login_blocked))
   if (avatar) formData.append('avatar', avatar)
   return formData
 }

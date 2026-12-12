@@ -5,6 +5,7 @@ import { FaCamera, FaUser } from 'react-icons/fa';
 import { z } from 'zod';
 import {
 	Button,
+	Checkbox,
 	Combobox,
 	type ComboboxLoadParams,
 	type ComboboxLoadResult,
@@ -55,7 +56,7 @@ import {
 } from '@/services/user/user.types';
 
 import { getApiErrorMessage } from '@/lib/errors';
-import { ROLE } from '@/lib/permissions';
+import { ROLE, usePermissions } from '@/lib/permissions';
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,7 @@ function buildUserFormSchema(mode: 'create' | 'edit', isEmployee: boolean) {
 			oylik_dollar: z.string(),
 			oylik_som: z.string(),
 			password: isEmployee ? z.string() : mode === 'create' ? password : z.union([password, z.literal('')]),
+			is_login_blocked: z.boolean(),
 		})
 		.refine((data) => isEmployee || data.companies.includes(data.trade_company), {
 			message: "Asosiy tashkilot tanlangan tashkilotlar ichidan bo'lishi kerak",
@@ -132,6 +134,7 @@ function userToFormValues(user: User): UserFormValues {
 		oylik_dollar: user.oylik_dollar != null ? String(Number(user.oylik_dollar) || 0) : '',
 		oylik_som: user.oylik_som != null ? String(Number(user.oylik_som) || 0) : '',
 		password: '',
+		is_login_blocked: Boolean(user.is_login_blocked),
 	};
 }
 
@@ -151,6 +154,9 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 		mode === 'edit' && item ? (isSystemUser(item) ? null : (item.type as EmployeeType)) : (employeeType ?? null);
 	const isEmployee = employeeKind != null;
 	const { exchangeRate } = useCurrentCompany();
+	const { currentUserId } = usePermissions();
+	// Blocking is set on an existing user, never on yourself (you'd lock yourself out).
+	const showBlockField = mode === 'edit' && item != null && item.id !== currentUserId;
 	// Today's $ → so'm rate; 0 when not set, and then the two salary fields are filled independently.
 	const dollarRate = Number(exchangeRate?.dollar) || 0;
 	const [formError, setFormError] = useState('');
@@ -201,6 +207,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 						oylik_dollar: '',
 						oylik_som: '',
 						password: '',
+						is_login_blocked: false,
 					},
 	});
 
@@ -352,6 +359,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			address: values.address.trim(),
 		};
 		if (mode === 'edit' && item) {
+			payload.is_login_blocked = values.is_login_blocked;
 			await updateEmployeeMutation.mutateAsync({ id: item.id, payload, avatar: avatarFile });
 			notify({ title: 'Hodim yangilandi' });
 			return;
@@ -398,6 +406,9 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 		if (mode === 'create') {
 			payload.oylik_dollar = (Number(values.oylik_dollar) || 0).toFixed(2);
 			payload.oylik_som = (Number(values.oylik_som) || 0).toFixed(2);
+		} else {
+			// A full update (PUT) must carry the flag, or the saved block state could be reset.
+			payload.is_login_blocked = values.is_login_blocked;
 		}
 
 		try {
@@ -831,6 +842,22 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 						>
 							<Textarea rows={2} {...register('address')} />
 						</FormField>
+						{showBlockField && (
+							<div className='mb-3'>
+								<Controller
+									name='is_login_blocked'
+									control={control}
+									render={({ field }) => (
+										<Checkbox
+											inline
+											label='Bloklangan'
+											checked={field.value}
+											onCheckedChange={(v) => field.onChange(!!v)}
+										/>
+									)}
+								/>
+							</div>
+						)}
 					</ModalBody>
 					<ModalFooter>
 						<Button type='button' variant='white' onClick={() => setOpen(false)}>

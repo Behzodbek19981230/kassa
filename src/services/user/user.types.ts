@@ -126,6 +126,8 @@ export interface UserPayload {
 	/** Only sent when creating a user; later changes go through the payroll rate endpoint. */
 	oylik_dollar?: string;
 	oylik_som?: string;
+	/** Edit only: blocks / unblocks the user. Always sent on a full update so the saved value isn't reset. */
+	is_login_blocked?: boolean;
 }
 
 /**
@@ -148,6 +150,8 @@ export interface EmployeePayload {
 	/** Create only; later changes go through the payroll rate endpoint. */
 	oylik_dollar?: string;
 	oylik_som?: string;
+	/** Edit only: blocks / unblocks the employee. */
+	is_login_blocked?: boolean;
 }
 
 export interface UserListParams extends ListParams {

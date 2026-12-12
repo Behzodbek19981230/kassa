@@ -170,8 +170,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
                </>
             ) : (
                <>
-                  {isSystemTab &&
-                     user.is_login_blocked &&
+                  {user.is_login_blocked &&
                      canManage &&
                      canWrite &&
                      iconButton('Blokdan chiqarish', <FaLock />, 'danger', () => setUnblockTarget(user))}
@@ -308,15 +307,13 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
             <Badge variant={info.getValue() ? 'success' : 'default'}>{info.getValue() ? 'Ha' : "Yo'q"}</Badge>
          ),
       }),
-      columnHelper.accessor('is_login_blocked', {
-         header: 'Bloklangan',
-         size: 110,
-         enableColumnFilter: false,
-         cell: (info) => (
-            <Badge variant={info.getValue() ? 'danger' : 'default'}>{info.getValue() ? 'Ha' : "Yo'q"}</Badge>
-         ),
-      }),
    ];
+   const blockedColumn = columnHelper.accessor('is_login_blocked', {
+      header: 'Bloklangan',
+      size: 110,
+      enableColumnFilter: false,
+      cell: (info) => <Badge variant={info.getValue() ? 'danger' : 'default'}>{info.getValue() ? 'Ha' : "Yo'q"}</Badge>,
+   });
    const employeeColumns = [
       columnHelper.accessor('date_of_birthday', {
          header: "Tug'ilgan sana",
@@ -345,10 +342,10 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
 
    // eslint-disable-next-line @typescript-eslint/no-explicit-any
    const columns: ColumnDef<User, any>[] = isSystemTab
-      ? [avatarColumn, loginColumn, nameColumn, phoneColumn, ...systemColumns, salaryColumn, ...systemStatusColumns, actionsColumn]
+      ? [avatarColumn, loginColumn, nameColumn, phoneColumn, ...systemColumns, salaryColumn, ...systemStatusColumns, blockedColumn, actionsColumn]
       : isArchiveTab
          ? [avatarColumn, loginColumn, nameColumn, phoneColumn, archiveKindColumn, salaryColumn, actionsColumn]
-         : [avatarColumn, nameColumn, phoneColumn, ...employeeColumns, salaryColumn, actionsColumn];
+         : [avatarColumn, nameColumn, phoneColumn, ...employeeColumns, salaryColumn, blockedColumn, actionsColumn];
 
    return (
       <>
@@ -413,7 +410,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
                columnVisibilityKey={isSystemTab ? 'users' : `users-${tab}`}
                enableSorting
                enableStriping
-               getRowClassName={(row) => (isSystemTab && row.is_login_blocked ? 'bg-ca-orange/10' : undefined)}
+               getRowClassName={(row) => (!isArchiveTab && row.is_login_blocked ? 'bg-ca-orange/10' : undefined)}
                isLoading={isLoading || isFetching}
                emptyMessage={
                   isError
