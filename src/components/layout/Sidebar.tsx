@@ -31,6 +31,7 @@ import {
    FaThLarge,
    FaTruck,
    FaUndo,
+   FaUserTie,
    FaUsers,
    FaUsersCog,
    FaWallet,
@@ -88,6 +89,7 @@ const iconMap: Record<SidebarIcon, ReactNode> = {
    'credit-card': <FaCreditCard />,
    'cash-register': <FaCashRegister />,
    wallet: <FaWallet />,
+   'user-tie': <FaUserTie />,
 };
 
 function SubMenuBullet({ active }: { active: boolean }) {

@@ -31,7 +31,8 @@ export type SidebarIcon =
 	| 'globe'
 	| 'credit-card'
 	| 'cash-register'
-	| 'wallet';
+	| 'wallet'
+	| 'user-tie';
 
 /** Permission flags a menu item's visibility can be gated on; see src/utils/sidebarUtils.ts. */
 export interface SidebarMenuPermissions {

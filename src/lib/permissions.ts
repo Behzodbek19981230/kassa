@@ -90,6 +90,10 @@ export function usePermissions() {
 	// "Sotilgan tovarlar tarixi": Super Admin + Admin under "Sozlamalar", Manager as its own menu item.
 	const canViewSoldHistory = isSuperAdmin || isManager || isAdmin;
 
+	// "Hodim statistikasi" (/settings/employee-statistics): every role opens it; Super Admin, Admin and Manager pick
+	// any employee, everyone else sees only their own statistics (the server answers 403 for anyone else).
+	const canViewAllEmployeeStatistics = isSuperAdmin || isAdmin || isManager;
+
 	// "Mening qarzlarim" menu + pages: Super Admin + Sklad Manager; add / edit / delete stay Super Admin only.
 	const canViewMyDebts = isSuperAdmin || isSkladManager;
 	const canManageMyDebts = isSuperAdmin;
@@ -252,6 +256,7 @@ export function usePermissions() {
 		canViewMyDebts,
 		canViewClientDebtors,
 		canViewSoldHistory,
+		canViewAllEmployeeStatistics,
 		isStaff,
 		canViewCatalog,
 		canViewKassa,

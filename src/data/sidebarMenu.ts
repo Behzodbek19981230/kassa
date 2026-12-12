@@ -56,6 +56,14 @@ export const sidebarMenu: SidebarMenuItem[] = [
 		path: '/settings/sold-history',
 		requiredPermission: 'isManager',
 	},
+	{
+		// Manager has no "Sozlamalar" menu (see "Hodim statistikasi" under it).
+		id: 'employee-statistics-top',
+		icon: 'user-tie',
+		label: 'Hodim statistikasi',
+		path: '/settings/employee-statistics',
+		requiredPermission: 'isManager',
+	},
 	{ id: 'import', icon: 'truck', label: 'Import qilish', path: '/import', requiredPermission: 'canImport' },
 	{
 		id: 'two-stage-import',
@@ -233,6 +241,13 @@ export const sidebarMenu: SidebarMenuItem[] = [
 				label: 'Sotilgan tovarlar soni',
 				path: '/settings/sold-products',
 				requiredPermission: 'isSuperAdmin',
+			},
+			{
+				// Every role but Manager (top-level item): Super Admin + Admin pick any employee, the rest see only their own.
+				id: 'employee-statistics',
+				icon: 'user-tie',
+				label: 'Hodim statistikasi',
+				path: '/settings/employee-statistics',
 			},
 			{
 				id: 'order-cart-drafts',

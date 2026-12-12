@@ -73,6 +73,7 @@ import SoldHistoryPage from '@/pages/settings/SoldHistoryPage';
 import SoldHistoryDayPage from '@/pages/settings/SoldHistoryPage/DayPage';
 import SoldProductsPage from '@/pages/settings/SoldProductsPage';
 import SoldProductsDayPage from '@/pages/settings/SoldProductsPage/DayPage';
+import EmployeeStatisticsPage from '@/pages/settings/EmployeeStatisticsPage';
 import DebtRepaymentDeleteHistoryPage from '@/pages/DebtRepaymentDeleteHistoryPage';
 import DebtRepaymentDeleteHistoryDetailPage from '@/pages/DebtRepaymentDeleteHistoryDetailPage';
 import TelegramBroadcastPage from '@/pages/TelegramBroadcastPage';
@@ -169,6 +170,8 @@ export default function App() {
 						<Route path='settings/sold-products' element={<SoldProductsPage />} />
 						<Route path='settings/sold-products/:date' element={<SoldProductsDayPage />} />
 					</Route>
+					{/* "Hodim statistikasi": every role; only Super Admin, Admin and Manager may pick another employee. */}
+					<Route path='settings/employee-statistics' element={<EmployeeStatisticsPage />} />
 					<Route path='customer-order-history/:id' element={<OrderAccountHistoryDetailPage />} />
 					<Route path='customer-order-history/:id/edit' element={<OrderAccountHistoryEditPage />} />
 					<Route element={<OrderAndDebtRoute />}>
