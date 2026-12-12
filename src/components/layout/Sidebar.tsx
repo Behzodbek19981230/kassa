@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
    FaAngleDoubleLeft,
@@ -40,6 +40,8 @@ import {
 import { sidebarMenu } from '@/data/sidebarMenu';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
+import { useDebtRepaymentDraftCountQuery } from '@/services/debt-repayment/debt-repayment.queries';
+import { useOrderAccountHistoryDraftCountQuery } from '@/services/order-account-history/order-account-history.queries';
 import type { SidebarIcon, SidebarMenuItem } from '@/types';
 import {
    collectExpandedIds,
@@ -91,6 +93,30 @@ const iconMap: Record<SidebarIcon, ReactNode> = {
    wallet: <FaWallet />,
    'user-tie': <FaUserTie />,
 };
+
+/**
+ * Live counts shown as a red badge next to a menu item, by item id (the carts). Kept out of the menu tree itself:
+ * a new menu would reset the opened groups every time a count refreshes.
+ */
+const MenuCountsContext = createContext<Record<string, number>>({});
+
+/** An item's own count plus its sub-items' ("Sozlamalar" shows both carts together). */
+function sumCounts(item: SidebarMenuItem, counts: Record<string, number>): number {
+   return (counts[item.id] ?? 0) + (item.children ?? []).reduce((sum, child) => sum + sumCounts(child, counts), 0);
+}
+
+function CountBadge({ item, className = 'ml-auto' }: { item: SidebarMenuItem; className?: string }) {
+   const count = sumCounts(item, useContext(MenuCountsContext));
+   if (count <= 0) return null;
+   return (
+      <span
+         className={`min-w-[18px] shrink-0 rounded-full bg-ca-red px-1.5 py-px text-center text-[10px] leading-4 font-semibold text-white tabular-nums ${className}`}
+         aria-label={`${count} ta`}
+      >
+         {count > 99 ? '99+' : count}
+      </span>
+   );
+}
 
 function SubMenuBullet({ active }: { active: boolean }) {
    return (
@@ -158,6 +184,7 @@ function SubMenuItem({
             >
                <SubMenuMarker icon={item.icon} active={branchActive} />
                <span className='flex-1 pl-4'>{item.label}</span>
+               <CountBadge item={item} className='mr-1.5' />
                <FaCaretRight
                   className={`text-[9px] opacity-80 transition-transform duration-200 ${isVisible ? 'rotate-90' : ''
                      }`}
@@ -200,6 +227,7 @@ function SubMenuItem({
             <Link to={item.path} onClick={() => onNavigate(item.path!)} className={linkClass}>
                <SubMenuMarker icon={item.icon} active={isActive} />
                <span className='pl-4'>{item.label}</span>
+               <CountBadge item={item} />
             </Link>
          ) : (
             <a href='#' className={linkClass} onClick={(e) => e.preventDefault()}>
@@ -297,7 +325,7 @@ function MenuItem({ item, pathname, expanded, onToggle, onNavigate, minified }: 
          <button
             type='button'
             onClick={() => !minified && onToggle(item.id)}
-            className={parentClass}
+            className={`relative ${parentClass}`}
             title={minified ? item.label : undefined}
          >
             {item.icon && (
@@ -305,6 +333,7 @@ function MenuItem({ item, pathname, expanded, onToggle, onNavigate, minified }: 
                   {iconMap[item.icon]}
                </span>
             )}
+            {minified && <CountBadge item={item} className='absolute top-0.5 right-1' />}
             {!minified && (
                <>
                   <span className='flex flex-1 items-center text-left'>
@@ -318,6 +347,7 @@ function MenuItem({ item, pathname, expanded, onToggle, onNavigate, minified }: 
                         </span>
                      )}
                   </span>
+                  <CountBadge item={item} className='mr-2' />
                   {item.badge ? (
                      <span
                         className={`rounded-[3px] px-2 py-[3px] text-[10px] font-light ${branchActive ? 'bg-black/40 text-white' : 'bg-ca-badge-bg text-white'
@@ -473,6 +503,16 @@ export default function Sidebar({ minified, mobileOpen, onMinify, onCloseMobile,
       ],
    );
 
+   const orderDraftCount = useOrderAccountHistoryDraftCountQuery(canManageOrderCart);
+   const debtDraftCount = useDebtRepaymentDraftCountQuery(canViewDebtRepaymentDrafts);
+   const counts = useMemo(
+      () => ({
+         'order-cart-drafts': orderDraftCount.data ?? 0,
+         'debt-payment-cart-drafts': debtDraftCount.data ?? 0,
+      }),
+      [orderDraftCount.data, debtDraftCount.data],
+   );
+
    const [expanded, setExpanded] = useState<Set<string>>(() => new Set(collectExpandedIds(menu, pathname)));
    // On navigation keep only the groups leading to the current page open, so other opened groups collapse.
    useEffect(() => {
@@ -549,19 +589,21 @@ export default function Sidebar({ minified, mobileOpen, onMinify, onCloseMobile,
 					</li> */}
             </ul>
 
-            <ul className={`m-0 list-none p-0 pb-12 ${minified ? 'overflow-visible' : ''}`}>
-               {menu.map((item) => (
-                  <MenuItem
-                     key={item.id}
-                     item={item}
-                     pathname={pathname}
-                     expanded={expanded}
-                     onToggle={toggleExpanded}
-                     onNavigate={handleNavigate}
-                     minified={minified}
-                  />
-               ))}
-            </ul>
+            <MenuCountsContext.Provider value={counts}>
+               <ul className={`m-0 list-none p-0 pb-12 ${minified ? 'overflow-visible' : ''}`}>
+                  {menu.map((item) => (
+                     <MenuItem
+                        key={item.id}
+                        item={item}
+                        pathname={pathname}
+                        expanded={expanded}
+                        onToggle={toggleExpanded}
+                        onNavigate={handleNavigate}
+                        minified={minified}
+                     />
+                  ))}
+               </ul>
+            </MenuCountsContext.Provider>
          </aside>
 
          {mobileOpen && (

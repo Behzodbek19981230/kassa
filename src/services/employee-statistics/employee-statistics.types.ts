@@ -24,6 +24,8 @@ interface PaidTotals {
 
 export interface EmployeeStatisticsOrders extends PaidTotals {
 	total_sum: string;
+	/** Profit in dollars, from confirmed orders only. May be negative. */
+	profit_total: string;
 }
 
 export type EmployeeStatisticsDebts = PaidTotals;

@@ -41,6 +41,17 @@ export function useDebtRepaymentDraftGroupedListQuery(params?: DebtRepaymentDraf
   })
 }
 
+/** How many payments sit in "Qarz to'lov karzinka" (the sidebar badge). Under the same key prefix, so every repayment mutation refreshes it. */
+export function useDebtRepaymentDraftCountQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: debtRepaymentKeys.draftGroupedList({ page: 1, limit: 1 }),
+    queryFn: () => debtRepaymentService.listDraftGrouped({ page: 1, limit: 1 }),
+    select: (data) => data.pagination.total,
+    enabled,
+    refetchInterval: 60_000,
+  })
+}
+
 export function useDebtRepaymentQuery(id?: number) {
   return useQuery({
     queryKey: debtRepaymentKeys.detail(id ?? 0),

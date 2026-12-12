@@ -8,6 +8,7 @@ import {
 	FaDollarSign,
 	FaMoneyBill,
 	FaSearch,
+	FaTimes,
 	FaShoppingCart,
 	FaUniversity,
 } from 'react-icons/fa';
@@ -63,6 +64,8 @@ function writeForm(form: Form) {
 	if (form.endDate) params.set('end_date', form.endDate);
 	return params;
 }
+
+const emptyForm = (): Form => ({ employee: '', scope: 'all', ...presetRange('month30') });
 
 const isComplete = (form: Form) => Boolean(form.employee && form.startDate && form.endDate);
 
@@ -129,6 +132,15 @@ export default function EmployeeStatisticsPage() {
 	const selectedLabel =
 		employeeLabel ||
 		(query.data && String(query.data.filters.employee.id) === form.employee ? query.data.filters.employee.name : '');
+
+	const isPristine = !searched && writeForm(draft).toString() === writeForm(emptyForm()).toString();
+
+	/** Back to the opening state: no employee, all clients, last 30 days, no result. */
+	function reset() {
+		setDraft(emptyForm());
+		setEmployeeLabel('');
+		setSearchParams(new URLSearchParams());
+	}
 
 	function search() {
 		setSearchParams(writeForm(form));
@@ -207,16 +219,28 @@ export default function EmployeeStatisticsPage() {
 							<DatePicker value={form.endDate} onChange={(v) => setDraft((f) => ({ ...f, endDate: v }))} />
 							<FieldError message={fieldErrors?.end_date} />
 						</label>
-						<Button
-							type='submit'
-							variant='theme'
-							size='sm'
-							className='w-full self-end sm:ml-auto sm:w-auto'
-							disabled={!isComplete(form)}
-							loading={query.isFetching}
-						>
-							{!query.isFetching && <FaSearch className='mr-1.5' />} Qidirish
-						</Button>
+						<div className='flex w-full gap-2 self-end sm:ml-auto sm:w-auto'>
+							<Button
+								type='button'
+								variant='white'
+								size='sm'
+								className='flex-1 sm:flex-none'
+								disabled={isPristine}
+								onClick={reset}
+							>
+								<FaTimes className='mr-1.5' /> Tozalash
+							</Button>
+							<Button
+								type='submit'
+								variant='theme'
+								size='sm'
+								className='flex-1 sm:flex-none'
+								disabled={!isComplete(form)}
+								loading={query.isFetching}
+							>
+								{!query.isFetching && <FaSearch className='mr-1.5' />} Qidirish
+							</Button>
+						</div>
 					</div>
 				</form>
 			</Card>
@@ -323,11 +347,18 @@ function OrdersBlock({ orders }: { orders: EmployeeStatisticsOrders }) {
 	const tone = TONES.green;
 	return (
 		<Block tone={tone} icon={<FaShoppingCart />} title='Buyurtmalar'>
-			<MainRow tone={tone}>
+			<MainRow tone={tone} wide>
 				<Stat tone={tone} label='Buyurtmalar soni' value={formatNumber(orders.count)} />
 				<Stat tone={tone} label='Mijozlar soni' value={formatNumber(orders.client_count)} />
 				<Stat tone={tone} label='Jami buyurtma summasi' value={<Dollar value={orders.total_sum} />} />
 				<Stat tone={tone} label="Jami to'langan summa" value={<Dollar value={orders.paid_total} />} accent />
+				<Stat
+					tone={tone}
+					label='Foyda'
+					value={<Dollar value={orders.profit_total} />}
+					className='col-span-2 lg:col-span-1'
+					valueClassName={Number(orders.profit_total) < 0 ? 'text-ca-red' : undefined}
+				/>
 			</MainRow>
 			<PayRow tone={tone} totals={orders} />
 		</Block>
@@ -367,9 +398,19 @@ function Block({ tone, icon, title, children }: { tone: Tone; icon: ReactNode; t
 }
 
 /** Cells sit on a 1px gap over the border colour, so the dividers stay right in 2 and in 4 columns. */
-function MainRow({ tone, children }: { tone: Tone; children: ReactNode }) {
+/** `wide`: 5 cells (orders, with "Foyda") instead of 4. */
+function MainRow({ tone, wide, children }: { tone: Tone; wide?: boolean; children: ReactNode }) {
 	return (
-		<div className={cn('grid grid-cols-2 gap-px border-t lg:grid-cols-4', tone.gap, tone.line)}>{children}</div>
+		<div
+			className={cn(
+				'grid grid-cols-2 gap-px border-t',
+				wide ? 'lg:grid-cols-5' : 'lg:grid-cols-4',
+				tone.gap,
+				tone.line,
+			)}
+		>
+			{children}
+		</div>
 	);
 }
 
@@ -409,12 +450,14 @@ function Stat({
 	value,
 	accent,
 	className,
+	valueClassName,
 }: {
 	tone: Tone;
 	label: string;
 	value: ReactNode;
 	accent?: boolean;
 	className?: string;
+	valueClassName?: string;
 }) {
 	return (
 		<div className={cn('min-w-0 p-4', tone.body, className)}>
@@ -423,6 +466,7 @@ function Stat({
 				className={cn(
 					'block truncate text-xl leading-snug font-semibold tabular-nums lg:text-[26px]',
 					accent ? tone.accent : 'text-ca-heading',
+					valueClassName,
 				)}
 			>
 				{value}

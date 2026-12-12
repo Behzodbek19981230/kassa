@@ -49,6 +49,17 @@ export function useOrderAccountHistoryDraftGroupedListQuery(params?: OrderAccoun
 	});
 }
 
+/** How many orders sit in "Buyurtma Karzinka" (the sidebar badge). Under the same key prefix, so every order mutation refreshes it. */
+export function useOrderAccountHistoryDraftCountQuery(enabled: boolean) {
+	return useQuery({
+		queryKey: orderAccountHistoryKeys.draftGroupedList({ page: 1, limit: 1 }),
+		queryFn: () => orderAccountHistoryService.listDraftGrouped({ page: 1, limit: 1 }),
+		select: (data) => data.pagination.total,
+		enabled,
+		refetchInterval: 60_000,
+	});
+}
+
 export function useOrderAccountHistoryQuery(id?: number) {
 	return useQuery({
 		queryKey: orderAccountHistoryKeys.detail(id),
