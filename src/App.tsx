@@ -188,7 +188,7 @@ export default function App() {
 					<Route element={<ClientDebtorRoute />}>
 						<Route path='settings/debtors' element={<ClientDebtorPage />} />
 					</Route>
-					{/* "Kassa": Super Admin + Admin, for now only is_staff users (cancelling a closing is Super Admin only, checked on the page). */}
+					{/* "Kassa": Super Admin + Admin with `is_kassa` (cancelling a closing is Super Admin only, checked on the page). */}
 					<Route element={<KassaRoute />}>
 						<Route path='kassa' element={<Navigate to='/kassa/current' replace />} />
 						<Route path='kassa/overview' element={<KassaOverviewPage />} />

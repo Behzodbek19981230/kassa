@@ -56,7 +56,7 @@ import {
 } from '@/services/user/user.types';
 
 import { getApiErrorMessage } from '@/lib/errors';
-import { ROLE, usePermissions } from '@/lib/permissions';
+import { usePermissions } from '@/lib/permissions';
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
@@ -68,8 +68,6 @@ const GENDER_OPTIONS = [
 /** Pre-selected gender for new users, and the fallback for users saved without one. */
 const DEFAULT_GENDER = 'male';
 
-const MULTI_COMPANY_ROLE_KEYS: string[] = [ROLE.SUPER_ADMIN, ROLE.MANAGER];
-
 /**
  * A system user (Tab 1) needs login, role and company; an account-only employee (Tab 2 / 3) only
  * a name and phone number, and its login, role and company fields are neither shown nor sent.
@@ -78,37 +76,29 @@ function buildUserFormSchema(mode: 'create' | 'edit', isEmployee: boolean) {
 	// Required for a system user, optional for an employee.
 	const systemRequired = (message: string) => (isEmployee ? z.string() : z.string().min(1, message));
 	const password = z.string().min(6, "Parol kamida 6 ta belgidan iborat bo'lishi kerak");
-	return z
-		.object({
-			username: systemRequired('Login kiritilishi shart'),
-			first_name: z.string().trim().min(1, 'Ism kiritilishi shart'),
-			last_name: z.string().trim().min(1, 'Familiya kiritilishi shart'),
-			second_name: z.string().optional(),
-			gender: systemRequired('Jinsi tanlanishi shart'),
-			date_of_birthday: systemRequired("Tug'ilgan sana kiritilishi shart"),
-			phone_number: z.string().regex(UZ_PHONE_REGEX, "Telefon raqami to'liq kiritilishi shart"),
-			email: isEmployee ? z.string() : z.union([z.string().email("Email noto'g'ri kiritilgan"), z.literal('')]),
-			region: systemRequired('Viloyat tanlanishi shart'),
-			district: systemRequired('Tuman tanlanishi shart'),
-			role: systemRequired('Rol tanlanishi shart'),
-			// Required for a system user: the kassa is kept per type, and a record whose author has no type lands in
-			// no kassa (the backend answers 400 too). 4 and 5 are never offered here.
-			type: systemRequired('Turi tanlanishi shart'),
-			companies: isEmployee
-				? z.array(z.string())
-				: z.array(z.string()).min(1, 'Kamida bitta tashkilot tanlanishi shart'),
-			trade_company: systemRequired('Asosiy tashkilot tanlanishi shart'),
-			type_sklads: z.array(z.string()),
-			address: systemRequired('Manzil kiritilishi shart'),
-			oylik_dollar: z.string(),
-			oylik_som: z.string(),
-			password: isEmployee ? z.string() : mode === 'create' ? password : z.union([password, z.literal('')]),
-			is_login_blocked: z.boolean(),
-		})
-		.refine((data) => isEmployee || data.companies.includes(data.trade_company), {
-			message: "Asosiy tashkilot tanlangan tashkilotlar ichidan bo'lishi kerak",
-			path: ['trade_company'],
-		});
+	return z.object({
+		username: systemRequired('Login kiritilishi shart'),
+		first_name: z.string().trim().min(1, 'Ism kiritilishi shart'),
+		last_name: z.string().trim().min(1, 'Familiya kiritilishi shart'),
+		second_name: z.string().optional(),
+		gender: systemRequired('Jinsi tanlanishi shart'),
+		date_of_birthday: systemRequired("Tug'ilgan sana kiritilishi shart"),
+		phone_number: z.string().regex(UZ_PHONE_REGEX, "Telefon raqami to'liq kiritilishi shart"),
+		email: isEmployee ? z.string() : z.union([z.string().email("Email noto'g'ri kiritilgan"), z.literal('')]),
+		region: systemRequired('Viloyat tanlanishi shart'),
+		district: systemRequired('Tuman tanlanishi shart'),
+		role: systemRequired('Rol tanlanishi shart'),
+		// Required for a system user: the kassa is kept per type, and a record whose author has no type lands in
+		// no kassa (the backend answers 400 too). 4 and 5 are never offered here.
+		type: systemRequired('Turi tanlanishi shart'),
+		trade_company: systemRequired('Asosiy tashkilot tanlanishi shart'),
+		type_sklads: z.array(z.string()),
+		address: systemRequired('Manzil kiritilishi shart'),
+		oylik_dollar: z.string(),
+		oylik_som: z.string(),
+		password: isEmployee ? z.string() : mode === 'create' ? password : z.union([password, z.literal('')]),
+		is_login_blocked: z.boolean(),
+	});
 }
 
 type UserFormValues = z.infer<ReturnType<typeof buildUserFormSchema>>;
@@ -127,7 +117,6 @@ function userToFormValues(user: User): UserFormValues {
 		district: user.district ? String(user.district) : '',
 		role: user.role ? String(user.role) : '',
 		type: user.type ? String(user.type) : '',
-		companies: user.companies.map(String),
 		trade_company: user.trade_company ? String(user.trade_company) : '',
 		type_sklads: getUserTypeSkladIds(user).map(String),
 		address: user.address ?? '',
@@ -163,9 +152,6 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 	const [avatarFile, setAvatarFile] = useState<File | null>(null);
 	const [avatarPreview, setAvatarPreview] = useState<string | null>(item?.avatar ?? null);
 	const [roleLabel, setRoleLabel] = useState(item?.roles?.name ?? '');
-	const [roleKey, setRoleKey] = useState(item?.roles?.key ?? '');
-	// Combobox options only carry id + label, so remember each loaded role's key by id.
-	const roleKeyByIdRef = useRef<Record<string, string>>({});
 	const avatarInputRef = useRef<HTMLInputElement>(null);
 
 	const userQuery = useUserQuery(mode === 'edit' ? item?.id : undefined);
@@ -200,7 +186,6 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 						district: '',
 						role: '',
 						type: '',
-						companies: [],
 						trade_company: '',
 						type_sklads: [],
 						address: '',
@@ -216,7 +201,6 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			reset(userToFormValues(userQuery.data));
 			setAvatarPreview(userQuery.data.avatar ?? null);
 			setRoleLabel(userQuery.data.roles?.name ?? '');
-			setRoleKey(userQuery.data.roles?.key ?? '');
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [userQuery.data]);
@@ -229,9 +213,6 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 	);
 
 	const regionValue = watch('region');
-	const companiesValue = watch('companies');
-	const tradeCompanyValue = watch('trade_company');
-	const isMultiCompanyRole = MULTI_COMPANY_ROLE_KEYS.includes(roleKey);
 
 	const createMutation = useCreateUserMutation();
 	const updateMutation = useUpdateUserMutation();
@@ -256,27 +237,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 		setAvatarPreview(file ? URL.createObjectURL(file) : (currentUser?.avatar ?? null));
 	};
 
-	const companyLabels = Object.fromEntries((currentUser?.companies_detail ?? []).map((c) => [String(c.id), c.name]));
 	const [companyLabelCache, setCompanyLabelCache] = useState<Record<string, string>>({});
-
-	useEffect(() => {
-		if (currentUser?.companies_detail?.length) {
-			setCompanyLabelCache((prev) => ({ ...prev, ...companyLabels }));
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [currentUser?.companies_detail]);
-
-	useEffect(() => {
-		if (tradeCompanyValue && !companiesValue.includes(tradeCompanyValue)) {
-			setValue('trade_company', '', { shouldValidate: true });
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [companiesValue]);
-
-	const tradeCompanyOptions = companiesValue.map((id) => ({
-		value: id,
-		label: companyLabelCache[id] ?? companyLabels[id] ?? id,
-	}));
 
 	const loadRegionOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
 		const result = await regionService.list({ search: search || undefined, page, limit: 20 });
@@ -302,9 +263,6 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 
 	const loadRoleOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
 		const result = await roleService.list({ search: search || undefined, page, limit: 20 });
-		result.results.forEach((r) => {
-			roleKeyByIdRef.current[String(r.id)] = r.key;
-		});
 		return {
 			options: result.results.map((r) => ({ value: String(r.id), label: r.name })),
 			hasMore: result.pagination.currentPage < result.pagination.lastPage,
@@ -331,19 +289,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 
 	const handleRoleChange = (value: string, option: ComboboxOption | null) => {
 		setValue('role', value, { shouldValidate: true });
-		const key = option ? (roleKeyByIdRef.current[value] ?? '') : '';
 		setRoleLabel(option?.label ?? '');
-		setRoleKey(key);
-		if (option && !MULTI_COMPANY_ROLE_KEYS.includes(key)) {
-			setValue('companies', tradeCompanyValue ? [tradeCompanyValue] : [], { shouldValidate: true });
-		}
-	};
-
-	const handleTradeCompanyChange = (value: string) => {
-		setValue('trade_company', value, { shouldValidate: true });
-		if (!isMultiCompanyRole) {
-			setValue('companies', value ? [value] : [], { shouldValidate: true });
-		}
 	};
 
 	const saveEmployee = async (values: UserFormValues) => {
@@ -382,6 +328,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			}
 			return;
 		}
+		const tradeCompany = Number(values.trade_company);
 		const payload: UserPayload = {
 			username: values.username.trim(),
 			first_name: values.first_name.trim(),
@@ -395,12 +342,16 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			district: Number(values.district),
 			role: Number(values.role),
 			type: Number(values.type),
-			companies: values.companies.map(Number),
-			trade_company: Number(values.trade_company),
+			trade_company: tradeCompany,
+			// A user works in one company only, so the list the backend expects is just that company.
+			companies: [tradeCompany],
 			type_sklads: values.type_sklads.map(Number),
 			address: values.address.trim(),
 		};
 		if (values.password) payload.password = values.password;
+		// Move the user off any other company picked earlier in the header: with a single company
+		// the header has no switcher, so they could not get back by themselves.
+		if (mode === 'edit') payload.current_company = tradeCompany;
 		// The salary is set only for a new user; later changes go through the payroll page's rate modal
 		// so they land in the salary history.
 		if (mode === 'create') {
@@ -703,24 +654,6 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 										/>
 									</FormField>
 								</div>
-								{isMultiCompanyRole && (
-									<FormField
-										label='Tashkilotlar'
-										error={errors.companies?.message}
-										required
-										horizontal={false}
-										className='mb-3'
-									>
-										<MultiCombobox
-											value={companiesValue}
-											onChange={(values) => setValue('companies', values, { shouldValidate: true })}
-											loadOptions={loadCompanyOptions}
-											selectedLabels={companyLabels}
-											placeholder='Tanlang...'
-											searchPlaceholder='Tashkilot qidirish...'
-										/>
-									</FormField>
-								)}
 								<div className='mb-3 grid grid-cols-2 gap-3'>
 									<FormField
 										label='Asosiy tashkilot'
@@ -732,35 +665,21 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 										<Controller
 											name='trade_company'
 											control={control}
-											render={({ field }) =>
-												isMultiCompanyRole ? (
-													<Combobox
-														value={field.value}
-														onChange={handleTradeCompanyChange}
-														options={tradeCompanyOptions}
-														placeholder={
-															companiesValue.length ? 'Tanlang...' : 'Avval tashkilot tanlang'
-														}
-														searchPlaceholder='Tashkilot qidirish...'
-														disabled={companiesValue.length === 0}
-														clearable
-													/>
-												) : (
-													<Combobox
-														value={field.value}
-														onChange={handleTradeCompanyChange}
-														loadOptions={loadCompanyOptions}
-														selectedLabel={
-															(field.value === String(currentUser?.trade_company ?? '')
-																? currentUser?.trade_company_detail?.name
-																: undefined) ?? companyLabelCache[field.value]
-														}
-														placeholder='Tanlang...'
-														searchPlaceholder='Tashkilot qidirish...'
-														clearable
-													/>
-												)
-											}
+											render={({ field }) => (
+												<Combobox
+													value={field.value}
+													onChange={(value) => field.onChange(value)}
+													loadOptions={loadCompanyOptions}
+													selectedLabel={
+														(field.value === String(currentUser?.trade_company ?? '')
+															? currentUser?.trade_company_detail?.name
+															: undefined) ?? companyLabelCache[field.value]
+													}
+													placeholder='Tanlang...'
+													searchPlaceholder='Tashkilot qidirish...'
+													clearable
+												/>
+											)}
 										/>
 									</FormField>
 									<FormField

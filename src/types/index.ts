@@ -62,7 +62,7 @@ export interface SidebarMenuPermissions {
 	hasTopLevelUsersMenu: boolean;
 	/** "Katalog" menu (TEMP: is_staff only). */
 	canViewCatalog: boolean;
-	/** "Kassa" menu: Super Admin + Admin (TEMP: is_staff only). */
+	/** "Kassa" menu: Super Admin + Admin with `is_kassa`. */
 	canViewKassa: boolean;
 	/** "Kassa > Umumiy holat" and the kassa type switcher: Super Admin + Admin. */
 	canViewAllKassaTypes: boolean;

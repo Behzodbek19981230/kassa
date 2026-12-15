@@ -40,9 +40,9 @@ export interface User {
 	is_active: boolean;
 	/** false for account-only employees (type 4 / 5), who have no login. */
 	is_system_user?: boolean;
-	/** Django `is_staff`: features still under test (Kassa, kartalar, Hodimlar tabs 2–4) are shown only to these users. */
+	/** Django `is_staff`: features still under test (Katalog, Hodimlar tabs 2–4) are shown only to these users. */
 	is_staff?: boolean;
-	/** Whether the user works the kassa: only then may they close it, print it or export it. */
+	/** Whether the user works the kassa: only then do they see the "Kassa" menu and may close, print or export it. */
 	is_kassa?: boolean;
 	date_joined: string;
 	role: number | null;

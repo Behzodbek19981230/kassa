@@ -56,6 +56,8 @@ export function usePermissions() {
 
 	// TEMP (test): features still being tested are shown only to `is_staff` users, on top of their role rules.
 	const isStaff = userInfo?.is_staff === true;
+	// Kassa users (`is_kassa`): the "Kassa" menu and its action buttons.
+	const isKassaUser = userInfo?.is_kassa === true;
 
 	// import ('Import qilish'): Super Admin + Sklad Manager + Manager + Admin
 	const canImport = isSuperAdmin || isSkladManager || isManager || isAdmin;
@@ -198,16 +200,16 @@ export function usePermissions() {
 	const canViewCatalog = isStaff;
 
 	// "Kassa" (joriy kassa, harakatlar, topshirish, tarix): Super Admin + Admin. Cancelling a closing: Super Admin only.
-	// TEMP (test): is_staff only.
-	const canViewKassa = isStaff && (isSuperAdmin || isAdmin);
+	// Only users with `is_kassa`.
+	const canViewKassa = isKassaUser && (isSuperAdmin || isAdmin);
 	// The kassa is kept per user type (Do'kon / Sklad / Dastavka). Super Admin + Admin switch between the three and
 	// see "Umumiy holat"; anyone else is held to the kassa of their own `type` (the server enforces the same).
 	const canViewAllKassaTypes = isSuperAdmin || isAdmin;
 	// "Do'kon kartalari" (/system/payment-cards): Super Admin only.
 	const canViewPaymentCards = isSuperAdmin;
 	// Kassa action buttons (Kassani topshirish / boshlang'ich qoldiq, Tasdiqlayman, Bekor qilish, Excel, Chop etish):
-	// only users with `is_kassa`. Viewing (the eye buttons) is not affected.
-	const canOperateKassa = userInfo?.is_kassa === true;
+	// only users with `is_kassa`.
+	const canOperateKassa = isKassaUser;
 	const canCancelCashClosing = isSuperAdmin && canOperateKassa;
 
 	// "Hodimlar" page (/system/users), one tab per kind of user:

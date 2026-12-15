@@ -115,7 +115,7 @@ export const sidebarMenu: SidebarMenuItem[] = [
 		requiredPermission: 'canViewMyDebts',
 	},
 	{
-		// TEMP (test): is_staff users only (see canViewKassa).
+		// `is_kassa` users only (see canViewKassa).
 		id: 'kassa',
 		icon: 'cash-register',
 		label: 'Kassa',
