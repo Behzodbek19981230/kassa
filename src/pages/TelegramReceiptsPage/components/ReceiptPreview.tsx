@@ -5,6 +5,36 @@ import { getApiErrorMessage } from '@/lib/errors';
 import { useTelegramReceiptPreviewQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import type { TelegramReceiptRef } from '@/services/telegram-receipt/telegram-receipt.types';
 
+/** Colored circle emoji the captions use, drawn as CSS dots instead. */
+const EMOJI_DOTS: Record<string, string> = {
+	'🟢': 'bg-[#22c55e]',
+	'🔴': 'bg-[#ef4444]',
+	'🟡': 'bg-[#eab308]',
+	'🟠': 'bg-[#f97316]',
+	'🔵': 'bg-[#3b82f6]',
+	'🟣': 'bg-[#a855f7]',
+	'⚪': 'bg-white border border-black/30',
+	'⚫': 'bg-black',
+};
+
+const EMOJI_RE = /(\p{Extended_Pictographic}\uFE0F?)/u;
+
+/**
+ * Text with its emoji replaced: a known colored circle becomes a CSS dot, any other emoji is dropped. Chrome on
+ * Linux (GPU raster) was seen to stop drawing normal-weight text across the whole app, until a reload, once the
+ * caption's color emoji had been drawn; the preview is the only place the app shows one, so it shows none.
+ * The message sent to Telegram is not touched.
+ */
+function withoutEmoji(text: string, keyPrefix: string): ReactNode[] {
+	return text.split(EMOJI_RE).map((part, index) => {
+		if (!EMOJI_RE.test(part)) return part;
+		const dot = EMOJI_DOTS[part.replace('\uFE0F', '')];
+		return dot ? (
+			<span key={`${keyPrefix}-${index}`} className={`inline-block h-2.5 w-2.5 rounded-full align-[-1px] ${dot}`} />
+		) : null;
+	});
+}
+
 /**
  * Telegram HTML caption -> React nodes. Only `<b>` is kept; everything else is shown as plain text, so no markup
  * from the caption (or a client name in it) ever reaches the DOM as HTML. DOMParser does not run scripts.
@@ -12,9 +42,13 @@ import type { TelegramReceiptRef } from '@/services/telegram-receipt/telegram-re
 function renderCaption(caption: string): ReactNode[] {
 	const doc = new DOMParser().parseFromString(`<div>${caption}</div>`, 'text/html');
 	const root = doc.body.firstElementChild;
-	if (!root) return [caption];
+	if (!root) return withoutEmoji(caption, 'c');
 	return Array.from(root.childNodes).map((node, index) =>
-		node.nodeName === 'B' ? <b key={index}>{node.textContent}</b> : node.textContent,
+		node.nodeName === 'B' ? (
+			<b key={index}>{withoutEmoji(node.textContent ?? '', `b${index}`)}</b>
+		) : (
+			<span key={index}>{withoutEmoji(node.textContent ?? '', `t${index}`)}</span>
+		),
 	);
 }
 
