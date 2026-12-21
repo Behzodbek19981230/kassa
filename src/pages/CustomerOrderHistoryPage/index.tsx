@@ -7,14 +7,20 @@ import { useOrderCartGroupedListQuery } from '@/services/order-cart/order-cart.q
 import { useDebtRepaymentGroupedListQuery } from '@/services/debt-repayment/debt-repayment.queries';
 import OrderAccountHistoryTable from '@/pages/CustomerOrderHistoryPage/components/OrderAccountHistoryTable';
 import DebtRepaymentPage from '@/pages/settings/DebtRepaymentPage';
+import TelegramReceiptsTab from '@/pages/TelegramReceiptsPage';
+import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
+
+const TABS = ['debtors', 'debt-repayments', 'telegram'] as const;
 
 export default function CustomerOrderHistoryPage() {
 	const navigate = useNavigate();
 	const { canWrite } = useCurrentCompany();
-	const { isSuperAdmin, canManageOrderCart } = usePermissions();
+	const { isSuperAdmin, canManageOrderCart, canSendTelegramReceipts } = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get('tab');
-	const activeTab = tabParam === 'debtors' || tabParam === 'debt-repayments' ? tabParam : 'all';
+	// "Telegram yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
+	const activeTab =
+		TABS.find((tab) => tab === tabParam && (tab !== 'telegram' || canSendTelegramReceipts)) ?? 'all';
 	const [refetchActive, setRefetchActive] = useState<() => void>(() => () => undefined);
 
 	const { data: cartDraftData } = useOrderCartGroupedListQuery({ is_active: true, limit: 1 }, canManageOrderCart);
@@ -28,12 +34,17 @@ export default function CustomerOrderHistoryPage() {
 		<Panel
 			title="Ro'yxat"
 			actions={
-				// The "Mijozdan qarzdorlik" tab has no cart button.
-				!isDebtorOnly &&
-				canManageOrderCart && (
-					<Button type='button' variant='danger' size='sm' onClick={() => navigate('/order-cart')}>
-						Karzinka {cartDraftCount > 0 && `(${cartDraftCount})`}
-					</Button>
+				// The "Mijozdan qarzdorlik" tab has no cart or Telegram button.
+				!isDebtorOnly && (
+					<>
+						{/* TEMP (test): is_staff only. */}
+						{canSendTelegramReceipts && <SendReceiptsButton defaultType='order' />}
+						{canManageOrderCart && (
+							<Button type='button' variant='danger' size='sm' onClick={() => navigate('/order-cart')}>
+								Karzinka {cartDraftCount > 0 && `(${cartDraftCount})`}
+							</Button>
+						)}
+					</>
 				)
 			}
 			onReload={() => refetchActive()}
@@ -72,6 +83,9 @@ export default function CustomerOrderHistoryPage() {
 					label: 'Mijozdan qarzdorlik',
 					content: renderPanel(true),
 				},
+				...(canSendTelegramReceipts
+					? [{ value: 'telegram', label: 'Telegram yuborishlar', content: <TelegramReceiptsTab /> }]
+					: []),
 			]}
 		/>
 	);

@@ -11,6 +11,11 @@ import {
 	DatePicker,
 	Input,
 	Panel,
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
 	useNotification,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
@@ -26,6 +31,9 @@ import type { DebtRepayment, DebtRepaymentGroupedItem } from '@/services/debt-re
 import DebtRepaymentDraftDeleteModal from '@/pages/settings/DebtRepaymentPage/components/DebtRepaymentDraftDeleteModal';
 import DebtRepaymentFormModal from '@/pages/settings/DebtRepaymentPage/components/DebtRepaymentFormModal';
 import DebtRepaymentReadConfirmModal from '@/pages/settings/DebtRepaymentPage/components/DebtRepaymentReadConfirmModal';
+import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
+import { ReceiptStatusCell } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { RECEIPT_STATUS_OPTIONS, type TelegramReceiptStatus } from '@/services/telegram-receipt/telegram-receipt.types';
 
 type GroupedDebtRepaymentRow = DebtRepaymentGroupedItem & {
 	_dateLabel: string;
@@ -39,9 +47,13 @@ interface FilterState {
 	startDate: string;
 	endDate: string;
 	search: string;
+	/** Telegram state of the payment receipt ('' = all). */
+	telegram: string;
 }
 
-const emptyFilters: FilterState = { client: '', startDate: '', endDate: '', search: '' };
+const emptyFilters: FilterState = { client: '', startDate: '', endDate: '', search: '', telegram: '' };
+
+const ALL_TELEGRAM = 'all';
 
 /** The grouped listing endpoint returns a lighter shape than `/debt-repayment/{id}/` — this
  * fills in the few fields the edit/delete modals need before they refetch the full record. */
@@ -74,7 +86,7 @@ function toDebtRepayment(item: DebtRepaymentGroupedItem): DebtRepayment {
 
 export default function DebtRepaymentPage() {
 	const { canWrite } = useCurrentCompany();
-	const { canEditOwned, canEditDebtRepayment, isSuperAdmin } = usePermissions();
+	const { canEditOwned, canEditDebtRepayment, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
 	// Everyone can view the list; add/delete/confirm are Super Admin only.
 	// Edit: Super Admin always, everyone else only their own payments dated today.
 	const canManage = canWrite && isSuperAdmin;
@@ -93,6 +105,10 @@ export default function DebtRepaymentPage() {
 		start_date: appliedFilters.startDate || undefined,
 		end_date: appliedFilters.endDate || undefined,
 		search: appliedFilters.search || undefined,
+		telegram_status:
+			canSendTelegramReceipts && appliedFilters.telegram
+				? (appliedFilters.telegram as TelegramReceiptStatus)
+				: undefined,
 	});
 
 	const paginationMeta = data?.pagination;
@@ -200,6 +216,17 @@ export default function DebtRepaymentPage() {
 		}),
 		columnHelper.accessor('created_by_name', { header: 'Kim qabul qildi', size: 150 }),
 		columnHelper.accessor('text', { header: 'Izoh' }),
+		// TEMP (test): is_staff only.
+		...(canSendTelegramReceipts
+			? [
+					columnHelper.display({
+						id: 'telegram',
+						header: 'Telegram',
+						size: 140,
+						cell: ({ row }) => <ReceiptStatusCell state={row.original.telegram_receipt} />,
+					}),
+				]
+			: []),
 		columnHelper.display({
 			id: 'actions',
 			header: 'Harakatlar',
@@ -267,14 +294,18 @@ export default function DebtRepaymentPage() {
 			<Panel
 				title="Ro'yxat"
 				actions={
-					canManage && (
-						<OpenDialogButton
-							element={(props) => <Button {...props} />}
-							elementProps={buttonProps("Qo'shish +", 'info', 'sm')}
-							dialog={DebtRepaymentFormModal}
-							dialogProps={{ mode: 'create' as const }}
-						/>
-					)
+					<>
+						{/* TEMP (test): is_staff only. */}
+						{canSendTelegramReceipts && <SendReceiptsButton defaultType='debt_repayment' />}
+						{canManage && (
+							<OpenDialogButton
+								element={(props) => <Button {...props} />}
+								elementProps={buttonProps("Qo'shish +", 'info', 'sm')}
+								dialog={DebtRepaymentFormModal}
+								dialogProps={{ mode: 'create' as const }}
+							/>
+						)}
+					</>
 				}
 				onReload={() => refetch()}
 			>
@@ -310,6 +341,28 @@ export default function DebtRepaymentPage() {
 							placeholder="FIO yoki telefon bo'yicha qidirish"
 						/>
 					</div>
+					{canSendTelegramReceipts && (
+						<div className='w-44'>
+							<Select
+								value={draftFilters.telegram || ALL_TELEGRAM}
+								onValueChange={(v) =>
+									setDraftFilters((f) => ({ ...f, telegram: v === ALL_TELEGRAM ? '' : v }))
+								}
+							>
+								<SelectTrigger>
+									<SelectValue placeholder='Telegram' />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value={ALL_TELEGRAM}>Telegram: barchasi</SelectItem>
+									{RECEIPT_STATUS_OPTIONS.map((o) => (
+										<SelectItem key={o.value} value={o.value}>
+											{o.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+					)}
 					<Button type='button' variant='info' size='sm' onClick={handleSearch}>
 						Qidirish
 					</Button>

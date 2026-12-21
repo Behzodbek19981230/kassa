@@ -199,6 +199,11 @@ export function usePermissions() {
 	// "Katalog" (/catalog, ordering from product cards): any role that can place orders. TEMP (test): is_staff only.
 	const canViewCatalog = isStaff;
 
+	// Sending order / debt-payment receipts to clients through the Telegram bot ("Mijoz buyurtmalar tarixi":
+	// "Telegramga yuborish" + "Telegram" column on "Buyurtmalar" and "To'langan qarzlar", and the "Telegram
+	// yuborishlar" tab). TEMP (test): is_staff only.
+	const canSendTelegramReceipts = isStaff;
+
 	// "Kassa" (joriy kassa, harakatlar, topshirish, tarix): Super Admin + Admin. Cancelling a closing: Super Admin only.
 	// Only users with `is_kassa`.
 	const canViewKassa = isKassaUser && (isSuperAdmin || isAdmin);
@@ -261,6 +266,7 @@ export function usePermissions() {
 		canViewAllEmployeeStatistics,
 		isStaff,
 		canViewCatalog,
+		canSendTelegramReceipts,
 		canViewKassa,
 		canViewAllKassaTypes,
 		canViewPaymentCards,

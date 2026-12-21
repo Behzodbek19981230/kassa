@@ -24,6 +24,11 @@ import ConfirmOrderUpdateModal from '@/pages/CustomerOrderHistoryPage/components
 import OrderDraftDeleteModal from '@/pages/CustomerOrderHistoryPage/components/OrderDraftDeleteModal';
 import OrderHardDeleteModal from '@/pages/CustomerOrderHistoryPage/components/OrderHardDeleteModal';
 import TypeSkladReadyModal from '@/pages/CustomerOrderHistoryPage/components/TypeSkladReadyModal';
+import {
+   ReceiptStatusCell,
+   receiptStatusFilterOptions,
+} from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import type { TelegramReceiptStatus } from '@/services/telegram-receipt/telegram-receipt.types';
 import { cn } from '@/lib/utils';
 
 type GroupedOrderAccountHistoryItem = OrderAccountHistoryItem & {
@@ -57,13 +62,17 @@ export default function OrderAccountHistoryTable({
    onRefetchReady,
 }: OrderAccountHistoryTableProps) {
    const navigate = useNavigate();
-   const { canEditCustomerOrder, canDeleteOrders, isSuperAdmin, canMarkTypeSkladReady } = usePermissions();
+   const { canEditCustomerOrder, canDeleteOrders, isSuperAdmin, canMarkTypeSkladReady, canSendTelegramReceipts } =
+      usePermissions();
+   // "Telegram" column: on "Buyurtmalar" only (not "Mijozdan qarzdorlik"). TEMP (test): is_staff only.
+   const showTelegram = canSendTelegramReceipts && !isDebtorOnly;
 
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
+   const telegramFilter = columnFilters.find((f) => f.id === 'telegram')?.value as TelegramReceiptStatus | undefined;
 
    const { data, isLoading, isFetching, isError, error, refetch } = useOrderAccountHistoryGroupedListQuery({
       page: pagination.pageIndex + 1,
@@ -71,6 +80,7 @@ export default function OrderAccountHistoryTable({
       client: clientFilter ? Number(clientFilter) : undefined,
       created_by: createdByFilter ? Number(createdByFilter) : undefined,
       is_debtor: isDebtorOnly ? true : undefined,
+      telegram_status: showTelegram && telegramFilter ? telegramFilter : undefined,
    });
 
    useEffect(() => {
@@ -273,6 +283,21 @@ export default function OrderAccountHistoryTable({
                      {formatNumber(row.original.client_detail?.keshbek ?? 0, 2)} $
                   </span>
                ),
+            }),
+         ]
+         : []),
+      ...(showTelegram
+         ? [
+            columnHelper.accessor((row) => row.telegram_receipt?.status ?? 'not_sent', {
+               id: 'telegram',
+               header: 'Telegram',
+               size: 140,
+               cell: ({ row }) => <ReceiptStatusCell state={row.original.telegram_receipt} />,
+               meta: {
+                  filterVariant: 'select',
+                  filterOptions: receiptStatusFilterOptions,
+                  filterPlaceholder: 'Barchasi',
+               },
             }),
          ]
          : []),
