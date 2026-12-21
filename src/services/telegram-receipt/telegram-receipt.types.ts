@@ -1,161 +1,238 @@
-import type { ListParams, PaginationMeta } from '@/services/api/types'
+import type { PaginationMeta } from '@/services/api/types'
 
 /** Which record a receipt is made from: an order ("Buyurtmalar") or a debt payment ("To'langan qarzlar"). */
-export type TelegramReceiptType = 'order' | 'debt_repayment'
+export type TelegramReceiptType = 'order' | 'debt'
 
-/**
- * A receipt's Telegram state for one order / debt payment.
- * not_sent: never sent; queued: waiting in a batch; sent: in the client's chat; failed: Telegram refused it;
- * deleted: removed from the client's chat; not_connected: the client has no confirmed bot chat, so it cannot be sent.
- */
-export type TelegramReceiptStatus = 'not_sent' | 'queued' | 'sent' | 'failed' | 'deleted' | 'not_connected'
+/** `all` is accepted by the list endpoints as "both types". */
+export type TelegramReceiptTypeFilter = TelegramReceiptType | 'all'
+
+/** A receipt's Telegram state. `not_connected`: the client has no confirmed bot chat (see `cannot_send_reason`). */
+export type TelegramReceiptState =
+  | 'not_sent'
+  | 'not_connected'
+  | 'queued'
+  | 'sent'
+  | 'failed'
+  | 'deleting'
+  | 'deleted'
 
 export const RECEIPT_TYPE_OPTIONS: { value: TelegramReceiptType; label: string }[] = [
   { value: 'order', label: 'Buyurtma cheklari' },
-  { value: 'debt_repayment', label: "Qarz to'lovi cheklari" },
+  { value: 'debt', label: "Qarz to'lovi cheklari" },
 ]
 
 export const RECEIPT_TYPE_SHORT_LABELS: Record<TelegramReceiptType, string> = {
   order: 'Buyurtma',
-  debt_repayment: "Qarz to'lovi",
+  debt: "Qarz to'lovi",
 }
 
-export const RECEIPT_STATUS_OPTIONS: { value: TelegramReceiptStatus; label: string }[] = [
+export const RECEIPT_STATE_OPTIONS: { value: TelegramReceiptState; label: string }[] = [
   { value: 'not_sent', label: 'Yuborilmagan' },
+  { value: 'not_connected', label: 'Botga ulanmagan' },
   { value: 'queued', label: 'Navbatda' },
   { value: 'sent', label: 'Yuborildi' },
   { value: 'failed', label: 'Xato' },
+  { value: 'deleting', label: "O'chirilmoqda" },
   { value: 'deleted', label: "O'chirilgan" },
-  { value: 'not_connected', label: 'Botga ulanmagan' },
 ]
 
-/** The Telegram state the order / debt-payment list endpoints attach to each row (`telegram_receipt`). */
-export interface TelegramReceiptState {
-  status: TelegramReceiptStatus
-  sent_at: string | null
-  error?: string | null
-}
-
-/** Identifies one receipt: the record it is made from. */
+/** Identifies one receipt: the order or debt payment it is made from. */
 export interface TelegramReceiptRef {
-  receipt_type: TelegramReceiptType
-  object_id: number
+  type: TelegramReceiptType
+  id: number
 }
 
-/** One receipt row, as listed in the send modal and in a day's "Telegram yuborishlar" list. */
+/** One receipt with its Telegram state (`GET telegram/receipts/`, `statuses/`, and the detail endpoint). */
 export interface TelegramReceiptRow extends TelegramReceiptRef {
-  /** The receipt number shown as "№ 191". */
-  number: number | string
-  date: string
   client: number
   client_name: string
-  /** "Mahsulot summasi" for an order, the paid amount for a debt payment. */
-  total_amount: string
-  paid_amount: string
+  client_phone: string
+  datetime: string
+  /** Products total for an order, the previous debt for a debt payment. */
+  sum: string
+  paid: string
   remaining_debt: string
-  status: TelegramReceiptStatus
-  error: string | null
+  state: TelegramReceiptState
+  /** Why it failed; on a `sent` receipt: it is in the chat but could not be deleted. */
+  error: string
+  /** `failed` without a Telegram answer: the receipt may have reached the client after all. */
+  needs_check: boolean
   sent_at: string | null
-  sent_by_name: string | null
+  sent_by: string | null
   attempts: number
-  /** Sent and still within Telegram's 48-hour delete window. */
+  can_send: boolean
+  cannot_send_reason: string
+  /** Within 48 hours of sending and the message is in the chat. */
   can_delete: boolean
+  delete_until: string | null
 }
 
-export interface TelegramReceiptSummary {
+export interface TelegramReceiptCounts {
   total: number
-  sent: number
-  failed: number
-  deleted: number
   not_sent: number
   not_connected: number
-  queued?: number
+  queued: number
+  sent: number
+  failed: number
+  deleting: number
+  deleted: number
 }
 
-export interface TelegramReceiptListParams extends ListParams {
-  date?: string
-  receipt_type?: TelegramReceiptType
-  status?: TelegramReceiptStatus
+export interface TelegramReceiptListParams {
+  date: string
+  type?: TelegramReceiptTypeFilter
+  status?: TelegramReceiptState
+  /** Client name, phone or receipt number. */
+  search?: string
+  page?: number
+  limit?: number
 }
 
 export interface TelegramReceiptListResponse {
   pagination: PaginationMeta
   results: TelegramReceiptRow[]
-  summary: TelegramReceiptSummary
+  filters: unknown
+  /** KPI cards: follow `type` and `search`, not `status`. */
+  counts: TelegramReceiptCounts
+  /** For "Yuborilmaganlarni yuborish (N)"; ignores every filter. */
+  day_not_sent: number
 }
 
-export interface TelegramReceiptPreview {
-  /** The text sent with the receipt image. */
-  caption: string
-  image_url: string | null
-}
-
-export interface TelegramReceiptHistoryEvent {
-  at: string
-  text: string
-  is_error?: boolean
-}
-
-export interface TelegramReceiptDetail extends TelegramReceiptRow {
-  image_url: string | null
-  history: TelegramReceiptHistoryEvent[]
-}
-
-export interface TelegramReceiptSendPayload {
-  items: TelegramReceiptRef[]
-  /** Resend: first delete the previous message from the client's chat (if still within 48 hours). */
-  delete_previous?: boolean
-}
-
-export type TelegramReceiptBatchStatus = 'processing' | 'done' | 'cancelled'
-
-export interface TelegramReceiptBatchItem extends TelegramReceiptRef {
-  number: number | string
-  client_name: string
-  status: TelegramReceiptStatus
-  error: string | null
-}
-
-export interface TelegramReceiptBatch {
-  id: number
-  status: TelegramReceiptBatchStatus
-  /** The day the receipts belong to ("2026-12-12"), for "Yuborilganlarni ko'rish". */
-  date: string | null
-  total: number
-  sent_count: number
-  failed_count: number
-  queued_count: number
-  items: TelegramReceiptBatchItem[]
-}
-
-export interface TelegramReceiptDeleteResponse {
-  deleted: number
-  failed: number
-  results: (TelegramReceiptRef & { status: TelegramReceiptStatus; error: string | null })[]
-}
-
-export interface TelegramReceiptDay {
+export interface TelegramReceiptDate extends TelegramReceiptCounts {
   date: string
-  order_count: number
-  debt_repayment_count: number
-  total: number
-  sent: number
-  failed: number
-  deleted: number
-  not_sent: number
-  not_connected: number
+  orders: number
+  debts: number
   last_sent_at: string | null
 }
 
-export interface TelegramReceiptDayListParams extends ListParams {
+export interface TelegramReceiptDatesParams {
   start_date?: string
   end_date?: string
-  receipt_type?: TelegramReceiptType
+  type?: TelegramReceiptTypeFilter
 }
 
-export interface TelegramReceiptDayListResponse {
+export interface TelegramReceiptDatesResponse {
+  start_date: string
+  end_date: string
+  results: TelegramReceiptDate[]
+}
+
+export type TelegramReceiptHistoryEvent = 'sent' | 'failed' | 'queued' | 'cancelled' | 'deleted' | 'delete_failed'
+
+export interface TelegramReceiptHistoryItem {
+  datetime: string
+  event: TelegramReceiptHistoryEvent
+  text: string
+  user: string | null
+}
+
+export interface TelegramReceiptDetail extends TelegramReceiptRow {
+  history: TelegramReceiptHistoryItem[]
+}
+
+export interface TelegramReceiptPreview extends TelegramReceiptRef {
+  /** Telegram HTML: only `<b>`, names already escaped. */
+  caption: string
+  /** Data URLs, one per page of the receipt. */
+  images: string[]
+}
+
+/** A receipt picked for sending. `resend` is needed for one already `sent`, or the backend skips it. */
+export interface TelegramReceiptSendItem extends TelegramReceiptRef {
+  resend?: boolean
+}
+
+/** Send the picked receipts. */
+export interface TelegramReceiptSendItemsPayload {
+  items: TelegramReceiptSendItem[]
+  /** "Avvalgi xabarni o'chirib yuborish" (backend default: true). */
+  replace_previous?: boolean
+}
+
+/** Send every receipt of a day in the given states, minus `exclude`. */
+export interface TelegramReceiptSendAllPayload {
+  all: true
+  date: string
+  type?: TelegramReceiptTypeFilter
+  statuses?: TelegramReceiptState[]
+  exclude?: TelegramReceiptRef[]
+  replace_previous?: boolean
+}
+
+export type TelegramReceiptSendPayload = TelegramReceiptSendItemsPayload | TelegramReceiptSendAllPayload
+
+export type TelegramReceiptDeletePayload =
+  | { items: TelegramReceiptRef[] }
+  | { all: true; date: string; type?: TelegramReceiptTypeFilter; exclude?: TelegramReceiptRef[] }
+
+export type TelegramReceiptJobAction = 'send' | 'delete'
+export type TelegramReceiptJobStatus = 'running' | 'done' | 'stopped'
+
+export interface TelegramReceiptJob {
+  id: number
+  action: TelegramReceiptJobAction
+  status: TelegramReceiptJobStatus
+  created_at: string
+  created_by: string | null
+  finished_at: string | null
+  total: number
+  done: number
+  queued: number
+  cancelled: number
+  failed: number
+}
+
+export type TelegramReceiptSkipReason =
+  | 'not_connected'
+  | 'in_progress'
+  | 'already_sent'
+  | 'not_found'
+  | 'too_old'
+  | 'no_message'
+
+export const SKIP_REASON_LABELS: Record<TelegramReceiptSkipReason, string> = {
+  not_connected: 'botga ulanmagan',
+  in_progress: 'navbatda turibdi',
+  already_sent: 'oldin yuborilgan',
+  not_found: 'topilmadi',
+  too_old: "48 soatdan o'tgan",
+  no_message: "chatda xabar yo'q",
+}
+
+export interface TelegramReceiptJobResponse {
+  job: TelegramReceiptJob
+  skipped: (TelegramReceiptRef & { reason: TelegramReceiptSkipReason })[]
+}
+
+/** A receipt's own state inside a job. `unknown`: no answer from Telegram, needs checking. */
+export type TelegramReceiptJobItemStatus =
+  | 'queued'
+  | 'sending'
+  | 'sent'
+  | 'failed'
+  | 'unknown'
+  | 'cancelled'
+  | 'deleting'
+  | 'deleted'
+
+export interface TelegramReceiptJobItem extends TelegramReceiptRef {
+  client: number
+  client_name: string
+  status: TelegramReceiptJobItemStatus
+  error: string
+  sent_at: string | null
+}
+
+export interface TelegramReceiptJobDetailResponse {
   pagination: PaginationMeta
-  results: TelegramReceiptDay[]
+  results: TelegramReceiptJobItem[]
+  filters: unknown
+  job: TelegramReceiptJob
 }
 
-export const receiptKey = (ref: TelegramReceiptRef) => `${ref.receipt_type}:${ref.object_id}`
+export const receiptKey = (ref: TelegramReceiptRef) => `${ref.type}:${ref.id}`
+
+export const toReceiptRef = (ref: TelegramReceiptRef): TelegramReceiptRef => ({ type: ref.type, id: ref.id })
+
+/** The receipt's label, e.g. "Buyurtma № 191". */
+export const receiptLabel = (ref: TelegramReceiptRef) => `${RECEIPT_TYPE_SHORT_LABELS[ref.type]} № ${ref.id}`

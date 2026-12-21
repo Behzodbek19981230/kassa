@@ -11,10 +11,13 @@ import {
 } from '@/components/ui';
 import { formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
+import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import { useDeleteTelegramReceiptsMutation } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
-	RECEIPT_TYPE_SHORT_LABELS,
 	receiptKey,
+	receiptLabel,
+	toReceiptRef,
+	type TelegramReceiptJobResponse,
 	type TelegramReceiptRow,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
@@ -22,25 +25,22 @@ interface DeleteReceiptsModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	items: TelegramReceiptRow[];
-	onDone?: () => void;
+	/** Called with the delete job once the backend has queued it. */
+	onStarted: (response: TelegramReceiptJobResponse) => void;
 }
 
 /** "Telegramdan o'chirish": removes sent receipts from the clients' chats (orders and payments stay). */
-export default function DeleteReceiptsModal({ open, setOpen, items, onDone }: DeleteReceiptsModalProps) {
+export default function DeleteReceiptsModal({ open, setOpen, items, onStarted }: DeleteReceiptsModalProps) {
 	const { notify } = useNotification();
 	const deleteMutation = useDeleteTelegramReceiptsMutation();
 
 	async function handleConfirm() {
 		try {
-			const result = await deleteMutation.mutateAsync(
-				items.map((i) => ({ receipt_type: i.receipt_type, object_id: i.object_id })),
-			);
-			notify({
-				title: `${result.deleted} ta chek o'chirildi`,
-				text: result.failed > 0 ? `${result.failed} ta chekni o'chirib bo'lmadi` : undefined,
-			});
+			const response = await deleteMutation.mutateAsync({ items: items.map(toReceiptRef) });
+			const skipped = skippedSummary(response.skipped);
+			if (skipped) notify({ title: `${response.job.total} ta chek o'chirilmoqda`, text: `O'tkazib yuborildi: ${skipped}` });
 			setOpen(false);
-			onDone?.();
+			onStarted(response);
 		} catch (err) {
 			notify({ title: getApiErrorMessage(err, "O'chirib bo'lmadi") });
 		}
@@ -64,7 +64,7 @@ export default function DeleteReceiptsModal({ open, setOpen, items, onDone }: De
 							>
 								<span className='font-semibold text-ca-heading'>{item.client_name}</span>
 								<span>
-									{RECEIPT_TYPE_SHORT_LABELS[item.receipt_type]} № {item.number}
+									{receiptLabel(item)}
 									{item.sent_at && `, ${formatDateTime(item.sent_at)}`}
 								</span>
 							</div>

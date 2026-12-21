@@ -1,17 +1,30 @@
 import { useState } from 'react';
-import { FaPaperPlane } from 'react-icons/fa';
+import { FaPaperPlane, FaSpinner } from 'react-icons/fa';
 import { Button } from '@/components/ui';
-import SendProgressModal from '@/pages/TelegramReceiptsPage/components/SendProgressModal';
+import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
 import SendReceiptsModal from '@/pages/TelegramReceiptsPage/components/SendReceiptsModal';
+import { useActiveTelegramReceiptJobsQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import type { TelegramReceiptType } from '@/services/telegram-receipt/telegram-receipt.types';
 
-/** "Telegramga yuborish" in a list's panel header: pick receipts, send them, then watch the progress. */
+/**
+ * "Telegramga yuborish" in a list's panel header: pick receipts, send them, watch the progress. A job still running
+ * (e.g. after a page reload) gets its own button that brings the progress window back.
+ */
 export default function SendReceiptsButton({ defaultType }: { defaultType: TelegramReceiptType }) {
 	const [sendOpen, setSendOpen] = useState(false);
-	const [batchId, setBatchId] = useState<number | null>(null);
+	const [job, setJob] = useState<{ id: number; date: string | null } | null>(null);
+	const { data: activeJobs } = useActiveTelegramReceiptJobsQuery(true);
+	const runningJob = activeJobs?.find((j) => j.status === 'running');
 
 	return (
 		<>
+			{runningJob && !job && (
+				<Button type='button' variant='white' size='sm' onClick={() => setJob({ id: runningJob.id, date: null })}>
+					<FaSpinner className='mr-1.5 animate-spin' />
+					{runningJob.action === 'delete' ? "O'chirilmoqda" : 'Yuborilmoqda'} ({runningJob.total - runningJob.queued}/
+					{runningJob.total})
+				</Button>
+			)}
 			<Button type='button' variant='white' size='sm' onClick={() => setSendOpen(true)}>
 				<FaPaperPlane className='mr-1.5' /> Telegramga yuborish
 			</Button>
@@ -20,11 +33,11 @@ export default function SendReceiptsButton({ defaultType }: { defaultType: Teleg
 					open={sendOpen}
 					setOpen={setSendOpen}
 					defaultType={defaultType}
-					onSent={(batch) => setBatchId(batch.id)}
+					onSent={(response, date) => setJob({ id: response.job.id, date })}
 				/>
 			)}
-			{batchId != null && (
-				<SendProgressModal open setOpen={(open) => !open && setBatchId(null)} batchId={batchId} />
+			{job && (
+				<JobProgressModal open setOpen={(open) => !open && setJob(null)} jobId={job.id} date={job.date} />
 			)}
 		</>
 	);

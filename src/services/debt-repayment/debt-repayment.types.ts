@@ -1,4 +1,4 @@
-import type { TelegramReceiptState, TelegramReceiptStatus } from '@/services/telegram-receipt/telegram-receipt.types'
+import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types'
 import type { ListParams, PaginationMeta } from '@/services/api/types'
 import type { PaymentCard } from '@/services/payment-card/payment-card.types'
 
@@ -129,8 +129,6 @@ export interface DebtRepaymentGroupedItem {
   text: string
   print_url: string
   is_read: boolean
-  /** The payment receipt's Telegram state ("Telegram" column); missing until the backend sends it. */
-  telegram_receipt?: TelegramReceiptState | null
 }
 
 export interface DebtRepaymentGroup {
@@ -165,7 +163,7 @@ export interface DebtRepaymentGroupedListParams extends ListParams {
   start_date?: string
   end_date?: string
   /** Filters by the payment receipt's Telegram state. */
-  telegram_status?: TelegramReceiptStatus
+  telegram_status?: TelegramReceiptState
 }
 
 export interface DebtRepaymentDraftListParams extends ListParams {

@@ -11,7 +11,6 @@ import {
 	ModalFooter,
 	ModalHeader,
 	ModalTitle,
-	Pagination,
 	Select,
 	SelectContent,
 	SelectItem,
@@ -30,6 +29,7 @@ import { formatNumber } from '@/lib/number';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { cn } from '@/lib/utils';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
+import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
 import { ReceiptStatusCell } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import {
@@ -39,28 +39,33 @@ import {
 import {
 	RECEIPT_TYPE_OPTIONS,
 	receiptKey,
-	type TelegramReceiptBatch,
+	toReceiptRef,
+	type TelegramReceiptJobResponse,
 	type TelegramReceiptRef,
 	type TelegramReceiptRow,
-	type TelegramReceiptStatus,
+	type TelegramReceiptSendItem,
+	type TelegramReceiptState,
 	type TelegramReceiptType,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
-const PAGE_SIZE = 10;
+/** The whole day in one list (the backend's maximum); a day rarely has more receipts than this. */
+const LIST_LIMIT = 1000;
 
-/** Ticked when a page first loads: receipts that have not reached the client yet. */
-const AUTO_SELECT_STATUSES: TelegramReceiptStatus[] = ['not_sent', 'failed'];
-/** Cannot be ticked: no bot chat, or already waiting in a batch. */
-const UNSELECTABLE_STATUSES: TelegramReceiptStatus[] = ['not_connected', 'queued'];
+/** Ticked when first shown: receipts that are not in the client's chat (the backend's default for "send all"). */
+const AUTO_SELECT_STATES: TelegramReceiptState[] = ['not_sent', 'failed', 'deleted'];
 
-const isSelectable = (row: TelegramReceiptRow) => !UNSELECTABLE_STATUSES.includes(row.status);
+const toSendItem = (row: TelegramReceiptRow): TelegramReceiptSendItem => ({
+	...toReceiptRef(row),
+	// An already sent receipt goes out again only when asked for explicitly; the user ticked it, so it is.
+	...(row.state === 'sent' ? { resend: true } : {}),
+});
 
 interface SendReceiptsModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	defaultType: TelegramReceiptType;
-	/** Called with the queued batch once the receipts are handed to the backend. */
-	onSent: (batch: TelegramReceiptBatch) => void;
+	/** Called once the backend has queued the receipts, with the job and the receipts' day. */
+	onSent: (response: TelegramReceiptJobResponse, date: string) => void;
 }
 
 export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }: SendReceiptsModalProps) {
@@ -69,71 +74,66 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 	const [date, setDate] = useState(todayTashkent());
 	const [search, setSearch] = useState('');
 	const debouncedSearch = useDebouncedValue(search.trim());
-	const [page, setPage] = useState(1);
-	const [selected, setSelected] = useState<Map<string, TelegramReceiptRef>>(new Map());
+	const [selected, setSelected] = useState<Map<string, TelegramReceiptSendItem>>(new Map());
+	const [replacePrevious, setReplacePrevious] = useState(true);
 	const [focused, setFocused] = useState<TelegramReceiptRef | null>(null);
-	// Rows already shown once: they are auto-ticked only the first time, so an untick sticks across pages.
+	// Rows already shown once are auto-ticked only that first time, so an untick survives a new search.
 	const seenRef = useRef(new Set<string>());
 
 	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptListQuery({
-		receipt_type: receiptType,
-		date: date || undefined,
+		date,
+		type: receiptType,
 		search: debouncedSearch || undefined,
-		page,
-		limit: PAGE_SIZE,
+		limit: LIST_LIMIT,
 	});
 	const sendMutation = useSendTelegramReceiptsMutation();
 
 	const rows = useMemo(() => data?.results ?? [], [data]);
-	const summary = data?.summary;
-	const lastPage = data?.pagination.lastPage ?? 1;
+	const counts = data?.counts;
+	const truncated = (data?.pagination.total ?? 0) > rows.length;
 
-	// A new receipt type or day is a new list: the selection starts over.
+	// Another receipt type or day is another list: the selection starts over.
 	useEffect(() => {
 		seenRef.current = new Set();
 		setSelected(new Map());
 		setFocused(null);
-		setPage(1);
 	}, [receiptType, date]);
-
-	useEffect(() => {
-		setPage(1);
-	}, [debouncedSearch]);
 
 	useEffect(() => {
 		const fresh = rows.filter((row) => !seenRef.current.has(receiptKey(row)));
 		if (fresh.length === 0) return;
 		fresh.forEach((row) => seenRef.current.add(receiptKey(row)));
-		const toSelect = fresh.filter((row) => AUTO_SELECT_STATUSES.includes(row.status));
+		const toSelect = fresh.filter((row) => row.can_send && AUTO_SELECT_STATES.includes(row.state));
 		if (toSelect.length === 0) return;
 		setSelected((prev) => {
 			const next = new Map(prev);
-			toSelect.forEach((row) => next.set(receiptKey(row), toRef(row)));
+			toSelect.forEach((row) => next.set(receiptKey(row), toSendItem(row)));
 			return next;
 		});
 	}, [rows]);
 
-	const selectableRows = rows.filter(isSelectable);
-	const allPageSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(receiptKey(row)));
+	const selectableRows = rows.filter((row) => row.can_send);
+	const allSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(receiptKey(row)));
+	const resendCount = Array.from(selected.values()).filter((item) => item.resend).length;
 
-	// Preview: the row clicked last, else the first ticked one on this page, else the first row.
+	// Preview: the row clicked last, else the first ticked one, else the first row.
 	const previewRef =
-		focused ?? rows.find((row) => selected.has(receiptKey(row))) ?? (rows[0] ? toRef(rows[0]) : null);
+		focused ?? rows.find((row) => selected.has(receiptKey(row))) ?? (rows[0] ? toReceiptRef(rows[0]) : null);
 
 	function toggleRow(row: TelegramReceiptRow, checked: boolean) {
 		setSelected((prev) => {
 			const next = new Map(prev);
-			if (checked) next.set(receiptKey(row), toRef(row));
+			if (checked) next.set(receiptKey(row), toSendItem(row));
 			else next.delete(receiptKey(row));
 			return next;
 		});
 	}
 
-	function togglePage(checked: boolean) {
+	function toggleAll(checked: boolean) {
 		setSelected((prev) => {
 			const next = new Map(prev);
 			selectableRows.forEach((row) => {
-				if (checked) next.set(receiptKey(row), toRef(row));
+				if (checked) next.set(receiptKey(row), toSendItem(row));
 				else next.delete(receiptKey(row));
 			});
 			return next;
@@ -142,9 +142,14 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 
 	async function handleSend() {
 		try {
-			const batch = await sendMutation.mutateAsync({ items: Array.from(selected.values()) });
+			const response = await sendMutation.mutateAsync({
+				items: Array.from(selected.values()),
+				replace_previous: replacePrevious,
+			});
+			const skipped = skippedSummary(response.skipped);
+			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
 			setOpen(false);
-			onSent(batch);
+			onSent(response, date);
 		} catch (err) {
 			notify({ title: getApiErrorMessage(err, "Cheklarni yuborib bo'lmadi") });
 		}
@@ -164,10 +169,7 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 							<div className='mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[180px_150px_1fr]'>
 								<div>
 									<p className='mb-1 text-xs text-ca-heading'>Chek turi</p>
-									<Select
-										value={receiptType}
-										onValueChange={(v) => setReceiptType(v as TelegramReceiptType)}
-									>
+									<Select value={receiptType} onValueChange={(v) => setReceiptType(v as TelegramReceiptType)}>
 										<SelectTrigger>
 											<SelectValue />
 										</SelectTrigger>
@@ -186,20 +188,24 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 								</div>
 								<div>
 									<p className='mb-1 text-xs text-ca-heading'>Mijozni qidirish</p>
-									<Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder='Ism' />
+									<Input
+										value={search}
+										onChange={(e) => setSearch(e.target.value)}
+										placeholder='Ism, telefon yoki chek raqami'
+									/>
 								</div>
 							</div>
 
-							<div className='overflow-x-auto rounded-[3px] border border-ca-border'>
+							<div className='max-h-[55vh] overflow-auto rounded-[3px] border border-ca-border'>
 								<Table>
-									<TableHeader>
+									<TableHeader className='sticky top-0 z-1'>
 										<TableRow>
 											<TableHead className='w-9 px-2.5'>
 												<Checkbox
 													inline
-													checked={allPageSelected}
+													checked={allSelected}
 													disabled={selectableRows.length === 0}
-													onCheckedChange={togglePage}
+													onCheckedChange={toggleAll}
 												/>
 											</TableHead>
 											<TableHead>Barcha mijozlar</TableHead>
@@ -233,41 +239,31 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 											rows.map((row) => {
 												const key = receiptKey(row);
 												const isFocused = previewRef != null && receiptKey(previewRef) === key;
+												const cell = cn(isFocused && 'bg-ca-silver');
 												return (
 													<TableRow
 														key={key}
 														className='cursor-pointer'
-														onClick={() => setFocused(toRef(row))}
+														onClick={() => setFocused(toReceiptRef(row))}
 													>
-														<TableCell
-															className={cn('px-2.5', isFocused && 'bg-ca-silver')}
-															onClick={(e) => e.stopPropagation()}
-														>
+														<TableCell className={cn('px-2.5', cell)} onClick={(e) => e.stopPropagation()}>
 															<Checkbox
 																inline
 																checked={selected.has(key)}
-																disabled={!isSelectable(row)}
+																disabled={!row.can_send}
 																onCheckedChange={(v) => toggleRow(row, v)}
 															/>
 														</TableCell>
-														<TableCell
-															className={cn(
-																'text-ca-heading',
-																isFocused && 'bg-ca-silver',
-																!isSelectable(row) && 'text-ca-text',
-															)}
-														>
+														<TableCell className={cn(row.can_send ? 'text-ca-heading' : 'text-ca-text', cell)}>
 															{row.client_name}
 														</TableCell>
-														<TableCell className={cn(isFocused && 'bg-ca-silver')}>№ {row.number}</TableCell>
-														<TableCell className={cn(isFocused && 'bg-ca-silver')}>
-															{formatNumber(row.paid_amount, 2)} $
-														</TableCell>
-														<TableCell className={cn('font-bold text-ca-red', isFocused && 'bg-ca-silver')}>
+														<TableCell className={cell}>№ {row.id}</TableCell>
+														<TableCell className={cell}>{formatNumber(row.paid, 2)} $</TableCell>
+														<TableCell className={cn('font-bold text-ca-red', cell)}>
 															{formatNumber(row.remaining_debt, 2)} $
 														</TableCell>
-														<TableCell className={cn(isFocused && 'bg-ca-silver')}>
-															<ReceiptStatusCell state={row} />
+														<TableCell className={cell}>
+															<ReceiptStatusCell row={row} />
 														</TableCell>
 													</TableRow>
 												);
@@ -276,12 +272,10 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 									</TableBody>
 								</Table>
 							</div>
-							<div className='mt-2 flex items-center justify-between gap-2'>
-								<span className='text-xs text-ca-text'>
-									{data ? `${data.pagination.total} ta chek` : ''}
-								</span>
-								{lastPage > 1 && <Pagination page={page} totalPages={lastPage} onPageChange={setPage} />}
-							</div>
+							<p className='mt-2 text-xs text-ca-text'>
+								{data && `${data.pagination.total} ta chek`}
+								{truncated && `, birinchi ${rows.length} tasi ko'rsatilmoqda`}
+							</p>
 						</div>
 
 						<div className='border-t border-ca-border p-[15px] lg:border-t-0 lg:border-l'>
@@ -294,13 +288,27 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 								</div>
 								<div className='flex justify-between'>
 									<span>Oldin yuborilgan</span>
-									<span className='font-bold text-ca-green'>{summary?.sent ?? 0} ta</span>
+									<span className='font-bold text-[#22c55e]'>{counts?.sent ?? 0} ta</span>
 								</div>
 								<div className='flex justify-between'>
 									<span>Botga ulanmagan</span>
-									<span className='font-bold text-ca-orange'>{summary?.not_connected ?? 0} ta</span>
+									<span className='font-bold text-[#f59e0b]'>{counts?.not_connected ?? 0} ta</span>
 								</div>
 							</div>
+							{resendCount > 0 && (
+								<div className='mt-3'>
+									<Checkbox
+										inline
+										label="Avvalgi xabarni o'chirib yuborish"
+										checked={replacePrevious}
+										onCheckedChange={setReplacePrevious}
+									/>
+									<p className='mt-0.5 pl-6 text-[11px] text-ca-text'>
+										{resendCount} ta chek oldin yuborilgan. Yangisi yetgach eskisi o'chadi (48 soatdan eskisi
+										qoladi).
+									</p>
+								</div>
+							)}
 							<p className='mt-3 text-[11px] text-ca-text'>
 								Botga ulanmagan mijoz avval botda /start bosib, ro'yxatdan o'tishi va tasdiqlanishi kerak.
 							</p>
@@ -324,8 +332,4 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 			</ModalContent>
 		</Modal>
 	);
-}
-
-function toRef(row: TelegramReceiptRef): TelegramReceiptRef {
-	return { receipt_type: row.receipt_type, object_id: row.object_id };
 }

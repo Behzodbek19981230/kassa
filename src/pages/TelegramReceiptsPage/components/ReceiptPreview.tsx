@@ -1,27 +1,39 @@
+import type { ReactNode } from 'react';
 import { FaExclamationTriangle } from 'react-icons/fa';
 import { Skeleton } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { useTelegramReceiptPreviewQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import type { TelegramReceiptRef } from '@/services/telegram-receipt/telegram-receipt.types';
 
-/** A Telegram-like bubble showing what the client receives: the receipt image and its caption. */
-export function ReceiptBubble({ imageUrl, caption }: { imageUrl?: string | null; caption?: string | null }) {
+/**
+ * Telegram HTML caption -> React nodes. Only `<b>` is kept; everything else is shown as plain text, so no markup
+ * from the caption (or a client name in it) ever reaches the DOM as HTML. DOMParser does not run scripts.
+ */
+function renderCaption(caption: string): ReactNode[] {
+	const doc = new DOMParser().parseFromString(`<div>${caption}</div>`, 'text/html');
+	const root = doc.body.firstElementChild;
+	if (!root) return [caption];
+	return Array.from(root.childNodes).map((node, index) =>
+		node.nodeName === 'B' ? <b key={index}>{node.textContent}</b> : node.textContent,
+	);
+}
+
+/** A Telegram-like bubble: the receipt image(s) and the caption under them. */
+export function ReceiptBubble({ images, caption }: { images?: string[]; caption?: string | null }) {
 	return (
 		<div className='rounded-[6px] bg-[#7fb58a] p-3'>
 			<div className='overflow-hidden rounded-[8px] bg-white text-[#1f2328] shadow-sm'>
-				{imageUrl && (
-					<a href={imageUrl} target='_blank' rel='noreferrer'>
-						<img src={imageUrl} alt='Chek rasmi' className='block w-full border-b border-black/10' />
-					</a>
-				)}
-				{caption && <div className='p-3 text-xs leading-5 whitespace-pre-wrap'>{caption}</div>}
+				{images?.map((src, index) => (
+					<img key={index} src={src} alt='Chek rasmi' className='block w-full border-b border-black/10' />
+				))}
+				{caption && <div className='p-3 text-xs leading-5 whitespace-pre-wrap'>{renderCaption(caption)}</div>}
 			</div>
 		</div>
 	);
 }
 
-/** The preview of one receipt, built by the backend from current data. */
-export default function ReceiptPreview({ receipt }: { receipt: TelegramReceiptRef | null }) {
+/** What the client receives for one receipt, built by the backend from current data. */
+export default function ReceiptPreview({ receipt, withCaption = true }: { receipt: TelegramReceiptRef | null; withCaption?: boolean }) {
 	const { data, isLoading, isError, error } = useTelegramReceiptPreviewQuery(receipt);
 
 	if (!receipt) {
@@ -35,5 +47,5 @@ export default function ReceiptPreview({ receipt }: { receipt: TelegramReceiptRe
 			</div>
 		);
 	}
-	return <ReceiptBubble imageUrl={data.image_url} caption={data.caption} />;
+	return <ReceiptBubble images={data.images} caption={withCaption ? data.caption : null} />;
 }

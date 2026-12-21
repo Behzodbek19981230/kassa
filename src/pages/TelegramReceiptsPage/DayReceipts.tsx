@@ -13,6 +13,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Tooltip,
+	useNotification,
 } from '@/components/ui';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -20,96 +21,114 @@ import { formatNumber } from '@/lib/number';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { cn } from '@/lib/utils';
 import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteReceiptsModal';
+import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
+import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptDetailDrawer from '@/pages/TelegramReceiptsPage/components/ReceiptDetailDrawer';
-import { ReceiptStatusText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { ReceiptStateText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
-import SendProgressModal from '@/pages/TelegramReceiptsPage/components/SendProgressModal';
-import { useTelegramReceiptListQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
+import {
+	useSendTelegramReceiptsMutation,
+	useTelegramReceiptListQuery,
+} from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
 	RECEIPT_TYPE_OPTIONS,
-	RECEIPT_TYPE_SHORT_LABELS,
 	receiptKey,
+	receiptLabel,
+	type TelegramReceiptCounts,
+	type TelegramReceiptJobResponse,
 	type TelegramReceiptRow,
-	type TelegramReceiptStatus,
-	type TelegramReceiptSummary,
-	type TelegramReceiptType,
+	type TelegramReceiptState,
+	type TelegramReceiptTypeFilter,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
 const columnHelper = createColumnHelper<TelegramReceiptRow>();
 
 const ALL = 'all';
 
-const canResend = (row: TelegramReceiptRow) => row.status !== 'not_connected' && row.status !== 'queued';
-
 interface StatCard {
-	status: TelegramReceiptStatus | typeof ALL;
+	status: TelegramReceiptState | typeof ALL;
 	label: string;
 	hint: string;
 	valueClass: string;
-	value: (s: TelegramReceiptSummary) => number;
+	value: (c: TelegramReceiptCounts) => number;
 }
 
 const STAT_CARDS: StatCard[] = [
-	{ status: ALL, label: 'Jami cheklar', hint: 'Shu sanada', valueClass: 'text-ca-heading', value: (s) => s.total },
-	{ status: 'sent', label: 'Yuborildi', hint: 'Mijoz chatiga tushgan', valueClass: 'text-ca-green', value: (s) => s.sent },
-	{ status: 'failed', label: 'Xato', hint: 'Qayta yuborish mumkin', valueClass: 'text-ca-red', value: (s) => s.failed },
+	{ status: ALL, label: 'Jami cheklar', hint: 'Shu sanada', valueClass: 'text-ca-heading', value: (c) => c.total },
+	{
+		status: 'sent',
+		label: 'Yuborildi',
+		hint: 'Mijoz chatiga tushgan',
+		valueClass: 'text-[#22c55e]',
+		value: (c) => c.sent,
+	},
+	{ status: 'failed', label: 'Xato', hint: 'Qayta yuborish mumkin', valueClass: 'text-[#f87171]', value: (c) => c.failed },
 	{
 		status: 'deleted',
 		label: "O'chirilgan",
 		hint: 'Mijoz chatidan olingan',
 		valueClass: 'text-ca-heading',
-		value: (s) => s.deleted,
+		value: (c) => c.deleted,
 	},
 	{
 		status: 'not_sent',
 		label: 'Yuborilmagan',
 		hint: 'Yuborish mumkin',
 		valueClass: 'text-ca-heading',
-		value: (s) => s.not_sent,
+		value: (c) => c.not_sent,
 	},
 	{
 		status: 'not_connected',
 		label: 'Botga ulanmagan',
 		hint: "Yuborib bo'lmaydi",
-		valueClass: 'text-ca-orange',
-		value: (s) => s.not_connected,
+		valueClass: 'text-[#f59e0b]',
+		value: (c) => c.not_connected,
 	},
 ];
 
 /** One day of "Telegram yuborishlar": every receipt of that day with its Telegram state. */
 export default function DayReceipts({ date, onBack }: { date: string; onBack: () => void }) {
+	const { notify } = useNotification();
 	const [search, setSearch] = useState('');
 	const debouncedSearch = useDebouncedValue(search.trim());
-	const [receiptType, setReceiptType] = useState<string>(ALL);
-	const [status, setStatus] = useState<TelegramReceiptStatus | typeof ALL>(ALL);
+	const [receiptType, setReceiptType] = useState<TelegramReceiptTypeFilter>('all');
+	const [status, setStatus] = useState<TelegramReceiptState | typeof ALL>(ALL);
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [selected, setSelected] = useState<Map<string, TelegramReceiptRow>>(new Map());
 
 	const [drawerRow, setDrawerRow] = useState<TelegramReceiptRow | null>(null);
 	const [resendItems, setResendItems] = useState<TelegramReceiptRow[] | null>(null);
 	const [deleteItems, setDeleteItems] = useState<TelegramReceiptRow[] | null>(null);
-	const [batchId, setBatchId] = useState<number | null>(null);
+	const [jobId, setJobId] = useState<number | null>(null);
 
 	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptListQuery({
 		date,
-		search: debouncedSearch || undefined,
-		receipt_type: receiptType === ALL ? undefined : (receiptType as TelegramReceiptType),
+		type: receiptType,
 		status: status === ALL ? undefined : status,
+		search: debouncedSearch || undefined,
 		page: pagination.pageIndex + 1,
 		limit: pagination.pageSize,
 	});
-	const rows = useMemo(() => data?.results ?? [], [data]);
-	const summary = data?.summary;
+	const sendMutation = useSendTelegramReceiptsMutation();
 
-	// A ticked row keeps its latest data (status may change after a send or delete).
+	const rows = useMemo(() => data?.results ?? [], [data]);
+	const counts = data?.counts;
+	const dayNotSent = data?.day_not_sent ?? 0;
+
+	// A ticked row shows its latest data when it is on the page (its state may have changed since).
 	const selectedRows = Array.from(selected.values()).map(
 		(row) => rows.find((r) => receiptKey(r) === receiptKey(row)) ?? row,
 	);
-	const resendable = selectedRows.filter(canResend);
+	const sendable = selectedRows.filter((r) => r.can_send);
 	const deletable = selectedRows.filter((r) => r.can_delete);
 
 	const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
-	const clearSelection = () => setSelected(new Map());
+
+	function startJob(response: TelegramReceiptJobResponse) {
+		setSelected(new Map());
+		setDrawerRow(null);
+		setJobId(response.job.id);
+	}
 
 	function toggleRow(row: TelegramReceiptRow, checked: boolean) {
 		setSelected((prev) => {
@@ -129,6 +148,18 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 		});
 	}
 
+	/** "Yuborilmaganlarni yuborish": every not-sent receipt of the day, whatever the filters. */
+	async function sendAllNotSent() {
+		try {
+			const response = await sendMutation.mutateAsync({ all: true, date, statuses: ['not_sent'] });
+			const skipped = skippedSummary(response.skipped);
+			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
+			startJob(response);
+		} catch (err) {
+			notify({ title: getApiErrorMessage(err, "Cheklarni yuborib bo'lmadi") });
+		}
+	}
+
 	const columns = [
 		columnHelper.display({
 			id: 'select',
@@ -145,13 +176,15 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 		}),
 		columnHelper.accessor('client_name', {
 			header: 'Mijoz',
-			cell: (info) => <span className='text-ca-heading'>{info.getValue()}</span>,
+			cell: ({ row }) => (
+				<div>
+					<div className='text-ca-heading'>{row.original.client_name}</div>
+					{row.original.client_phone && <div className='text-[11px]'>{row.original.client_phone}</div>}
+				</div>
+			),
 		}),
-		columnHelper.accessor('number', {
-			header: 'Chek',
-			cell: ({ row }) => `${RECEIPT_TYPE_SHORT_LABELS[row.original.receipt_type]} № ${row.original.number}`,
-		}),
-		columnHelper.accessor('paid_amount', {
+		columnHelper.accessor('id', { header: 'Chek', cell: ({ row }) => receiptLabel(row.original) }),
+		columnHelper.accessor('paid', {
 			header: "To'langan ($)",
 			cell: (info) => `${formatNumber(info.getValue(), 2)} $`,
 		}),
@@ -159,17 +192,17 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 			header: 'Qolgan qarz ($)',
 			cell: (info) => <span className='font-bold text-ca-red'>{formatNumber(info.getValue(), 2)} $</span>,
 		}),
-		columnHelper.accessor('status', {
+		columnHelper.accessor('state', {
 			header: 'Holati',
-			size: 220,
-			cell: ({ row }) => <ReceiptStatusText status={row.original.status} error={row.original.error} />,
+			size: 240,
+			cell: ({ row }) => <ReceiptStateText row={row.original} />,
 		}),
 		columnHelper.accessor('sent_at', {
 			header: 'Yuborilgan vaqt',
 			size: 140,
 			cell: (info) => formatDateTime(info.getValue()),
 		}),
-		columnHelper.accessor('sent_by_name', { header: 'Kim yubordi', cell: (info) => info.getValue() ?? '' }),
+		columnHelper.accessor('sent_by', { header: 'Kim yubordi', cell: (info) => info.getValue() ?? '' }),
 		columnHelper.accessor('attempts', { header: 'Urinish', size: 80 }),
 		columnHelper.display({
 			id: 'actions',
@@ -181,39 +214,45 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 				return (
 					<div className='flex justify-end gap-1'>
 						<Tooltip content="Ko'rish">
-							<Button
-								type='button'
-								variant='info'
-								size='icon'
-								aria-label="Ko'rish"
-								onClick={() => setDrawerRow(item)}
-							>
+							<Button type='button' variant='info' size='icon' aria-label="Ko'rish" onClick={() => setDrawerRow(item)}>
 								<FaEye />
 							</Button>
 						</Tooltip>
-						<Tooltip content={item.status === 'not_sent' ? 'Yuborish' : 'Qayta yuborish'}>
-							<Button
-								type='button'
-								variant='primary'
-								size='icon'
-								aria-label='Qayta yuborish'
-								disabled={!canResend(item)}
-								onClick={() => setResendItems([item])}
-							>
-								{item.status === 'not_connected' ? <FaPaperPlane /> : <FaRedo />}
-							</Button>
+						<Tooltip
+							content={
+								item.can_send
+									? item.state === 'not_sent'
+										? 'Yuborish'
+										: 'Qayta yuborish'
+									: item.cannot_send_reason || "Yuborib bo'lmaydi"
+							}
+						>
+							<span>
+								<Button
+									type='button'
+									variant='primary'
+									size='icon'
+									aria-label='Qayta yuborish'
+									disabled={!item.can_send}
+									onClick={() => setResendItems([item])}
+								>
+									{item.state === 'not_sent' || item.state === 'not_connected' ? <FaPaperPlane /> : <FaRedo />}
+								</Button>
+							</span>
 						</Tooltip>
 						<Tooltip content="Telegramdan o'chirish">
-							<Button
-								type='button'
-								variant='danger'
-								size='icon'
-								aria-label="Telegramdan o'chirish"
-								disabled={!item.can_delete}
-								onClick={() => setDeleteItems([item])}
-							>
-								<FaTrash />
-							</Button>
+							<span>
+								<Button
+									type='button'
+									variant='danger'
+									size='icon'
+									aria-label="Telegramdan o'chirish"
+									disabled={!item.can_delete}
+									onClick={() => setDeleteItems([item])}
+								>
+									<FaTrash />
+								</Button>
+							</span>
 						</Tooltip>
 					</div>
 				);
@@ -234,14 +273,25 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 				}
 				actions={
 					<>
+						{dayNotSent > 0 && (
+							<Button
+								type='button'
+								variant='white'
+								size='sm'
+								loading={sendMutation.isPending}
+								onClick={sendAllNotSent}
+							>
+								<FaPaperPlane className='mr-1.5' /> Yuborilmaganlarni yuborish ({dayNotSent})
+							</Button>
+						)}
 						<Button
 							type='button'
 							variant='white'
 							size='sm'
-							disabled={resendable.length === 0}
-							onClick={() => setResendItems(resendable)}
+							disabled={sendable.length === 0}
+							onClick={() => setResendItems(sendable)}
 						>
-							<FaRedo className='mr-1.5' /> Qayta yuborish ({resendable.length})
+							<FaRedo className='mr-1.5' /> Qayta yuborish ({sendable.length})
 						</Button>
 						<Button
 							type='button'
@@ -272,15 +322,22 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 						>
 							<p className='text-xs text-ca-heading'>{card.label}</p>
 							<p className={cn('my-1 text-2xl font-bold', card.valueClass)}>
-								{summary ? card.value(summary) : '—'}
+								{counts ? card.value(counts) : '—'}
 							</p>
 							<p className='text-[11px] text-ca-text'>{card.hint}</p>
 						</button>
 					))}
 				</div>
+				{counts && (counts.queued > 0 || counts.deleting > 0) && (
+					<p className='mb-3 text-xs text-ca-text'>
+						Jarayonda: {counts.queued > 0 && `${counts.queued} ta navbatda`}
+						{counts.queued > 0 && counts.deleting > 0 && ', '}
+						{counts.deleting > 0 && `${counts.deleting} ta o'chirilmoqda`}
+					</p>
+				)}
 
 				<div className='mb-4 flex flex-wrap items-end gap-2'>
-					<div className='w-56'>
+					<div className='w-64'>
 						<p className='mb-1 text-xs text-ca-heading'>Mijozni qidirish</p>
 						<Input
 							value={search}
@@ -288,7 +345,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 								setSearch(e.target.value);
 								resetPage();
 							}}
-							placeholder='Ism'
+							placeholder='Ism, telefon yoki chek raqami'
 						/>
 					</div>
 					<div className='w-48'>
@@ -296,7 +353,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 						<Select
 							value={receiptType}
 							onValueChange={(v) => {
-								setReceiptType(v);
+								setReceiptType(v as TelegramReceiptTypeFilter);
 								resetPage();
 							}}
 						>
@@ -304,7 +361,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value={ALL}>Barchasi</SelectItem>
+								<SelectItem value='all'>Barchasi</SelectItem>
 								{RECEIPT_TYPE_OPTIONS.map((o) => (
 									<SelectItem key={o.value} value={o.value}>
 										{o.label}
@@ -329,7 +386,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 					enableColumnVisibility
 					columnVisibilityKey='telegram-receipts-day'
 					enableStriping
-					isLoading={isLoading || isFetching}
+					isLoading={isLoading || (isFetching && !data)}
 					emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Ma'lumot topilmadi"}
 					emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 				/>
@@ -354,11 +411,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 					open
 					setOpen={(open) => !open && setResendItems(null)}
 					items={resendItems}
-					onSent={(batch) => {
-						clearSelection();
-						setDrawerRow(null);
-						setBatchId(batch.id);
-					}}
+					onSent={startJob}
 				/>
 			)}
 			{deleteItems && (
@@ -366,14 +419,11 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 					open
 					setOpen={(open) => !open && setDeleteItems(null)}
 					items={deleteItems}
-					onDone={() => {
-						clearSelection();
-						setDrawerRow(null);
-					}}
+					onStarted={startJob}
 				/>
 			)}
-			{batchId != null && (
-				<SendProgressModal open setOpen={(open) => !open && setBatchId(null)} batchId={batchId} />
+			{jobId != null && (
+				<JobProgressModal open setOpen={(open) => !open && setJobId(null)} jobId={jobId} date={date} />
 			)}
 		</>
 	);

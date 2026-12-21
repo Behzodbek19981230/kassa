@@ -1,6 +1,6 @@
 import type { ListParams, PaginationMeta } from '@/services/api/types';
 import type { PaymentCard } from '@/services/payment-card/payment-card.types';
-import type { TelegramReceiptState, TelegramReceiptStatus } from '@/services/telegram-receipt/telegram-receipt.types';
+import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 
 export interface OrderAccountHistoryCompanyDetail {
 	id: number;
@@ -93,8 +93,6 @@ export interface OrderAccountHistoryItem {
 	status_order_parts?: OrderTypeSkladStatusPart[];
 	all_type_sklads_ready?: boolean;
 	is_price_diff: boolean;
-	/** The order receipt's Telegram state ("Telegram" column); missing until the backend sends it. */
-	telegram_receipt?: TelegramReceiptState | null;
 }
 
 export interface OrderTypeSkladStatusPart {
@@ -251,7 +249,7 @@ export interface OrderAccountHistoryGroupedListParams extends ListParams {
 	end_date?: string;
 	order_account_status?: boolean;
 	/** Filters by the order receipt's Telegram state. */
-	telegram_status?: TelegramReceiptStatus;
+	telegram_status?: TelegramReceiptState;
 }
 
 export interface OrderAccountHistoryProductsOrder {

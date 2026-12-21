@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaPaperPlane, FaRedo } from 'react-icons/fa';
+import { FaExclamationTriangle, FaPaperPlane, FaRedo } from 'react-icons/fa';
 import {
 	Button,
 	Checkbox,
@@ -12,12 +12,14 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
-import { receiptStatusLabels } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
+import { receiptStateLabels } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import { useSendTelegramReceiptsMutation } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
-	RECEIPT_TYPE_SHORT_LABELS,
 	receiptKey,
-	type TelegramReceiptBatch,
+	receiptLabel,
+	toReceiptRef,
+	type TelegramReceiptJobResponse,
 	type TelegramReceiptRow,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
@@ -25,26 +27,31 @@ interface ResendReceiptsModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	items: TelegramReceiptRow[];
-	onSent: (batch: TelegramReceiptBatch) => void;
+	onSent: (response: TelegramReceiptJobResponse) => void;
 }
 
-/** "Qayta yuborish": the receipt is rebuilt from current data and sent again. */
+/** "Qayta yuborish" (or the first send): the receipt is rebuilt from current data and sent. */
 export default function ResendReceiptsModal({ open, setOpen, items, onSent }: ResendReceiptsModalProps) {
 	const { notify } = useNotification();
-	const [deletePrevious, setDeletePrevious] = useState(true);
+	const [replacePrevious, setReplacePrevious] = useState(true);
 	const sendMutation = useSendTelegramReceiptsMutation();
-	const hasPrevious = items.some((i) => i.status === 'sent');
+	const hasSent = items.some((i) => i.state === 'sent');
+	// No answer from Telegram last time: the receipt may already be in the chat.
+	const toCheck = items.filter((i) => i.state === 'failed' && i.needs_check);
 
 	async function handleConfirm() {
 		try {
-			const batch = await sendMutation.mutateAsync({
-				items: items.map((i) => ({ receipt_type: i.receipt_type, object_id: i.object_id })),
-				delete_previous: hasPrevious && deletePrevious,
+			const response = await sendMutation.mutateAsync({
+				// The user picked these on purpose, so already sent ones go out again too.
+				items: items.map((i) => ({ ...toReceiptRef(i), ...(i.state === 'sent' ? { resend: true } : {}) })),
+				replace_previous: replacePrevious,
 			});
+			const skipped = skippedSummary(response.skipped);
+			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
 			setOpen(false);
-			onSent(batch);
+			onSent(response);
 		} catch (err) {
-			notify({ title: getApiErrorMessage(err, "Qayta yuborib bo'lmadi") });
+			notify({ title: getApiErrorMessage(err, "Yuborib bo'lmadi") });
 		}
 	}
 
@@ -66,19 +73,30 @@ export default function ResendReceiptsModal({ open, setOpen, items, onSent }: Re
 							>
 								<span className='font-semibold text-ca-heading'>{item.client_name}</span>
 								<span>
-									{RECEIPT_TYPE_SHORT_LABELS[item.receipt_type]} № {item.number},{' '}
-									{receiptStatusLabels.get(item.status) ?? item.status}
+									{receiptLabel(item)}, {receiptStateLabels.get(item.state) ?? item.state}
 								</span>
 							</div>
 						))}
 					</div>
-					{hasPrevious && (
+					{toCheck.length > 0 && (
+						<div className='mb-3 rounded-[3px] border border-[#f87171]/50 bg-[#f87171]/10 p-2.5'>
+							<p className='mb-1 flex items-center gap-1.5 font-semibold text-[#f87171]'>
+								<FaExclamationTriangle /> Telegram javob bermagan: chek mijozga yetgan bo'lishi mumkin
+							</p>
+							{toCheck.map((item) => (
+								<p key={receiptKey(item)}>
+									{item.client_name}, {receiptLabel(item)}: {item.error || 'javob kelmadi'}
+								</p>
+							))}
+						</div>
+					)}
+					{hasSent && (
 						<div className='mb-3'>
 							<Checkbox
 								inline
 								label="Avvalgi xabarni o'chirib yuborish"
-								checked={deletePrevious}
-								onCheckedChange={setDeletePrevious}
+								checked={replacePrevious}
+								onCheckedChange={setReplacePrevious}
 							/>
 							<p className='mt-0.5 pl-6 text-[11px] text-ca-text'>
 								Mijoz chatida bitta, eng yangi chek qoladi. 48 soatdan eski xabar o'chmaydi.

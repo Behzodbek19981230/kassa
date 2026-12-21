@@ -1,26 +1,40 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { telegramReceiptService } from '@/services/telegram-receipt/telegram-receipt.service'
 import type {
-  TelegramReceiptDayListParams,
+  TelegramReceiptDatesParams,
+  TelegramReceiptDeletePayload,
   TelegramReceiptListParams,
   TelegramReceiptRef,
+  TelegramReceiptRow,
   TelegramReceiptSendPayload,
+  TelegramReceiptType,
 } from '@/services/telegram-receipt/telegram-receipt.types'
 
 const telegramReceiptKeys = {
   all: ['telegram-receipts'] as const,
+  dates: (params?: TelegramReceiptDatesParams) => ['telegram-receipts', 'dates', params] as const,
   list: (params?: TelegramReceiptListParams) => ['telegram-receipts', 'list', params] as const,
-  days: (params?: TelegramReceiptDayListParams) => ['telegram-receipts', 'days', params] as const,
-  preview: (ref?: TelegramReceiptRef | null) => ['telegram-receipts', 'preview', ref] as const,
+  statuses: (type: TelegramReceiptType, ids: number[]) => ['telegram-receipts', 'statuses', type, ids] as const,
   detail: (ref?: TelegramReceiptRef | null) => ['telegram-receipts', 'detail', ref] as const,
-  batch: (id: number) => ['telegram-receipts', 'batch', id] as const,
+  preview: (ref?: TelegramReceiptRef | null) => ['telegram-receipts', 'preview', ref] as const,
+  job: (id: number) => ['telegram-receipts', 'job', id] as const,
+  activeJobs: ['telegram-receipts', 'active-jobs'] as const,
 }
 
-/** The order and debt-payment lists show each row's Telegram state, so they are refreshed too. */
+/** States that change on their own (a job is working on them), so views showing them are polled. */
+const MOVING_STATES = new Set(['queued', 'deleting'])
+const hasMovingRows = (rows?: TelegramReceiptRow[]) => !!rows?.some((r) => MOVING_STATES.has(r.state))
+
 function invalidateReceiptViews(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: telegramReceiptKeys.all })
-  queryClient.invalidateQueries({ queryKey: ['order-account-history'] })
-  queryClient.invalidateQueries({ queryKey: ['debt-repayments'] })
+}
+
+export function useTelegramReceiptDatesQuery(params: TelegramReceiptDatesParams) {
+  return useQuery({
+    queryKey: telegramReceiptKeys.dates(params),
+    queryFn: () => telegramReceiptService.listDates(params),
+    placeholderData: (prev) => prev,
+  })
 }
 
 export function useTelegramReceiptListQuery(params: TelegramReceiptListParams, enabled = true) {
@@ -28,23 +42,20 @@ export function useTelegramReceiptListQuery(params: TelegramReceiptListParams, e
     queryKey: telegramReceiptKeys.list(params),
     queryFn: () => telegramReceiptService.list(params),
     placeholderData: (prev) => prev,
-    enabled,
+    enabled: enabled && !!params.date,
+    refetchInterval: (query) => (hasMovingRows(query.state.data?.results) ? 3000 : false),
   })
 }
 
-export function useTelegramReceiptDaysQuery(params: TelegramReceiptDayListParams) {
+/** Telegram state of the rows on a list page, by order / debt-payment id. */
+export function useTelegramReceiptStatusesQuery(type: TelegramReceiptType, ids: number[], enabled = true) {
   return useQuery({
-    queryKey: telegramReceiptKeys.days(params),
-    queryFn: () => telegramReceiptService.listDays(params),
+    queryKey: telegramReceiptKeys.statuses(type, ids),
+    queryFn: () => telegramReceiptService.statuses(type, ids),
+    select: (rows) => new Map(rows.map((row) => [row.id, row])),
+    enabled: enabled && ids.length > 0,
     placeholderData: (prev) => prev,
-  })
-}
-
-export function useTelegramReceiptPreviewQuery(ref: TelegramReceiptRef | null) {
-  return useQuery({
-    queryKey: telegramReceiptKeys.preview(ref),
-    queryFn: () => telegramReceiptService.preview(ref as TelegramReceiptRef),
-    enabled: !!ref,
+    refetchInterval: (query) => (hasMovingRows(query.state.data) ? 3000 : false),
   })
 }
 
@@ -56,18 +67,41 @@ export function useTelegramReceiptDetailQuery(ref: TelegramReceiptRef | null) {
   })
 }
 
-/** Polls a batch every 2 seconds until it is finished or stopped. */
-export function useTelegramReceiptBatchQuery(id: number | null) {
+export function useTelegramReceiptPreviewQuery(ref: TelegramReceiptRef | null) {
+  return useQuery({
+    queryKey: telegramReceiptKeys.preview(ref),
+    queryFn: () => telegramReceiptService.preview(ref as TelegramReceiptRef),
+    enabled: !!ref,
+    staleTime: 30_000,
+  })
+}
+
+/** Polls a job every 1.5 seconds while it runs; once it stops, every receipt view is refreshed. */
+export function useTelegramReceiptJobQuery(id: number | null) {
   const queryClient = useQueryClient()
   return useQuery({
-    queryKey: telegramReceiptKeys.batch(id ?? 0),
+    queryKey: telegramReceiptKeys.job(id ?? 0),
     queryFn: async () => {
-      const batch = await telegramReceiptService.getBatch(id as number)
-      if (batch.status !== 'processing') invalidateReceiptViews(queryClient)
-      return batch
+      const data = await telegramReceiptService.getJob(id as number)
+      if (data.job.status !== 'running') {
+        queryClient.invalidateQueries({
+          queryKey: telegramReceiptKeys.all,
+          predicate: (q) => q.queryKey[1] !== 'job',
+        })
+      }
+      return data
     },
     enabled: id != null,
-    refetchInterval: (query) => (query.state.data?.status === 'processing' ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.job.status === 'running' ? 1500 : false),
+  })
+}
+
+export function useActiveTelegramReceiptJobsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: telegramReceiptKeys.activeJobs,
+    queryFn: () => telegramReceiptService.activeJobs(),
+    enabled,
+    refetchInterval: (query) => (query.state.data?.some((j) => j.status === 'running') ? 3000 : false),
   })
 }
 
@@ -75,28 +109,22 @@ export function useSendTelegramReceiptsMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: TelegramReceiptSendPayload) => telegramReceiptService.send(payload),
-    onSuccess: (batch) => {
-      queryClient.setQueryData(telegramReceiptKeys.batch(batch.id), batch)
-      invalidateReceiptViews(queryClient)
-    },
-  })
-}
-
-export function useCancelTelegramReceiptBatchMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => telegramReceiptService.cancelBatch(id),
-    onSuccess: (batch) => {
-      queryClient.setQueryData(telegramReceiptKeys.batch(batch.id), batch)
-      invalidateReceiptViews(queryClient)
-    },
+    onSuccess: () => invalidateReceiptViews(queryClient),
   })
 }
 
 export function useDeleteTelegramReceiptsMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (items: TelegramReceiptRef[]) => telegramReceiptService.remove(items),
+    mutationFn: (payload: TelegramReceiptDeletePayload) => telegramReceiptService.remove(payload),
+    onSuccess: () => invalidateReceiptViews(queryClient),
+  })
+}
+
+export function useStopTelegramReceiptJobMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => telegramReceiptService.stopJob(id),
     onSuccess: () => invalidateReceiptViews(queryClient),
   })
 }

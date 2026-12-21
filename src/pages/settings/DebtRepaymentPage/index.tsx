@@ -33,7 +33,8 @@ import DebtRepaymentFormModal from '@/pages/settings/DebtRepaymentPage/component
 import DebtRepaymentReadConfirmModal from '@/pages/settings/DebtRepaymentPage/components/DebtRepaymentReadConfirmModal';
 import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
 import { ReceiptStatusCell } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
-import { RECEIPT_STATUS_OPTIONS, type TelegramReceiptStatus } from '@/services/telegram-receipt/telegram-receipt.types';
+import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
+import { RECEIPT_STATE_OPTIONS, type TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 
 type GroupedDebtRepaymentRow = DebtRepaymentGroupedItem & {
 	_dateLabel: string;
@@ -107,7 +108,7 @@ export default function DebtRepaymentPage() {
 		search: appliedFilters.search || undefined,
 		telegram_status:
 			canSendTelegramReceipts && appliedFilters.telegram
-				? (appliedFilters.telegram as TelegramReceiptStatus)
+				? (appliedFilters.telegram as TelegramReceiptState)
 				: undefined,
 	});
 
@@ -123,6 +124,14 @@ export default function DebtRepaymentPage() {
 				})),
 			),
 		[data],
+	);
+
+	// The list response has no Telegram state: it is fetched for the payments on this page.
+	const paymentIds = useMemo(() => results.map((r) => r.id), [results]);
+	const { data: telegramById, isLoading: telegramLoading } = useTelegramReceiptStatusesQuery(
+		'debt',
+		paymentIds,
+		canSendTelegramReceipts,
 	);
 
 	const loadClientOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
@@ -223,7 +232,9 @@ export default function DebtRepaymentPage() {
 						id: 'telegram',
 						header: 'Telegram',
 						size: 140,
-						cell: ({ row }) => <ReceiptStatusCell state={row.original.telegram_receipt} />,
+						cell: ({ row }) => (
+							<ReceiptStatusCell row={telegramById?.get(row.original.id)} loading={telegramLoading} />
+						),
 					}),
 				]
 			: []),
@@ -296,7 +307,7 @@ export default function DebtRepaymentPage() {
 				actions={
 					<>
 						{/* TEMP (test): is_staff only. */}
-						{canSendTelegramReceipts && <SendReceiptsButton defaultType='debt_repayment' />}
+						{canSendTelegramReceipts && <SendReceiptsButton defaultType='debt' />}
 						{canManage && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
@@ -354,7 +365,7 @@ export default function DebtRepaymentPage() {
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value={ALL_TELEGRAM}>Telegram: barchasi</SelectItem>
-									{RECEIPT_STATUS_OPTIONS.map((o) => (
+									{RECEIPT_STATE_OPTIONS.map((o) => (
 										<SelectItem key={o.value} value={o.value}>
 											{o.label}
 										</SelectItem>

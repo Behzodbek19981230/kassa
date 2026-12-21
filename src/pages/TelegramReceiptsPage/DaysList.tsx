@@ -1,4 +1,4 @@
-import { createColumnHelper, type PaginationState } from '@tanstack/react-table';
+import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
 import { FaCalendarAlt, FaExclamationTriangle, FaEye } from 'react-icons/fa';
 import {
@@ -15,45 +15,48 @@ import {
 import { formatDate, formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
-import { useTelegramReceiptDaysQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
+import { useTelegramReceiptDatesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
 	RECEIPT_TYPE_OPTIONS,
-	type TelegramReceiptDay,
-	type TelegramReceiptType,
+	type TelegramReceiptDate,
+	type TelegramReceiptTypeFilter,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
-const columnHelper = createColumnHelper<TelegramReceiptDay>();
+const columnHelper = createColumnHelper<TelegramReceiptDate>();
 
-const ALL = 'all';
+/** The backend accepts at most this many days at once. */
+const MAX_RANGE_DAYS = 93;
 
-/** "2026-12-21" minus `days` days, as "2026-12-15". */
+/** "2026-12-21" shifted by `days` days. */
 function shiftDay(isoDay: string, days: number) {
 	const d = new Date(`${isoDay}T00:00:00Z`);
-	d.setUTCDate(d.getUTCDate() - days);
+	d.setUTCDate(d.getUTCDate() + days);
 	return d.toISOString().slice(0, 10);
+}
+
+function daysBetween(start: string, end: string) {
+	return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
 const count = (value: number, className: string) => (
 	<span className={value > 0 ? className : 'text-ca-text'}>{value}</span>
 );
 
-/** "Telegram yuborishlar": one row per day with how its receipts went. */
+/** "Telegram yuborishlar": one row per day that has receipts, with how they went. */
 export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => void }) {
 	const today = todayTashkent();
-	const [startDate, setStartDate] = useState(shiftDay(today, 6));
+	// The backend's own default: the last 31 days.
+	const [startDate, setStartDate] = useState(shiftDay(today, -30));
 	const [endDate, setEndDate] = useState(today);
-	const [receiptType, setReceiptType] = useState<string>(ALL);
-	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
+	const [receiptType, setReceiptType] = useState<TelegramReceiptTypeFilter>('all');
 
-	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptDaysQuery({
+	const rangeTooLong = !!startDate && !!endDate && daysBetween(startDate, endDate) > MAX_RANGE_DAYS;
+
+	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptDatesQuery({
 		start_date: startDate || undefined,
 		end_date: endDate || undefined,
-		receipt_type: receiptType === ALL ? undefined : (receiptType as TelegramReceiptType),
-		page: pagination.pageIndex + 1,
-		limit: pagination.pageSize,
+		type: receiptType,
 	});
-
-	const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
 
 	const columns = [
 		columnHelper.accessor('date', {
@@ -69,8 +72,8 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 				</button>
 			),
 		}),
-		columnHelper.accessor('order_count', { header: 'Buyurtma cheklari' }),
-		columnHelper.accessor('debt_repayment_count', { header: "Qarz to'lovi cheklari" }),
+		columnHelper.accessor('orders', { header: 'Buyurtma cheklari' }),
+		columnHelper.accessor('debts', { header: "Qarz to'lovi cheklari" }),
 		columnHelper.accessor('total', {
 			header: 'Jami cheklar',
 			cell: (info) => <span className='font-bold text-ca-heading'>{info.getValue()}</span>,
@@ -82,10 +85,10 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 				const { sent, total } = row.original;
 				return (
 					<span className='flex items-center gap-3'>
-						<span className='w-6 font-semibold text-ca-green'>{sent}</span>
+						<span className='w-6 font-semibold text-[#22c55e]'>{sent}</span>
 						<span className='h-1 w-20 overflow-hidden rounded-full bg-ca-muted-2'>
 							<span
-								className='block h-full rounded-full bg-ca-green'
+								className='block h-full rounded-full bg-[#22c55e]'
 								style={{ width: `${total > 0 ? Math.min(100, (sent / total) * 100) : 0}%` }}
 							/>
 						</span>
@@ -95,18 +98,18 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 		}),
 		columnHelper.accessor('failed', {
 			header: 'Xato',
-			cell: (info) => count(info.getValue(), 'font-bold text-ca-red'),
+			cell: (info) => count(info.getValue(), 'font-bold text-[#f87171]'),
 		}),
 		columnHelper.accessor('deleted', { header: "O'chirilgan" }),
 		columnHelper.accessor('not_sent', { header: 'Yuborilmagan' }),
 		columnHelper.accessor('not_connected', {
 			header: 'Botga ulanmagan',
-			cell: (info) => count(info.getValue(), 'text-ca-orange'),
+			cell: (info) => count(info.getValue(), 'text-[#f59e0b]'),
 		}),
 		columnHelper.accessor('last_sent_at', {
 			header: 'Oxirgi yuborish',
 			size: 140,
-			cell: (info) => formatDateTime(info.getValue(), '—'),
+			cell: (info) => formatDateTime(info.getValue(), 'Hali yuborilmagan'),
 		}),
 		columnHelper.display({
 			id: 'actions',
@@ -126,40 +129,20 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 			<div className='mb-4 flex flex-wrap items-end gap-2'>
 				<div className='w-40'>
 					<p className='mb-1 text-xs text-ca-heading'>Sana (dan)</p>
-					<DatePicker
-						value={startDate}
-						onChange={(v) => {
-							setStartDate(v);
-							resetPage();
-						}}
-						placeholder='Sana (dan)'
-					/>
+					<DatePicker value={startDate} onChange={setStartDate} placeholder='Sana (dan)' />
 				</div>
 				<div className='w-40'>
 					<p className='mb-1 text-xs text-ca-heading'>Sana (gacha)</p>
-					<DatePicker
-						value={endDate}
-						onChange={(v) => {
-							setEndDate(v);
-							resetPage();
-						}}
-						placeholder='Sana (gacha)'
-					/>
+					<DatePicker value={endDate} onChange={setEndDate} placeholder='Sana (gacha)' />
 				</div>
 				<div className='w-48'>
 					<p className='mb-1 text-xs text-ca-heading'>Chek turi</p>
-					<Select
-						value={receiptType}
-						onValueChange={(v) => {
-							setReceiptType(v);
-							resetPage();
-						}}
-					>
+					<Select value={receiptType} onValueChange={(v) => setReceiptType(v as TelegramReceiptTypeFilter)}>
 						<SelectTrigger>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value={ALL}>Barchasi</SelectItem>
+							<SelectItem value='all'>Barchasi</SelectItem>
 							{RECEIPT_TYPE_OPTIONS.map((o) => (
 								<SelectItem key={o.value} value={o.value}>
 									{o.label}
@@ -168,16 +151,14 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 						</SelectContent>
 					</Select>
 				</div>
+				{rangeTooLong && (
+					<p className='pb-2 text-xs text-[#f87171]'>Oraliq ko'pi bilan {MAX_RANGE_DAYS} kun bo'lishi mumkin</p>
+				)}
 			</div>
 
 			<DataTable
 				columns={columns}
 				data={data?.results ?? []}
-				manualPagination
-				pageCount={data?.pagination.lastPage ?? -1}
-				totalRows={data?.pagination.total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
 				enablePagination
 				enableSorting={false}
 				enableGlobalFilter={false}
@@ -185,7 +166,7 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 				columnVisibilityKey='telegram-receipt-days'
 				enableStriping
 				isLoading={isLoading || isFetching}
-				emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Ma'lumot topilmadi"}
+				emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Bu oraliqda chek yo'q"}
 				emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 			/>
 		</Panel>

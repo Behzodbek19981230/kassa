@@ -1,13 +1,20 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { FaExclamationTriangle, FaEye, FaRedo, FaTimes, FaTrash } from 'react-icons/fa';
-import { Button, Skeleton } from '@/components/ui';
+import type { ReactNode } from 'react';
+import { FaEye, FaRedo, FaTimes, FaTrash } from 'react-icons/fa';
+import { Button } from '@/components/ui';
 import { formatDateTime } from '@/lib/date';
-import { getApiErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import { ReceiptBubble } from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
-import { ReceiptStatusText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
+import { ReceiptStateText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import { useTelegramReceiptDetailQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
-import { RECEIPT_TYPE_SHORT_LABELS, type TelegramReceiptRow } from '@/services/telegram-receipt/telegram-receipt.types';
+import {
+	receiptLabel,
+	toReceiptRef,
+	type TelegramReceiptHistoryEvent,
+	type TelegramReceiptRow,
+} from '@/services/telegram-receipt/telegram-receipt.types';
+
+const ERROR_EVENTS: TelegramReceiptHistoryEvent[] = ['failed', 'delete_failed'];
 
 interface ReceiptDetailDrawerProps {
 	open: boolean;
@@ -17,14 +24,11 @@ interface ReceiptDetailDrawerProps {
 	onDelete: (row: TelegramReceiptRow) => void;
 }
 
-/** One receipt from the right edge: its image, its state and its send history. */
+/** One receipt from the right edge: its state, its image and its send history. */
 export default function ReceiptDetailDrawer({ open, setOpen, row, onResend, onDelete }: ReceiptDetailDrawerProps) {
-	const { data, isLoading, isError, error } = useTelegramReceiptDetailQuery({
-		receipt_type: row.receipt_type,
-		object_id: row.object_id,
-	});
+	const ref = toReceiptRef(row);
+	const { data, isLoading } = useTelegramReceiptDetailQuery(ref);
 	const receipt = data ?? row;
-	const canResend = receipt.status !== 'not_connected' && receipt.status !== 'queued';
 
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>
@@ -33,7 +37,7 @@ export default function ReceiptDetailDrawer({ open, setOpen, row, onResend, onDe
 				<Dialog.Content className='fixed inset-y-0 right-0 z-[1051] flex w-full max-w-[640px] flex-col bg-ca-silver-light shadow-[0_5px_15px_rgba(0,0,0,0.3)] focus:outline-none'>
 					<div className='flex items-center gap-2 bg-ca-primary px-[15px] py-3 text-white'>
 						<Dialog.Title className='flex flex-1 items-center gap-2 text-sm font-medium'>
-							<FaEye /> {RECEIPT_TYPE_SHORT_LABELS[receipt.receipt_type]} № {receipt.number}
+							<FaEye /> {receiptLabel(receipt)}
 						</Dialog.Title>
 						<Dialog.Close className='opacity-80 hover:opacity-100' aria-label='Yopish'>
 							<FaTimes />
@@ -43,36 +47,32 @@ export default function ReceiptDetailDrawer({ open, setOpen, row, onResend, onDe
 					<div className='flex-1 overflow-y-auto p-[15px] text-xs text-ca-text'>
 						<div className='mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4'>
 							<Field label='Mijoz' value={receipt.client_name} />
-							<Field label='Holati' value={<ReceiptStatusText status={receipt.status} error={receipt.error} />} />
+							<Field label='Holati' value={<ReceiptStateText row={receipt} />} />
 							<Field label='Yuborilgan vaqt' value={formatDateTime(receipt.sent_at, '—')} />
 							<Field label='Urinish' value={receipt.attempts} />
 						</div>
+						{receipt.can_delete && receipt.delete_until && (
+							<p className='mb-4'>O'chirish mumkin: {formatDateTime(receipt.delete_until)} gacha</p>
+						)}
 
 						<p className='mb-2 font-semibold text-ca-heading'>Chek rasmi (namuna)</p>
-						{isLoading ? (
-							<Skeleton className='h-72 w-full' />
-						) : isError ? (
-							<div className='flex items-center gap-2 py-4 text-ca-red'>
-								<FaExclamationTriangle /> {getApiErrorMessage(error, "Chekni yuklab bo'lmadi")}
-							</div>
-						) : data?.image_url ? (
-							<ReceiptBubble imageUrl={data.image_url} />
-						) : (
-							<p className='py-4'>Chek rasmi yo'q</p>
-						)}
+						<ReceiptPreview receipt={ref} withCaption={false} />
 
 						<p className='mt-5 mb-2 font-semibold text-ca-heading'>Yuborish tarixi</p>
 						{data?.history?.length ? (
 							<div className='divide-y divide-ca-border'>
-								{data.history.map((event, index) => (
+								{data.history.map((item, index) => (
 									<div key={index} className='flex gap-6 py-2'>
-										<span className='shrink-0 text-ca-heading'>{formatDateTime(event.at)}</span>
-										<span className={cn(event.is_error && 'text-ca-red')}>{event.text}</span>
+										<span className='shrink-0 text-ca-heading'>{formatDateTime(item.datetime)}</span>
+										<span className={cn('flex-1', ERROR_EVENTS.includes(item.event) && 'text-[#f87171]')}>
+											{item.text}
+										</span>
+										{item.user && <span className='shrink-0'>{item.user}</span>}
 									</div>
 								))}
 							</div>
 						) : (
-							!isLoading && <p>Hali yuborilmagan</p>
+							<p>{isLoading ? 'Yuklanmoqda...' : 'Hali yuborilmagan'}</p>
 						)}
 					</div>
 
@@ -82,9 +82,9 @@ export default function ReceiptDetailDrawer({ open, setOpen, row, onResend, onDe
 								<FaTrash className='mr-1.5' /> Telegramdan o'chirish
 							</Button>
 						)}
-						{canResend && (
+						{receipt.can_send && (
 							<Button type='button' variant='primary' onClick={() => onResend(receipt)}>
-								<FaRedo className='mr-1.5' /> {receipt.status === 'not_sent' ? 'Yuborish' : 'Qayta yuborish'}
+								<FaRedo className='mr-1.5' /> {receipt.state === 'not_sent' ? 'Yuborish' : 'Qayta yuborish'}
 							</Button>
 						)}
 					</div>
@@ -94,7 +94,7 @@ export default function ReceiptDetailDrawer({ open, setOpen, row, onResend, onDe
 	);
 }
 
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
+function Field({ label, value }: { label: string; value: ReactNode }) {
 	return (
 		<div>
 			<p className='mb-0.5'>{label}</p>

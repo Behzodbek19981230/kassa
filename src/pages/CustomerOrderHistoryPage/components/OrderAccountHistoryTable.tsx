@@ -26,9 +26,10 @@ import OrderHardDeleteModal from '@/pages/CustomerOrderHistoryPage/components/Or
 import TypeSkladReadyModal from '@/pages/CustomerOrderHistoryPage/components/TypeSkladReadyModal';
 import {
    ReceiptStatusCell,
-   receiptStatusFilterOptions,
+   receiptStateFilterOptions,
 } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
-import type { TelegramReceiptStatus } from '@/services/telegram-receipt/telegram-receipt.types';
+import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
+import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 import { cn } from '@/lib/utils';
 
 type GroupedOrderAccountHistoryItem = OrderAccountHistoryItem & {
@@ -72,7 +73,7 @@ export default function OrderAccountHistoryTable({
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
-   const telegramFilter = columnFilters.find((f) => f.id === 'telegram')?.value as TelegramReceiptStatus | undefined;
+   const telegramFilter = columnFilters.find((f) => f.id === 'telegram')?.value as TelegramReceiptState | undefined;
 
    const { data, isLoading, isFetching, isError, error, refetch } = useOrderAccountHistoryGroupedListQuery({
       page: pagination.pageIndex + 1,
@@ -101,6 +102,14 @@ export default function OrderAccountHistoryTable({
             })),
          ),
       [data],
+   );
+
+   // The list response has no Telegram state: it is fetched for the orders on this page.
+   const orderIds = useMemo(() => results.map((r) => r.id), [results]);
+   const { data: telegramById, isLoading: telegramLoading } = useTelegramReceiptStatusesQuery(
+      'order',
+      orderIds,
+      showTelegram,
    );
 
    const { data: userData } = useUserListQuery({ ...SYSTEM_USER_PARAMS, limit: 100 });
@@ -288,14 +297,17 @@ export default function OrderAccountHistoryTable({
          : []),
       ...(showTelegram
          ? [
-            columnHelper.accessor((row) => row.telegram_receipt?.status ?? 'not_sent', {
+            // An accessor (not a display column) so the column gets a filter; the filter goes to the API.
+            columnHelper.accessor((row) => row.id, {
                id: 'telegram',
                header: 'Telegram',
                size: 140,
-               cell: ({ row }) => <ReceiptStatusCell state={row.original.telegram_receipt} />,
+               cell: ({ row }) => (
+                  <ReceiptStatusCell row={telegramById?.get(row.original.id)} loading={telegramLoading} />
+               ),
                meta: {
                   filterVariant: 'select',
-                  filterOptions: receiptStatusFilterOptions,
+                  filterOptions: receiptStateFilterOptions,
                   filterPlaceholder: 'Barchasi',
                },
             }),
