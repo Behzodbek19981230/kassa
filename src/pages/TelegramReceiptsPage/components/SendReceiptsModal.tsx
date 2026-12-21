@@ -166,7 +166,8 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 				<ModalBody className='p-0'>
 					<div className='grid grid-cols-1 lg:grid-cols-[1fr_320px]'>
 						<div className='min-w-0 p-[15px]'>
-							<div className='mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[180px_150px_1fr]'>
+							{/* Above the table: inside a modal the select menu opens in place and must not slide under it. */}
+							<div className='relative z-10 mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[180px_150px_1fr]'>
 								<div>
 									<p className='mb-1 text-xs text-ca-heading'>Chek turi</p>
 									<Select value={receiptType} onValueChange={(v) => setReceiptType(v as TelegramReceiptType)}>
@@ -198,7 +199,7 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 
 							<div className='max-h-[55vh] overflow-auto rounded-[3px] border border-ca-border'>
 								<Table>
-									<TableHeader className='sticky top-0 z-1'>
+									<TableHeader>
 										<TableRow>
 											<TableHead className='w-9 px-2.5'>
 												<Checkbox

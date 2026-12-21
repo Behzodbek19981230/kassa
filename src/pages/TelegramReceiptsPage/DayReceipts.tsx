@@ -24,7 +24,7 @@ import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteR
 import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptDetailDrawer from '@/pages/TelegramReceiptsPage/components/ReceiptDetailDrawer';
-import { ReceiptStateText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { ReceiptStateText, ReceiptTypeNumber } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
 import {
 	useSendTelegramReceiptsMutation,
@@ -33,7 +33,6 @@ import {
 import {
 	RECEIPT_TYPE_OPTIONS,
 	receiptKey,
-	receiptLabel,
 	type TelegramReceiptCounts,
 	type TelegramReceiptJobResponse,
 	type TelegramReceiptRow,
@@ -183,7 +182,10 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 				</div>
 			),
 		}),
-		columnHelper.accessor('id', { header: 'Chek', cell: ({ row }) => receiptLabel(row.original) }),
+		columnHelper.accessor('id', {
+			header: 'Chek',
+			cell: ({ row }) => <ReceiptTypeNumber receipt={row.original} />,
+		}),
 		columnHelper.accessor('paid', {
 			header: "To'langan ($)",
 			cell: (info) => `${formatNumber(info.getValue(), 2)} $`,
@@ -265,8 +267,8 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 			<Panel
 				title={
 					<span className='flex items-center gap-3'>
-						<Button type='button' variant='inverse' size='xs' onClick={onBack}>
-							<FaChevronLeft className='mr-1' /> Barcha sanalar
+						<Button type='button' variant='warning' size='sm' className='font-semibold' onClick={onBack}>
+							<FaChevronLeft className='mr-1.5' /> Barcha sanalar
 						</Button>
 						<span>{formatDate(date)} cheklari</span>
 					</span>
