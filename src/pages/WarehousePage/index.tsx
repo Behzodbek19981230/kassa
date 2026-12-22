@@ -259,7 +259,7 @@ export default function WarehousePage() {
                   onClick={() => setPromoDialog({ mode: 'info', item })}
                   className='relative inline-flex cursor-pointer'
                >
-                  <PromoBadge status={item.promo_status} />
+                  <PromoBadge status={item.promo_status} className={state === 'active' ? undefined : 'opacity-55'} />
                   <span
                      aria-hidden
                      className={cn(

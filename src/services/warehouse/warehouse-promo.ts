@@ -33,11 +33,14 @@ export function promoState(row: WarehousePromoFields): WarehousePromoState {
   return 'active'
 }
 
+/** Days from today (Tashkent) to the end date, for rows that come without the server's `days_left`. */
+export function promoDaysLeft(until?: string | null) {
+  return until ? Math.round((Date.parse(until) - Date.parse(todayTashkent())) / 86_400_000) : null
+}
+
 /** "9 kun qoldi" / "Ertaga tugaydi" / "Bugun oxirgi kun"; empty without an end date or once it has passed. */
-export function promoDaysLeftText(until?: string | null) {
-  if (!until) return ''
-  const days = Math.round((Date.parse(until) - Date.parse(todayTashkent())) / 86_400_000)
-  if (days < 0) return ''
+export function promoDaysLeftText(days: number | null) {
+  if (days === null || days < 0) return ''
   if (days === 0) return 'Bugun oxirgi kun'
   if (days === 1) return 'Ertaga tugaydi'
   return `${days} kun qoldi`

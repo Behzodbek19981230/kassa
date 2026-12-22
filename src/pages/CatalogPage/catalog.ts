@@ -1,9 +1,10 @@
+import { catalogCardId } from '@/services/sklad-product/catalog-stock';
 import { mergeBrandGroups } from '@/services/warehouse/warehouse.service';
-import { promoState } from '@/services/warehouse/warehouse-promo';
 import type {
 	WarehouseAllListBrandGroup,
 	WarehouseAllListCategoryGroup,
 	WarehouseAllListItem,
+	WarehouseCatalogPromo,
 } from '@/services/warehouse/warehouse.types';
 
 export interface CatalogSize {
@@ -21,8 +22,8 @@ export interface CatalogProduct {
 	variants: WarehouseAllListItem[];
 	/** "Karobka: 10, 12" lines; the one with the promo size comes first. */
 	sizesByType: { typeName: string; sizes: CatalogSize[] }[];
-	/** The variant whose catalog status is running now, if any. */
-	promo: WarehouseAllListItem | null;
+	/** The catalog status running now, if any. */
+	promo: WarehouseCatalogPromo | null;
 }
 
 export interface CatalogBrand {
@@ -37,17 +38,15 @@ export interface Catalog {
 	brands: CatalogBrand[];
 }
 
-const isPromo = (row: WarehouseAllListItem) => promoState(row) === 'active';
-
 function buildProduct(
 	brand: WarehouseAllListBrandGroup['brand'],
-	{ product_category, warehouses }: WarehouseAllListCategoryGroup,
+	{ product_category, warehouses, promo = null }: WarehouseAllListCategoryGroup,
 ): CatalogProduct {
 	const variants = [...warehouses].sort((a, b) => Number(a.size) - Number(b.size));
 	const sizes = new Map<string, CatalogSize[]>();
 	for (const variant of variants) {
 		const typeName = variant.type_name ?? '-';
-		sizes.set(typeName, [...(sizes.get(typeName) ?? []), { size: variant.size, isPromo: isPromo(variant) }]);
+		sizes.set(typeName, [...(sizes.get(typeName) ?? []), { size: variant.size, isPromo: catalogCardId(variant) === promo?.warehouse_id }]);
 	}
 	const hasPromo = (line: { sizes: CatalogSize[] }) => Number(line.sizes.some((s) => s.isPromo));
 	return {
@@ -59,7 +58,7 @@ function buildProduct(
 		sizesByType: [...sizes]
 			.map(([typeName, list]) => ({ typeName, sizes: list }))
 			.sort((a, b) => hasPromo(b) - hasPromo(a)),
-		promo: variants.find(isPromo) ?? null,
+		promo,
 	};
 }
 
@@ -70,7 +69,7 @@ function buildProduct(
 export function buildCatalog(groups: WarehouseAllListBrandGroup[]): Catalog {
 	const promoCategoryIds = new Set(
 		groups.flatMap((group) =>
-			group.product_categories.filter((c) => c.warehouses.some(isPromo)).map((c) => c.product_category.id),
+			group.product_categories.filter((c) => c.promo).map((c) => c.product_category.id),
 		),
 	);
 

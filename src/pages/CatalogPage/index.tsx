@@ -348,7 +348,12 @@ export default function CatalogPage() {
 			{galleryProduct && <ProductGallery product={galleryProduct} onClose={() => setGalleryProduct(null)} />}
 
 			{promoProduct?.promo && (
-				<CatalogPromoModal product={promoProduct} promo={promoProduct.promo} onClose={() => setPromoProduct(null)} />
+				<CatalogPromoModal
+					productName={promoProduct.name}
+					brandName={promoProduct.brandName}
+					promo={promoProduct.promo}
+					onClose={() => setPromoProduct(null)}
+				/>
 			)}
 
 			{checkout === 'cart' && (

@@ -202,6 +202,22 @@ export interface WarehouseAllListItem extends WarehousePromoFields {
   is_active?: boolean
 }
 
+/** The running catalog status of a product card; what the catalogs show. */
+export interface WarehouseCatalogPromo {
+  status: Exclude<WarehousePromoStatus, 'regular'>
+  label: string
+  note: string
+  from: string | null
+  until: string | null
+  /** 0: today is the last day; null: no end date. Counted by the server. */
+  days_left: number | null
+  /** Product card that holds the status. */
+  warehouse_id: number
+  size: string
+  type_id: number | null
+  type_name: string | null
+}
+
 export interface WarehouseAllListCategoryGroup {
   product_category: {
     id: number
@@ -212,17 +228,29 @@ export interface WarehouseAllListCategoryGroup {
     sup_status: number
   }
   warehouses: WarehouseAllListItem[]
+  /** null (or absent) while no status is running. */
+  promo?: WarehouseCatalogPromo | null
+}
+
+export interface WarehouseAllListBrand {
+  id: number
+  name: string
+  sorting?: number
+  status?: number
+  sup_status?: number
 }
 
 export interface WarehouseAllListBrandGroup {
-  brand: {
-    id: number
-    name: string
-    sorting: number
-    status: number
-    sup_status: number
-  }
+  brand: WarehouseAllListBrand
   product_categories: WarehouseAllListCategoryGroup[]
+}
+
+/** "Maxsus takliflar" group of `?promo_first=true`: cards of any brand, each carrying its own. */
+export interface WarehouseAllListPromoGroup {
+  section: 'promo'
+  title: string
+  brand: null
+  product_categories: (WarehouseAllListCategoryGroup & { brand: WarehouseAllListBrand })[]
 }
 
 // Catalog-wide counts the backend sends with every `warehouse/all-list/` page.

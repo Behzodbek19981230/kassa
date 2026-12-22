@@ -5,6 +5,7 @@ import type {
   Warehouse,
   WarehouseAllListBrandGroup,
   WarehouseAllListParams,
+  WarehouseAllListPromoGroup,
   WarehouseAllListTotal,
   WarehouseBulkCreatePayload,
   WarehouseBulkCreateResponse,
@@ -17,9 +18,11 @@ import type {
   WarehouseSkladProductsResponse,
 } from '@/services/warehouse/warehouse.types'
 
+type AllListGroup = WarehouseAllListBrandGroup | WarehouseAllListPromoGroup
+
 type AllListResponse =
-  | WarehouseAllListBrandGroup[]
-  | (ListResponse<WarehouseAllListBrandGroup> & { total?: WarehouseAllListTotal | null })
+  | AllListGroup[]
+  | (ListResponse<AllListGroup> & { total?: WarehouseAllListTotal | null })
 
 const WAREHOUSE_ALL_LIST_PAGE_SIZE = 50
 
@@ -32,6 +35,18 @@ async function fetchAllListPage(
     params: { ...params, page, limit: WAREHOUSE_ALL_LIST_PAGE_SIZE },
   })
   return data
+}
+
+// Reads one page. The promo group has no brand of its own, so its cards are put under their own brands;
+// they stay first and are told apart by `promo`.
+function parseAllListPage(data: AllListResponse, page: number) {
+  const { results, nextPage } = parseListPage(data, page)
+  const groups = results.flatMap((group): WarehouseAllListBrandGroup[] =>
+    group.brand === null
+      ? group.product_categories.map(({ brand, ...category }) => ({ brand, product_categories: [category] }))
+      : [group],
+  )
+  return { results: groups, nextPage }
 }
 
 // A brand or category can be split across pages, so the groups are merged by id.
@@ -61,7 +76,7 @@ async function fetchAllListGroups(params: WarehouseAllListParams | undefined): P
   let page = 1
   let hasMore = true
   while (hasMore) {
-    const parsed = parseListPage(await fetchAllListPage(params, page), page)
+    const parsed = parseAllListPage(await fetchAllListPage(params, page), page)
     groups.push(...parsed.results)
     hasMore = parsed.nextPage !== undefined
     page += 1
@@ -77,13 +92,13 @@ export const warehouseService = {
   allListPage: async (params: WarehouseAllListParams | undefined, page: number) => {
     const data = await fetchAllListPage(params, page)
     const total = Array.isArray(data) ? null : (data.total ?? null)
-    return { ...parseListPage(data, page), total }
+    return { ...parseAllListPage(data, page), total }
   },
   // One sklad's stock, in the all-list shape; lighter than all-list for pages that work inside one sklad.
   skladListPage: async (params: WarehouseSkladListParams, page: number) => {
     const data = await fetchAllListPage(params, page, '/warehouse/sklad-list/')
     const total = Array.isArray(data) ? null : (data.total ?? null)
-    return { ...parseListPage(data, page), total }
+    return { ...parseAllListPage(data, page), total }
   },
   allList: async (params?: WarehouseAllListParams) => {
     return mergeBrandGroups(await fetchAllListGroups(params))

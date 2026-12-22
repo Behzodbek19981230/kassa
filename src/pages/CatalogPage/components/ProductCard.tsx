@@ -76,14 +76,14 @@ export default function ProductCard({ product, inCart, onOpen, onOpenImages, onO
 					);
 				})}
 			</button>
-			{product.promo?.promo_status && (
+			{product.promo && (
 				<button
 					type='button'
 					onClick={onOpenPromo}
 					title='Batafsil'
 					className='absolute top-2.5 left-2.5 inline-flex cursor-pointer rounded-full'
 				>
-					<PromoBadge status={product.promo.promo_status} />
+					<PromoBadge status={product.promo.status} />
 				</button>
 			)}
 			{inCart && (
