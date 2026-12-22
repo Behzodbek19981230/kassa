@@ -160,7 +160,7 @@ export interface OrderAccountHistoryUpdateSalePayload {
 	sum_som: string | number;
 	sum_cart: string | number;
 	sum_transfers: string | number;
-	/** Required when `sum_cart` is above 0, otherwise null. */
+	/** Required when `sum_cart` is above 1, otherwise null. */
 	payment_card: number | null;
 	zdacha_dollar?: string | number;
 	zdacha_sum?: string | number;
@@ -533,7 +533,7 @@ export interface PayDebtPayload {
 	sum_som: number;
 	summ_cart: number;
 	sum_transfers: number;
-	/** Required when `summ_cart` is above 0, otherwise null. */
+	/** Required when `summ_cart` is above 1, otherwise null. */
 	payment_card: number | null;
 	exchange_rate: number;
 	discount_amount: number;

@@ -47,6 +47,8 @@ export interface PaymentCardPayload {
 
 export interface PaymentCardListParams extends ListParams {
 	is_active?: boolean;
+	/** Only cards assigned to the current user, or to nobody. */
+	mine?: boolean;
 }
 
 /** "Humo kartasi •• 1251 (Ali Valiyev)": how a card is named in selects and tables. */

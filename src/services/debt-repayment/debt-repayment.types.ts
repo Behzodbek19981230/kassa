@@ -79,7 +79,7 @@ export interface DebtRepaymentPayload {
   summ_dollar: number
   summ_cart: number
   sum_transfers: number
-  /** Required when `summ_cart` is above 0, otherwise null. */
+  /** Required when `summ_cart` is above 1, otherwise null. */
   payment_card: number | null
   total_debt: number
   exchange_rate: number
