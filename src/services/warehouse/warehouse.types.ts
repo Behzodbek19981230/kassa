@@ -25,7 +25,40 @@ export interface WarehouseCompanyDetail {
   name: string
 }
 
-export interface Warehouse {
+export type WarehousePromoStatus = 'regular' | 'new' | 'sale' | 'discount' | '1+1' | '2+1'
+
+/** Where the status is against its dates; only `active` shows in the catalogs. */
+export type WarehousePromoState = 'regular' | 'scheduled' | 'active' | 'expired'
+
+/** Catalog status ("Katalog statusi"). Read-only on the product; it changes only through `promo-status/`. */
+export interface WarehousePromoFields {
+  promo_status?: WarehousePromoStatus
+  promo_status_display?: string
+  promo_note?: string
+  /** `YYYY-MM-DD`, both days included; null start: right away, null end: no end. */
+  promo_from?: string | null
+  promo_until?: string | null
+  promo_state?: WarehousePromoState
+}
+
+/** PATCH /warehouse/{id}/promo-status/. `regular` clears the note and dates. */
+export interface WarehousePromoPayload {
+  promo_status: WarehousePromoStatus
+  promo_note?: string
+  promo_from?: string | null
+  promo_until?: string | null
+}
+
+/** Sent with a 400 when another size / type of the same model + name already holds a status. */
+export interface WarehousePromoConflict {
+  id: number
+  size: string
+  type_name: string | null
+  promo_status: WarehousePromoStatus
+  promo_status_display?: string
+}
+
+export interface Warehouse extends WarehousePromoFields {
   id: number
   cr_date: string
   size: number
@@ -141,10 +174,11 @@ export interface WarehouseListParams extends ListParams {
   type?: number
   type_sklad?: number
   status_count?: boolean
+  promo_status?: WarehousePromoStatus
 }
 
 // Shape of one warehouse row in `warehouse/all-list/` and `design/china-products/`. Decimals arrive as strings.
-export interface WarehouseAllListItem {
+export interface WarehouseAllListItem extends WarehousePromoFields {
   id: number
   /** Product card id, when the row's `id` is its stock row; read through `catalogCardId`. */
   warehouse_id?: number | null
@@ -206,6 +240,8 @@ export interface WarehouseAllListParams {
   in_stock?: boolean
   /** Matches the brand or product category name. */
   search?: string
+  /** Products with a running catalog status come first. */
+  promo_first?: boolean
 }
 
 /** `warehouse/sklad-list/` — same shape as all-list, limited to one sklad's stock. */

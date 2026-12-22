@@ -7,6 +7,7 @@ import type {
   WarehouseEditRealPricePayload,
   WarehouseListParams,
   WarehousePayload,
+  WarehousePromoPayload,
   WarehouseSkladListParams,
   WarehouseSkladProductsPayload,
 } from '@/services/warehouse/warehouse.types'
@@ -43,10 +44,15 @@ type AllListPage = Awaited<ReturnType<typeof warehouseService.allListPage>>
 
 // Every loaded page holds some brand groups, so they are merged before the table renders them.
 // `total` covers the whole filtered catalog, not just the loaded pages.
-const selectBrandGroups = (data: InfiniteData<AllListPage>) => ({
-  groups: mergeBrandGroups(data.pages.flatMap((page) => page.results)),
-  total: data.pages[0]?.total ?? null,
-})
+const selectBrandGroups = (data: InfiniteData<AllListPage>) => {
+  const rawGroups = data.pages.flatMap((page) => page.results)
+  return {
+    groups: mergeBrandGroups(rawGroups),
+    /** The groups in the order they arrived, before merging. */
+    rawGroups,
+    total: data.pages[0]?.total ?? null,
+  }
+}
 
 // Loads the warehouse list 50 rows at a time; call fetchNextPage when the table is scrolled to the bottom.
 export function useWarehouseAllListInfiniteQuery(params?: WarehouseAllListParams) {
@@ -127,6 +133,17 @@ export function useDeleteWarehouseMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => warehouseService.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: warehouseKeys.all })
+    },
+  })
+}
+
+export function useUpdateWarehousePromoMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: WarehousePromoPayload }) =>
+      warehouseService.updatePromo(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: warehouseKeys.all })
     },

@@ -3,6 +3,7 @@ import type { BadgeProps } from '@/components/ui/Badge';
 import type { ComboboxOption } from '@/components/ui';
 import type { ImportCartItem, ImportOrderStatus, ImportStage } from '@/services/two-stage-import/two-stage-import.types';
 
+export { todayTashkent } from '@/lib/date';
 export { SCROLL_AREA_CLASS, SCROLL_BODY_CLASS, SCROLL_PANEL_CLASS } from '@/lib/layout';
 
 export const STAGE_LABELS: Record<ImportStage, string> = {
@@ -49,11 +50,6 @@ const TASHKENT_OFFSET = '+05:00';
 /** Current Tashkent time as a `YYYY-MM-DDTHH:mm` value, e.g. "2026-10-07T10:30". */
 export function nowTashkentLocal() {
 	return new Date(Date.now() + TASHKENT_OFFSET_MS).toISOString().slice(0, 16);
-}
-
-/** Today in Tashkent as an ISO date, e.g. "2026-10-07". */
-export function todayTashkent() {
-	return new Date(Date.now() + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /** "2026-10-07T10:30" -> "2026-10-07T10:30:00+05:00" */

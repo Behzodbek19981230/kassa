@@ -11,6 +11,7 @@ import type {
   WarehouseEditRealPricePayload,
   WarehouseListParams,
   WarehousePayload,
+  WarehousePromoPayload,
   WarehouseSkladListParams,
   WarehouseSkladProductsPayload,
   WarehouseSkladProductsResponse,
@@ -135,6 +136,9 @@ export const warehouseService = {
       },
     })
     return data.results.find((w) => Number(w.size) === variant.size) ?? null
+  },
+  updatePromo: async (id: number, payload: WarehousePromoPayload) => {
+    await apiClient.patch(`/warehouse/${id}/promo-status/`, payload)
   },
   editRealPrice: async (id: number, payload: WarehouseEditRealPricePayload) => {
     const { data } = await apiClient.patch<Warehouse>(`/warehouse/${id}/edit-real-price/`, payload)

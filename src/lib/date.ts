@@ -13,6 +13,11 @@ function toTashkent(value: string): Date | null {
 	return new Date(d.getTime() + TASHKENT_OFFSET_MS);
 }
 
+/** Today in Tashkent as an ISO date, e.g. "2026-10-07". */
+export function todayTashkent(): string {
+	return new Date(Date.now() + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /**
  * Any API date / datetime -> "01.05.2026" (the app-wide display format).
  * A plain "2026-05-01" date is reformatted as-is (no timezone shift); a datetime is shown in Tashkent time.

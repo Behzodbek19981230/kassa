@@ -28,6 +28,9 @@ export interface PaymentCard {
 	sort_order: number;
 	note: string;
 	company?: number;
+	/** Employees who may take payments on the card; empty → open to everyone. */
+	users?: number[];
+	users_detail?: PaymentCardUserDetail[];
 	created_by?: number | null;
 	created_by_detail?: PaymentCardUserDetail | null;
 	created_time?: string;
@@ -43,12 +46,16 @@ export interface PaymentCardPayload {
 	sort_order: number;
 	is_active: boolean;
 	note: string;
+	/** Replaces the whole assignment; `[]` opens the card to everyone. */
+	users: number[];
 }
 
 export interface PaymentCardListParams extends ListParams {
 	is_active?: boolean;
 	/** Only cards assigned to the current user, or to nobody. */
 	mine?: boolean;
+	/** Only cards explicitly assigned to this user (cards open to everyone are left out). */
+	users?: number;
 }
 
 /** "Humo kartasi •• 1251 (Ali Valiyev)": how a card is named in selects and tables. */

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { FaCheck, FaRegImage } from 'react-icons/fa';
+import PromoBadge from '@/components/PromoBadge';
 import { resolveMediaUrl } from '@/lib/media';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
@@ -10,16 +11,27 @@ interface ProductCardProps {
 	inCart: boolean;
 	onOpen: () => void;
 	onOpenImages: () => void;
+	/** Clicking the status badge. */
+	onOpenPromo: () => void;
 }
 
-export default function ProductCard({ product, inCart, onOpen, onOpenImages }: ProductCardProps) {
+const PROMO_TEXT = 'text-amber-600 dark:text-amber-400';
+
+export default function ProductCard({ product, inCart, onOpen, onOpenImages, onOpenPromo }: ProductCardProps) {
 	const [failedSrc, setFailedSrc] = useState<string>();
 	const src = resolveMediaUrl(product.thumbnail);
 
 	const hasImages = product.variants.some((variant) => variant.image);
 
 	return (
-		<div className='relative flex flex-col rounded-xl border border-ca-border bg-ca-silver-light transition-colors hover:border-ca-theme'>
+		<div
+			className={cn(
+				'relative flex flex-col rounded-xl border bg-ca-silver-light transition-colors',
+				product.promo
+					? 'border-amber-500/60 shadow-[0_0_0_1px_rgba(245,158,11,0.25),0_8px_24px_rgba(245,158,11,0.08)] hover:border-amber-500'
+					: 'border-ca-border hover:border-ca-theme',
+			)}
+		>
 			<button
 				type='button'
 				onClick={hasImages ? onOpenImages : onOpen}
@@ -49,15 +61,39 @@ export default function ProductCard({ product, inCart, onOpen, onOpenImages }: P
 			>
 				<span className='max-w-full text-base font-bold break-words text-ca-heading'>{product.name}</span>
 				<span className='text-sm text-ca-text'>{product.brandName}</span>
-				{product.sizesByType.map((line) => (
-					<span key={line.typeName} className='text-[13px] text-ca-text'>
-						<span className='font-bold text-ca-heading'>{line.typeName}:</span>{' '}
-						{line.sizes.map((size) => formatNumber(size)).join(', ')}
-					</span>
-				))}
+				{product.sizesByType.map((line) => {
+					const promoLine = line.sizes.some((s) => s.isPromo);
+					return (
+						<span key={line.typeName} className='text-[13px] text-ca-text'>
+							<span className={cn('font-bold', promoLine ? PROMO_TEXT : 'text-ca-heading')}>{line.typeName}:</span>{' '}
+							{line.sizes.map((s, i) => (
+								<Fragment key={i}>
+									{i > 0 && ', '}
+									{s.isPromo ? <span className={PROMO_TEXT}>{formatNumber(s.size)} ★</span> : formatNumber(s.size)}
+								</Fragment>
+							))}
+						</span>
+					);
+				})}
 			</button>
+			{product.promo?.promo_status && (
+				<button
+					type='button'
+					onClick={onOpenPromo}
+					title='Batafsil'
+					className='absolute top-2.5 left-2.5 inline-flex cursor-pointer rounded-full'
+				>
+					<PromoBadge status={product.promo.promo_status} />
+				</button>
+			)}
 			{inCart && (
-				<span className='pointer-events-none absolute top-[18px] left-[18px] inline-flex items-center gap-1 rounded-full bg-green-700 px-2 py-0.5 text-xs font-bold text-white'>
+				<span
+					className={cn(
+						'pointer-events-none absolute inline-flex items-center gap-1 rounded-full bg-green-700 px-2 py-0.5 text-xs font-bold text-white',
+						// The status badge takes the left corner.
+						product.promo ? 'right-[18px] bottom-3.5' : 'top-[18px] left-[18px]',
+					)}
+				>
 					<FaCheck className='text-[10px]' /> Savatda
 				</span>
 			)}

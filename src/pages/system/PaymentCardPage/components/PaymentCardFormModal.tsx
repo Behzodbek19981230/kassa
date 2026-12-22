@@ -13,6 +13,7 @@ import {
 	ModalFooter,
 	ModalHeader,
 	ModalTitle,
+	MultiCombobox,
 	Select,
 	SelectContent,
 	SelectItem,
@@ -22,6 +23,7 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
+import { loadPaymentCardUserOptions } from '@/services/payment-card/payment-card.options';
 import {
 	useCreatePaymentCardMutation,
 	useUpdatePaymentCardMutation,
@@ -32,6 +34,7 @@ import {
 	type PaymentCardPayload,
 	type PaymentCardType,
 } from '@/services/payment-card/payment-card.types';
+import { userFullName } from '@/services/user/user.types';
 import { PaymentCardVisual, type CardLike } from '@/pages/system/PaymentCardPage/components/CardIdentity';
 
 const paymentCardFormSchema = z.object({
@@ -43,6 +46,7 @@ const paymentCardFormSchema = z.object({
 	note: z.string(),
 	sortOrder: z.string().regex(/^\d+$/, 'Butun son kiriting'),
 	isActive: z.boolean(),
+	users: z.array(z.string()),
 });
 
 type PaymentCardFormValues = z.infer<typeof paymentCardFormSchema>;
@@ -60,6 +64,9 @@ export default function PaymentCardFormModal({ open, setOpen, mode, item, nextSo
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
 	const editing = mode === 'edit' && item;
+	const savedUserLabels = Object.fromEntries(
+		((editing && item.users_detail) || []).map((user) => [String(user.id), userFullName(user)]),
+	);
 
 	const {
 		register,
@@ -78,6 +85,7 @@ export default function PaymentCardFormModal({ open, setOpen, mode, item, nextSo
 			note: editing ? (item.note ?? '') : '',
 			sortOrder: String(editing ? (item.sort_order ?? 0) : nextSortOrder),
 			isActive: editing ? item.is_active : true,
+			users: editing ? (item.users ?? []).map(String) : [],
 		},
 	});
 
@@ -106,6 +114,7 @@ export default function PaymentCardFormModal({ open, setOpen, mode, item, nextSo
 			note: values.note.trim(),
 			sort_order: Number(values.sortOrder),
 			is_active: values.isActive,
+			users: values.users.map(Number),
 		};
 
 		try {
@@ -202,6 +211,22 @@ export default function PaymentCardFormModal({ open, setOpen, mode, item, nextSo
 						>
 							<Input type='number' inputMode='numeric' min={0} step={1} {...register('sortOrder')} />
 						</FormField>
+						<FormField label='Biriktirilgan xodimlar' horizontal={false} className='mb-1'>
+							<Controller
+								name='users'
+								control={control}
+								render={({ field }) => (
+									<MultiCombobox
+										value={field.value}
+										onChange={field.onChange}
+										loadOptions={loadPaymentCardUserOptions}
+										selectedLabels={savedUserLabels}
+										placeholder='Hammaga'
+									/>
+								)}
+							/>
+						</FormField>
+						<p className='mb-3 text-xs text-ca-text'>Hech kim tanlanmasa, karta hamma xodimga chiqadi.</p>
 						<FormField label='Izoh' error={errors.note?.message} horizontal={false} className='mb-3'>
 							<Textarea rows={2} {...register('note')} />
 						</FormField>

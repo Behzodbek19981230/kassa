@@ -13,8 +13,10 @@ import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { useCardPaymentTotalsQuery } from '@/services/card-payment/card-payment.queries';
+import { loadPaymentCardUserOptions } from '@/services/payment-card/payment-card.options';
 import { usePaymentCardListQuery } from '@/services/payment-card/payment-card.queries';
 import type { PaymentCard } from '@/services/payment-card/payment-card.types';
+import { userFullName } from '@/services/user/user.types';
 import CardIdentity, { CardStatusPill } from '@/pages/system/PaymentCardPage/components/CardIdentity';
 import DeletePaymentCardModal from '@/pages/system/PaymentCardPage/components/DeletePaymentCardModal';
 import PaymentCardFormModal from '@/pages/system/PaymentCardPage/components/PaymentCardFormModal';
@@ -29,11 +31,13 @@ export default function PaymentCardPage() {
 
 	const ordering = sorting.length ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : 'sort_order';
 	const nameFilter = columnFilters.find((f) => f.id === 'name')?.value as string | undefined;
+	const userFilter = columnFilters.find((f) => f.id === 'users')?.value as string | undefined;
 
 	const { data, isLoading, isFetching, isError, error, refetch } = usePaymentCardListQuery({
 		page: pagination.pageIndex + 1,
 		limit: pagination.pageSize,
 		search: nameFilter || undefined,
+		users: userFilter ? Number(userFilter) : undefined,
 		ordering,
 	});
 	// "Kassada hozir": what each card has received, from the totals endpoint.
@@ -72,6 +76,15 @@ export default function PaymentCardPage() {
 			enableSorting: false,
 			enableColumnFilter: false,
 			cell: (info) => info.getValue() || '—',
+		}),
+		columnHelper.accessor((card) => (card.users_detail ?? []).map(userFullName).join(', '), {
+			id: 'users',
+			header: 'Xodimlar',
+			meta: { align: 'left', filterVariant: 'select', filterLoadOptions: loadPaymentCardUserOptions },
+			enableSorting: false,
+			cell: (info) => (
+				<span className='block max-w-[240px] whitespace-normal'>{info.getValue() || 'Hammaga'}</span>
+			),
 		}),
 		columnHelper.display({
 			id: 'balance',

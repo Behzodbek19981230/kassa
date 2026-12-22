@@ -5,7 +5,7 @@ import {
    type SortingState,
 } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaEdit, FaExclamationTriangle, FaImages, FaTelegramPlane, FaTrash } from 'react-icons/fa';
+import { FaEdit, FaExclamationTriangle, FaImages, FaTag, FaTelegramPlane, FaTrash } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import {
    Badge,
@@ -18,13 +18,17 @@ import {
    Panel,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
+import PromoBadge from '@/components/PromoBadge';
+import PromoInfoModal from '@/components/PromoInfoModal';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
+import { cn } from '@/lib/utils';
 import DeleteWarehouseModal from '@/pages/WarehousePage/components/DeleteWarehouseModal';
 import WarehouseEditModal from '@/pages/WarehousePage/components/WarehouseEditModal';
 import WarehouseImagesModal from '@/pages/WarehousePage/components/WarehouseImagesModal';
+import WarehousePromoModal from '@/pages/WarehousePage/components/WarehousePromoModal';
 import WarehouseSendTelegramModal from '@/pages/WarehousePage/components/WarehouseSendTelegramModal';
 import WarehouseStocksModal from '@/pages/WarehousePage/components/WarehouseStocksModal';
 import { useBrandListQuery } from '@/services/brand/brand.queries';
@@ -34,9 +38,18 @@ import { brandSizeTypeService } from '@/services/brand-size-type/brand-size-type
 import { useProductCategoryListQuery } from '@/services/product-category/product-category.queries';
 import { productCategoryService } from '@/services/product-category/product-category.service';
 import { useWarehouseListQuery } from '@/services/warehouse/warehouse.queries';
-import type { Warehouse } from '@/services/warehouse/warehouse.types';
+import { PROMO_STATE_LABELS, PROMO_STATUS_OPTIONS, promoState, promoStatusLabel } from '@/services/warehouse/warehouse-promo';
+import type { Warehouse, WarehousePromoState, WarehousePromoStatus } from '@/services/warehouse/warehouse.types';
 
 const columnHelper = createColumnHelper<Warehouse>();
+
+/** Corner dot of a status badge. */
+const PROMO_DOT_CLASS: Record<WarehousePromoState, string> = {
+   regular: '',
+   active: 'bg-green-500',
+   scheduled: 'bg-blue-500',
+   expired: 'bg-slate-400',
+};
 
 export default function WarehousePage() {
    const { canWrite } = useCurrentCompany();
@@ -44,12 +57,15 @@ export default function WarehousePage() {
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [sorting, setSorting] = useState<SortingState>([]);
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+   // Kept here, not in the row: a refetch swaps the rows for skeletons, which would close the dialog.
+   const [promoDialog, setPromoDialog] = useState<{ mode: 'info' | 'edit'; item: Warehouse } | null>(null);
    const [onlyConfirmed, setOnlyConfirmed] = useState(false);
 
    const ordering = sorting.length ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : undefined;
    const brandFilter = columnFilters.find((f) => f.id === 'brand')?.value as string | undefined;
    const categoryFilter = columnFilters.find((f) => f.id === 'product_category')?.value as string | undefined;
    const typeFilter = columnFilters.find((f) => f.id === 'type')?.value as string | undefined;
+   const promoFilter = columnFilters.find((f) => f.id === 'promo_status')?.value as WarehousePromoStatus | undefined;
 
    const { data, isLoading, isFetching, isError, error, refetch } = useWarehouseListQuery({
       page: pagination.pageIndex + 1,
@@ -58,6 +74,7 @@ export default function WarehousePage() {
       product_category: categoryFilter ? Number(categoryFilter) : undefined,
       type: typeFilter ? Number(typeFilter) : undefined,
       status_count: onlyConfirmed ? true : undefined,
+      promo_status: promoFilter,
       ordering,
    });
 
@@ -226,13 +243,41 @@ export default function WarehousePage() {
             </span>
          ),
       }),
+      columnHelper.accessor('promo_status', {
+         header: 'Katalog statusi',
+         size: 140,
+         enableSorting: false,
+         meta: { filterVariant: 'select', filterOptions: PROMO_STATUS_OPTIONS, filterPlaceholder: 'Barchasi' },
+         cell: ({ row: { original: item } }) => {
+            const state = promoState(item);
+            if (!item.promo_status || state === 'regular') return <span className='text-ca-text'>Oddiy</span>;
+            return (
+               <button
+                  type='button'
+                  title={PROMO_STATE_LABELS[state]}
+                  aria-label={`${promoStatusLabel(item.promo_status)}: ${PROMO_STATE_LABELS[state]}, batafsil`}
+                  onClick={() => setPromoDialog({ mode: 'info', item })}
+                  className='relative inline-flex cursor-pointer'
+               >
+                  <PromoBadge status={item.promo_status} />
+                  <span
+                     aria-hidden
+                     className={cn(
+                        'absolute -top-0.5 -right-0.5 h-[9px] w-[9px] rounded-full border-2 border-ca-silver-light',
+                        PROMO_DOT_CLASS[state],
+                     )}
+                  />
+               </button>
+            );
+         },
+      }),
       columnHelper.display({
          id: 'actions',
          header: 'Harakatlar',
          meta: { align: 'right' },
          enableSorting: false,
          enableColumnFilter: false,
-         size: 210,
+         size: 240,
          cell: ({ row }) => {
             const item = row.original;
             const productLabel = productLabelOf(item);
@@ -270,6 +315,18 @@ export default function WarehousePage() {
                         dialog={WarehouseImagesModal}
                         dialogProps={{ item, productLabel: productLabel || `#${item.id}` }}
                      />
+                  )}
+                  {canWrite && canManageWarehouse && (
+                     <Button
+                        type='button'
+                        size='icon'
+                        title='Katalog statusi'
+                        aria-label='Katalog statusi'
+                        className='bg-linear-to-br from-[#f59e0b] to-[#ea580c] text-white ring-2 ring-amber-500/35 hover:brightness-90'
+                        onClick={() => setPromoDialog({ mode: 'edit', item })}
+                     >
+                        <FaTag />
+                     </Button>
                   )}
                   {canWrite && canManageWarehouse && (
                      <OpenDialogButton
@@ -363,6 +420,29 @@ export default function WarehousePage() {
                emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
             />
          </Panel>
+
+         {promoDialog?.mode === 'info' && (
+            <PromoInfoModal
+               open
+               setOpen={(open) => !open && setPromoDialog(null)}
+               promo={promoDialog.item}
+               productLabel={[
+                  promoDialog.item.brand_detail?.name ?? brandNameById.get(promoDialog.item.brand),
+                  promoDialog.item.product_category_detail?.name ?? categoryNameById.get(promoDialog.item.product_category),
+                  `${formatNumber(promoDialog.item.size)} / ${promoDialog.item.type_detail?.name ?? '-'}`,
+               ]
+                  .filter(Boolean)
+                  .join(' · ')}
+               onEdit={
+                  canWrite && canManageWarehouse
+                     ? () => setPromoDialog({ mode: 'edit', item: promoDialog.item })
+                     : undefined
+               }
+            />
+         )}
+         {promoDialog?.mode === 'edit' && (
+            <WarehousePromoModal open setOpen={(open) => !open && setPromoDialog(null)} item={promoDialog.item} />
+         )}
       </>
    );
 }

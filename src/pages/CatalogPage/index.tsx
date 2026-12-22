@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FaExclamationTriangle, FaPlus, FaShoppingCart } from 'react-icons/fa';
+import { FaExclamationTriangle, FaPlus, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
 	Button,
@@ -17,6 +17,7 @@ import { formatNumber } from '@/lib/number';
 import { buildCatalog, type CatalogProduct } from '@/pages/CatalogPage/catalog';
 import CatalogCartModal from '@/pages/CatalogPage/components/CatalogCartModal';
 import CatalogProductModal from '@/pages/CatalogPage/components/CatalogProductModal';
+import CatalogPromoModal from '@/pages/CatalogPage/components/CatalogPromoModal';
 import ProductCard from '@/pages/CatalogPage/components/ProductCard';
 import ProductGallery from '@/pages/CatalogPage/components/ProductGallery';
 import BlockedClientModal from '@/pages/PlaceOrderPage/components/BlockedClientModal';
@@ -47,6 +48,7 @@ export default function CatalogPage() {
 	const loadedClients = useRef(new Map<string, Client>());
 	const [product, setProduct] = useState<CatalogProduct | null>(null);
 	const [galleryProduct, setGalleryProduct] = useState<CatalogProduct | null>(null);
+	const [promoProduct, setPromoProduct] = useState<CatalogProduct | null>(null);
 	const [checkout, setCheckout] = useState<'cart' | 'sale' | null>(null);
 
 	const [searchText, setSearchText] = useState('');
@@ -73,11 +75,12 @@ export default function CatalogPage() {
 	} = useWarehouseAllListInfiniteQuery({
 		is_active: true,
 		in_stock: true,
+		promo_first: true,
 		search: search || undefined,
 		brand: brandFilter ? Number(brandFilter) : undefined,
 		product_category: categoryFilter ? Number(categoryFilter) : undefined,
 	});
-	const brands = useMemo(() => buildCatalog(data?.groups ?? []), [data]);
+	const { promo: promoProducts, brands } = useMemo(() => buildCatalog(data?.rawGroups ?? []), [data]);
 
 	// Loads the next page when the end of the list comes near. A failed page waits for the retry button.
 	const endRef = useRef<HTMLDivElement>(null);
@@ -163,6 +166,21 @@ export default function CatalogPage() {
 		setClientValue('');
 		navigate('/customer-order-history');
 	}
+
+	const renderCards = (products: CatalogProduct[]) => (
+		<div className='grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] sm:gap-4'>
+			{products.map((item) => (
+				<ProductCard
+					key={item.key}
+					product={item}
+					inCart={item.variants.some((variant) => cartCounts.has(catalogCardId(variant)))}
+					onOpen={() => setProduct(item)}
+					onOpenImages={() => setGalleryProduct(item)}
+					onOpenPromo={() => setPromoProduct(item)}
+				/>
+			))}
+		</div>
+	);
 
 	return (
 		<>
@@ -271,6 +289,19 @@ export default function CatalogPage() {
 			</div>
 
 			<div className={isPlaceholderData ? 'opacity-50' : undefined}>
+				{promoProducts.length > 0 && (
+					<section className='mb-6'>
+						<div className='mb-4 flex items-baseline gap-2.5 rounded-lg bg-linear-to-r from-[#b45309] via-[#f59e0b] via-55% to-[#fbbf24] px-3.5 py-2.5 text-white'>
+							<FaStar aria-hidden className='self-center text-lg' />
+							<h2 className='text-lg font-bold text-white'>Maxsus takliflar</h2>
+							{/* They come first, so the count is final once a normal product has loaded. */}
+							{!(hasNextPage && brands.length === 0) && (
+								<span className='text-sm'>{promoProducts.length} ta mahsulot</span>
+							)}
+						</div>
+						{renderCards(promoProducts)}
+					</section>
+				)}
 				{brands.map((brand, index) => (
 					<section key={brand.id} className='mb-6'>
 						<div className='mb-4 flex items-baseline gap-2.5 rounded-lg bg-ca-panel-inverse px-3.5 py-2.5 text-white'>
@@ -280,17 +311,7 @@ export default function CatalogPage() {
 								<span className='text-sm text-white/80'>{brand.products.length} ta mahsulot</span>
 							)}
 						</div>
-						<div className='grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] sm:gap-4'>
-							{brand.products.map((item) => (
-								<ProductCard
-									key={item.key}
-									product={item}
-									inCart={item.variants.some((variant) => cartCounts.has(catalogCardId(variant)))}
-									onOpen={() => setProduct(item)}
-									onOpenImages={() => setGalleryProduct(item)}
-								/>
-							))}
-						</div>
+						{renderCards(brand.products)}
 					</section>
 				))}
 			</div>
@@ -310,7 +331,7 @@ export default function CatalogPage() {
 						)}
 					</div>
 				) : (
-					brands.length === 0 && !isFetching && 'Mahsulot topilmadi.'
+					brands.length === 0 && promoProducts.length === 0 && !isFetching && 'Mahsulot topilmadi.'
 				)}
 			</div>
 
@@ -325,6 +346,10 @@ export default function CatalogPage() {
 			)}
 
 			{galleryProduct && <ProductGallery product={galleryProduct} onClose={() => setGalleryProduct(null)} />}
+
+			{promoProduct?.promo && (
+				<CatalogPromoModal product={promoProduct} promo={promoProduct.promo} onClose={() => setPromoProduct(null)} />
+			)}
 
 			{checkout === 'cart' && (
 				<CatalogCartModal
