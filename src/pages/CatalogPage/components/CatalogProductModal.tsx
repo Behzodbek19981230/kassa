@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
-import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import type { CatalogProduct } from '@/pages/CatalogPage/catalog';
 import AddToCartModal from '@/pages/PlaceOrderPage/components/AddToCartModal';
@@ -19,7 +18,6 @@ interface CatalogProductModalProps {
 /** The order page's "add to cart" modal with a size + type picker on top. */
 export default function CatalogProductModal({ open, setOpen, product, clientId, cartCounts }: CatalogProductModalProps) {
 	const { exchangeRate, canWrite } = useCurrentCompany();
-	const { isSuperAdmin } = usePermissions();
 	const [selected, setSelected] = useState(product.variants[0]);
 
 	const header = (
@@ -67,10 +65,6 @@ export default function CatalogProductModal({ open, setOpen, product, clientId, 
 									{formatNumber(variant.size)} · {variant.type_name ?? '-'}
 								</span>
 								<span>{formatNumber(variant.count)} ta mavjud</span>
-								{/* real_price is the cost price, which only Super Admin sees anywhere in the app. */}
-								{isSuperAdmin && (
-									<span className='font-semibold text-ca-green'>Asl narxi: {formatNumber(variant.real_price, 2)} $</span>
-								)}
 								{inCart > 0 && (
 									<span className='font-semibold text-ca-orange'>Savatda: {formatNumber(inCart)} ta</span>
 								)}
