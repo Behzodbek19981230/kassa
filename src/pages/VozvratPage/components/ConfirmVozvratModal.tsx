@@ -16,8 +16,10 @@ import {
 	PriceInput,
 	Textarea,
 } from '@/components/ui';
+import PaymentCardSelect from '@/components/PaymentCardSelect';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber, roundMoney } from '@/lib/number';
+import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 import { useVozvratConfirmMutation } from '@/services/vozvrat/vozvrat.queries';
 import type { VozvratCartItemInput } from '@/services/vozvrat/vozvrat.types';
 
@@ -25,9 +27,15 @@ const confirmVozvratFormSchema = z.object({
 	sum_dollar: z.string().optional(),
 	sum_som: z.string().optional(),
 	sum_cart: z.string().optional(),
+	payment_card: z.string(),
 	comment: z.string().optional(),
 	confirmation: z.boolean(),
-});
+})
+	.superRefine((values, ctx) => {
+		if (needsPaymentCard(values.sum_cart) && !values.payment_card) {
+			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
+		}
+	});
 
 type ConfirmVozvratFormValues = z.infer<typeof confirmVozvratFormSchema>;
 
@@ -60,12 +68,13 @@ export default function ConfirmVozvratModal({
 
 	const rate = exchangeRate;
 
-	const { control, register, handleSubmit, watch } = useForm<ConfirmVozvratFormValues>({
+	const { control, register, handleSubmit, watch, formState: { errors } } = useForm<ConfirmVozvratFormValues>({
 		resolver: zodResolver(confirmVozvratFormSchema),
 		defaultValues: {
 			sum_dollar: '',
 			sum_som: '',
 			sum_cart: '',
+			payment_card: '',
 			comment: '',
 			confirmation: true,
 		},
@@ -92,6 +101,7 @@ export default function ConfirmVozvratModal({
 				sum_dollar: Number(values.sum_dollar) || 0,
 				sum_som: Number(values.sum_som) || 0,
 				sum_cart: Number(values.sum_cart) || 0,
+				payment_card: needsPaymentCard(values.sum_cart) ? Number(values.payment_card) : null,
 				comment: values.comment?.trim(),
 				confirmation: values.confirmation,
 				items,
@@ -161,6 +171,22 @@ export default function ConfirmVozvratModal({
 								/>
 							</FormField>
 						</div>
+
+						{needsPaymentCard(sumCart) && (
+							<FormField
+								label='Qaysi kartadan'
+								error={errors.payment_card?.message}
+								required
+								horizontal={false}
+								className='mb-3'
+							>
+								<Controller
+									name='payment_card'
+									control={control}
+									render={({ field }) => <PaymentCardSelect value={field.value} onChange={field.onChange} />}
+								/>
+							</FormField>
+						)}
 
 						<FormField label='Izoh' horizontal={false} className='mb-4'>
 							<Textarea rows={2} {...register('comment')} />

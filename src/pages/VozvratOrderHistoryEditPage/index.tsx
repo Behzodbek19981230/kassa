@@ -13,6 +13,7 @@ import {
 	PriceInput,
 	useNotification,
 } from '@/components/ui';
+import PaymentCardSelect from '@/components/PaymentCardSelect';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
@@ -27,6 +28,7 @@ import {
 	useVozvratOrderProductsQuery,
 	useVozvratOrderQuery,
 } from '@/services/vozvrat/vozvrat.queries';
+import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 import { resolveStockId } from '@/services/sklad-product/catalog-stock';
 import type { VozvratProductItem, VozvratUpdateVozvratItemPayload } from '@/services/vozvrat/vozvrat.types';
 import { formatDate } from '@/lib/date';
@@ -36,9 +38,15 @@ const editVozvratFormSchema = z.object({
 	sum_dollar: z.string().optional(),
 	sum_som: z.string().optional(),
 	sum_cart: z.string().optional(),
+	payment_card: z.string(),
 	comment: z.string().trim().min(1, 'Izoh kiritilishi shart'),
 	confirmation: z.boolean(),
-});
+})
+	.superRefine((values, ctx) => {
+		if (needsPaymentCard(values.sum_cart) && !values.payment_card) {
+			ctx.addIssue({ code: 'custom', path: ['payment_card'], message: 'Karta tanlanishi shart' });
+		}
+	});
 
 type EditVozvratFormValues = z.infer<typeof editVozvratFormSchema>;
 
@@ -130,6 +138,7 @@ export default function VozvratOrderHistoryEditPage() {
 		control,
 		register,
 		handleSubmit,
+		watch,
 		formState: { errors },
 	} = useForm<EditVozvratFormValues>({
 		resolver: zodResolver(editVozvratFormSchema),
@@ -139,11 +148,14 @@ export default function VozvratOrderHistoryEditPage() {
 					sum_dollar: plainNumber(item.sum_dollar),
 					sum_som: plainNumber(item.sum_som),
 					sum_cart: plainNumber(item.sum_cart),
+					payment_card: item.payment_card ? String(item.payment_card) : '',
 					comment: item.comment ?? '',
 					confirmation: Boolean(item.confirmation),
 				}
 			: undefined,
 	});
+
+	const paidByCard = needsPaymentCard(watch('sum_cart'));
 
 	const updateVozvratMutation = useUpdateVozvratSaleMutation();
 	const isSaving = updateVozvratMutation.isPending;
@@ -205,6 +217,7 @@ export default function VozvratOrderHistoryEditPage() {
 					sum_dollar: values.sum_dollar || '0',
 					sum_som: values.sum_som || '0',
 					sum_cart: values.sum_cart || '0',
+					payment_card: needsPaymentCard(values.sum_cart) ? Number(values.payment_card) : null,
 					comment: values.comment?.trim(),
 					// Only a Super Admin may confirm, and a confirmed vozvrat stays confirmed.
 					confirmation: item.confirmation || (isSuperAdmin && values.confirmation),
@@ -339,6 +352,28 @@ export default function VozvratOrderHistoryEditPage() {
 								render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} placeholder='0' />}
 							/>
 						</FormField>
+						{paidByCard && (
+							<FormField
+								label='Qaysi kartadan'
+								error={errors.payment_card?.message}
+								required
+								horizontal={false}
+								className='mb-0'
+							>
+								<Controller
+									name='payment_card'
+									control={control}
+									render={({ field }) => (
+										<PaymentCardSelect
+											value={field.value}
+											onChange={field.onChange}
+											savedCardId={item.payment_card}
+											savedCardDetail={item.payment_card_detail}
+										/>
+									)}
+								/>
+							</FormField>
+						)}
 						<FormField label='Izoh' error={errors.comment?.message} required horizontal={false} className='mb-0'>
 							<Input {...register('comment')} />
 						</FormField>

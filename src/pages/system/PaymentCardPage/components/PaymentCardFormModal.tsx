@@ -221,12 +221,12 @@ export default function PaymentCardFormModal({ open, setOpen, mode, item, nextSo
 										onChange={field.onChange}
 										loadOptions={loadPaymentCardUserOptions}
 										selectedLabels={savedUserLabels}
-										placeholder='Hammaga'
+										placeholder='Biriktirilmagan'
 									/>
 								)}
 							/>
 						</FormField>
-						<p className='mb-3 text-xs text-ca-text'>Hech kim tanlanmasa, karta hamma xodimga chiqadi.</p>
+						<p className='mb-3 text-xs text-ca-text'>Karta faqat biriktirilgan xodimlarga chiqadi. Hech kim tanlanmasa, uni faqat super admin ko'radi.</p>
 						<FormField label='Izoh' error={errors.note?.message} horizontal={false} className='mb-3'>
 							<Textarea rows={2} {...register('note')} />
 						</FormField>

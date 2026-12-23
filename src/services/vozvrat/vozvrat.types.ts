@@ -1,4 +1,5 @@
 import type { ListParams } from '@/services/api/types';
+import type { PaymentCard } from '@/services/payment-card/payment-card.types';
 
 export interface VozvratClientSummary {
 	id: number;
@@ -105,6 +106,8 @@ export interface VozvratConfirmPayload {
 	sum_dollar: number;
 	sum_som: number;
 	sum_cart: number;
+	/** Store card the money is returned from; required when `sum_cart` is above 1. */
+	payment_card: number | null;
 	comment?: string;
 	confirmation: boolean;
 	items: VozvratCartItemInput[];
@@ -192,6 +195,9 @@ export interface VozvratOrderListItem {
 	sum_som: string;
 	sum_dollar: string;
 	sum_cart: string;
+	/** null on returns made before cards were recorded. */
+	payment_card?: number | null;
+	payment_card_detail?: Pick<PaymentCard, 'id' | 'name' | 'last4'> & Partial<Pick<PaymentCard, 'owner_name'>> | null;
 	product_summ_dollar: string;
 	all_summ_dollar: string;
 	old_total_debt: string;
@@ -246,6 +252,8 @@ export interface VozvratUpdateVozvratPayload {
 	sum_dollar: string | number;
 	sum_som: string | number;
 	sum_cart: string | number;
+	/** Store card the money is returned from; required when `sum_cart` is above 1. */
+	payment_card: number | null;
 	confirmation: boolean;
 	comment?: string;
 	items: VozvratUpdateVozvratItemPayload[];

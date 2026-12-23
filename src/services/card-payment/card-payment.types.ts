@@ -23,7 +23,7 @@ export const CARD_PAYMENT_DIRECTION_LABELS: Record<CardPaymentDirection, string>
 	out: 'Chiqim',
 };
 
-/** The order or debt repayment a payment belongs to; only its client's name is shown. */
+/** The order, debt repayment or return a payment belongs to; only its client's name is shown. */
 export interface CardPaymentClientSource {
 	id: number;
 	client_name?: string | null;
@@ -38,7 +38,7 @@ export interface CardPaymentExpenseSource {
 /**
  * One payment on a store card (read-only).
  * `amount`, `client_detail` and `note` follow the backend's usual naming but are not confirmed yet.
- * `order`, `debt_repayment` and `expense` may come as an id (with a `*_detail` object beside it)
+ * `order`, `debt_repayment`, `expense` and `vozvrat_order` may come as an id (with a `*_detail` object beside it)
  * or as the nested object itself; the flat `*_name` fields are read when the serializer sends them.
  */
 export interface CardPayment {
@@ -57,6 +57,10 @@ export interface CardPayment {
 	expense?: number | CardPaymentExpenseSource | null;
 	expense_detail?: CardPaymentExpenseSource | null;
 	expense_name?: string | null;
+	/** A return paid back from the card (`direction: 'out'`). */
+	vozvrat_order?: number | CardPaymentClientSource | null;
+	vozvrat_order_detail?: CardPaymentClientSource | null;
+	vozvrat_order_client_name?: string | null;
 	note?: string | null;
 	created_by?: number | null;
 	created_by_detail?: CardPaymentUserDetail | null;

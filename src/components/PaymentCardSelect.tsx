@@ -39,6 +39,7 @@ export default function PaymentCardSelect({ value, onChange, savedCardId, savedC
 			selectedLabel={selectedLabel}
 			placeholder='Kartani tanlang...'
 			searchPlaceholder='Karta qidirish...'
+			emptyText="Sizga biriktirilgan karta topilmadi"
 		/>
 	);
 }

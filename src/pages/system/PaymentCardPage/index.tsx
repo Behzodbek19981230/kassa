@@ -83,7 +83,7 @@ export default function PaymentCardPage() {
 			meta: { align: 'left', filterVariant: 'select', filterLoadOptions: loadPaymentCardUserOptions },
 			enableSorting: false,
 			cell: (info) => (
-				<span className='block max-w-[240px] whitespace-normal'>{info.getValue() || 'Hammaga'}</span>
+				<span className='block max-w-[240px] whitespace-normal'>{info.getValue() || 'Biriktirilmagan'}</span>
 			),
 		}),
 		columnHelper.display({

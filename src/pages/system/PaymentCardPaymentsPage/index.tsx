@@ -111,6 +111,15 @@ const columns = [
 		},
 	}),
 	columnHelper.display({
+		id: 'vozvrat_order',
+		header: 'Vozvrat',
+		meta: { align: 'left' },
+		cell: ({ row }) => {
+			const { id, detail } = related(row.original.vozvrat_order, row.original.vozvrat_order_detail);
+			return <SourceCell id={id} name={row.original.vozvrat_order_client_name || clientNameOf(detail)} />;
+		},
+	}),
+	columnHelper.display({
 		id: 'expense',
 		header: 'Xarajat',
 		meta: { align: 'left' },
