@@ -5,7 +5,7 @@ import {
 	type SortingState,
 } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
-import { FaChartBar, FaEdit, FaExclamationTriangle, FaTrash } from 'react-icons/fa';
+import { FaChartBar, FaEdit, FaExclamationTriangle, FaPlus, FaTrash } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { Button, buttonProps, buttonVariants, DataTable, Panel, Tooltip } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
@@ -19,6 +19,7 @@ import type { PaymentCard } from '@/services/payment-card/payment-card.types';
 import { userFullName } from '@/services/user/user.types';
 import CardIdentity, { CardStatusPill } from '@/pages/system/PaymentCardPage/components/CardIdentity';
 import DeletePaymentCardModal from '@/pages/system/PaymentCardPage/components/DeletePaymentCardModal';
+import PaymentCardUsersModal from '@/pages/system/PaymentCardPage/components/PaymentCardUsersModal';
 import PaymentCardFormModal from '@/pages/system/PaymentCardPage/components/PaymentCardFormModal';
 
 const columnHelper = createColumnHelper<PaymentCard>();
@@ -28,6 +29,9 @@ export default function PaymentCardPage() {
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
 	const [sorting, setSorting] = useState<SortingState>([{ id: 'sort_order', desc: false }]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+
+	// Kept here, not in the row: a refetch swaps the rows for skeletons, which would close the dialog.
+	const [usersCard, setUsersCard] = useState<PaymentCard | null>(null);
 
 	const ordering = sorting.length ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : 'sort_order';
 	const nameFilter = columnFilters.find((f) => f.id === 'name')?.value as string | undefined;
@@ -83,7 +87,22 @@ export default function PaymentCardPage() {
 			meta: { align: 'left', filterVariant: 'select', filterLoadOptions: loadPaymentCardUserOptions },
 			enableSorting: false,
 			cell: (info) => (
-				<span className='block max-w-[240px] whitespace-normal'>{info.getValue() || 'Biriktirilmagan'}</span>
+				<div className='flex items-center justify-between gap-2'>
+					<span className='max-w-[240px] whitespace-normal'>{info.getValue() || 'Biriktirilmagan'}</span>
+					{canWrite && (
+						<Button
+							type='button'
+							variant='success'
+							size='icon'
+							className='shrink-0'
+							title='Xodim biriktirish'
+							aria-label='Xodim biriktirish'
+							onClick={() => setUsersCard(info.row.original)}
+						>
+							<FaPlus />
+						</Button>
+					)}
+				</div>
 			),
 		}),
 		columnHelper.display({
@@ -216,6 +235,9 @@ export default function PaymentCardPage() {
 					{totalsQuery.isError ? '—' : formatNumber(totalsQuery.data?.total ?? 0)}
 				</span>
 			</div>
+			{usersCard && (
+				<PaymentCardUsersModal open setOpen={(open) => !open && setUsersCard(null)} item={usersCard} />
+			)}
 		</Panel>
 	);
 }

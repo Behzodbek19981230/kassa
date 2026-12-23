@@ -37,7 +37,7 @@ export function useCreatePaymentCardMutation() {
 export function useUpdatePaymentCardMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, payload }: { id: number; payload: PaymentCardPayload }) =>
+		mutationFn: ({ id, payload }: { id: number; payload: Partial<PaymentCardPayload> }) =>
 			paymentCardService.update(id, payload),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: paymentCardKeys.all });

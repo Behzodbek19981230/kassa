@@ -46,8 +46,8 @@ export interface PaymentCardPayload {
 	sort_order: number;
 	is_active: boolean;
 	note: string;
-	/** Replaces the whole assignment; `[]` leaves the card to Super Admin only. */
-	users: number[];
+	/** Replaces the whole assignment; `[]` leaves the card to Super Admin only. Left out → unchanged. */
+	users?: number[];
 }
 
 export interface PaymentCardListParams extends ListParams {

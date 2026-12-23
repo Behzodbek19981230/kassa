@@ -21,8 +21,9 @@ export const paymentCardService = {
 		const { data } = await apiClient.post<PaymentCard>(`${BASE_PATH}/`, payload);
 		return data;
 	},
-	update: async (id: number, payload: PaymentCardPayload) => {
-		const { data } = await apiClient.put<PaymentCard>(`${BASE_PATH}/${id}/`, payload);
+	// PATCH: fields left out (e.g. the assigned `users`) keep their value.
+	update: async (id: number, payload: Partial<PaymentCardPayload>) => {
+		const { data } = await apiClient.patch<PaymentCard>(`${BASE_PATH}/${id}/`, payload);
 		return data;
 	},
 	remove: async (id: number) => {
