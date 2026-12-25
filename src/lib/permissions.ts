@@ -230,6 +230,9 @@ export function usePermissions() {
 	const hasTopLevelUsersMenu = !isSuperAdmin && canViewUsersPage;
 	const canDeletePayrollTransaction = isSuperAdmin;
 
+	// "Skladlararo transfer" header menu: Super Admin + Admin + Manager + Sklad Manager.
+	const canViewWarehouseTransfer = isSuperAdmin || isAdmin || isManager || isSkladManager;
+
 	// "Transfer bot xabarnoma" tab on the transfer history: Super Admin + Admin + Sklad Manager.
 	const canViewTransferBot = isSuperAdmin || isAdmin || isSkladManager;
 
@@ -287,6 +290,7 @@ export function usePermissions() {
 		canEditDebtRepayment,
 		canEditVozvratOrder,
 		canViewChangeLogs,
+		canViewWarehouseTransfer,
 		canViewTransferBot,
 		canViewAllExpenses,
 		canEditExpense,

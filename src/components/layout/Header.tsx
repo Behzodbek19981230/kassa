@@ -101,7 +101,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
       isYuanExchangeRateSet,
       isLogistika,
    } = useCurrentCompany();
-   const { canConfirmClients, canSendTelegramBroadcast } = usePermissions();
+   const { canConfirmClients, canSendTelegramBroadcast, canViewWarehouseTransfer } = usePermissions();
    const currentCompany = companies.find((c) => c.id === companyId);
    const { notify } = useNotification();
 
@@ -115,7 +115,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
          limit: 1,
       },
       // Transfers are sent and confirmed by other users too, so the count is refreshed on its own.
-      { refetchInterval: 60_000, refetchOnWindowFocus: true, enabled: isSuperAdmin },
+      { refetchInterval: 60_000, refetchOnWindowFocus: true, enabled: canViewWarehouseTransfer },
    );
    const unconfirmedTransfersCount = unconfirmedTransfersData?.pagination.total ?? 0;
 
@@ -138,8 +138,8 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
    const [measureTick, setMeasureTick] = useState(0);
    const inHeader = (index: number) => measuring || index < visibleCount;
    const inMenu = (index: number) => !measuring && index >= visibleCount;
-   // Clients (0) are Super Admin + Admin, telegram (1) is Super Admin + Admin + Manager, transfers (2) are superadmin-only. Hidden items keep their slot so indices stay stable.
-   const canSee = [canConfirmClients, canSendTelegramBroadcast, isSuperAdmin, showCompanySelect && companies.length > 1];
+   // Clients (0) are Super Admin + Admin, telegram (1) is Super Admin + Admin + Manager, transfers (2) are Super Admin + Admin + Manager + Sklad Manager. Hidden items keep their slot so indices stay stable.
+   const canSee = [canConfirmClients, canSendTelegramBroadcast, canViewWarehouseTransfer, showCompanySelect && companies.length > 1];
    const anyInMenu = [0, 1, 2, 3].some((i) => inMenu(i) && canSee[i]);
    const hasMenuTop = anyInMenu;
 

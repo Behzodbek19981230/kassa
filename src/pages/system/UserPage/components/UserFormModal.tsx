@@ -92,7 +92,7 @@ function buildUserFormSchema(mode: 'create' | 'edit', isEmployee: boolean) {
 		// no kassa (the backend answers 400 too). 4 and 5 are never offered here.
 		type: systemRequired('Turi tanlanishi shart'),
 		trade_company: systemRequired('Asosiy tashkilot tanlanishi shart'),
-		type_sklads: z.array(z.string()),
+		type_sklads: isEmployee ? z.array(z.string()) : z.array(z.string()).min(1, 'Sklad turi tanlanishi shart'),
 		address: systemRequired('Manzil kiritilishi shart'),
 		oylik_dollar: z.string(),
 		oylik_som: z.string(),
@@ -685,6 +685,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 									<FormField
 										label='Sklad turi'
 										error={errors.type_sklads?.message}
+										required
 										horizontal={false}
 										className='mb-0'
 									>
