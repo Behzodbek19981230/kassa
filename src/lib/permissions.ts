@@ -255,7 +255,9 @@ export function usePermissions() {
 	const canMarkTypeSkladReady = (typeSkladId: number) => userTypeSkladIds.has(typeSkladId);
 	// Whether the "Tayyorlandi" button is shown for an order part. Sklad parts: the server decides alone (role and
 	// assigned employee are in `can_mark_ready`). Other parts (Do'kon): the user's own sklad types, never Sklad Manager.
+	// Super Admin never sees it, whatever the server says.
 	function canMarkOrderPartReady(part: OrderTypeSkladStatusPart) {
+		if (isSuperAdmin) return false;
 		if (!part.can_mark_ready || part.status_key !== 'in_progress') return false;
 		if (part.is_sklad) return true;
 		if (part.is_sklad === false && isSkladManager) return false;
