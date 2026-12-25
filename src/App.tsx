@@ -53,6 +53,7 @@ import VozvratPage from '@/pages/VozvratPage';
 import VozvratOrderHistoryPage from '@/pages/VozvratOrderHistoryPage';
 import VozvratOrderHistoryDetailPage from '@/pages/VozvratOrderHistoryDetailPage';
 import VozvratOrderHistoryEditPage from '@/pages/VozvratOrderHistoryEditPage';
+import WarehouseTransferRoute from '@/components/auth/WarehouseTransferRoute';
 import WarehouseTransferPage from '@/pages/WarehouseTransferPage';
 import WarehouseTransferHistoryPage from '@/pages/WarehouseTransferHistoryPage';
 import WarehouseTransferDetailPage from '@/pages/WarehouseTransferDetailPage';
@@ -181,7 +182,10 @@ export default function App() {
 					<Route path='vozvrat-order-history' element={<VozvratOrderHistoryPage />} />
 					<Route path='vozvrat-order-history/:id' element={<VozvratOrderHistoryDetailPage />} />
 					<Route path='vozvrat-order-history/:id/edit' element={<VozvratOrderHistoryEditPage />} />
-					<Route path='warehouse-transfer' element={<WarehouseTransferPage />} />
+					{/* Only creating is restricted: the history, detail and print stay open to every role. */}
+					<Route element={<WarehouseTransferRoute />}>
+						<Route path='warehouse-transfer' element={<WarehouseTransferPage />} />
+					</Route>
 					<Route path='warehouse-transfer/history' element={<WarehouseTransferHistoryPage />} />
 					<Route path='warehouse-transfer/:id' element={<WarehouseTransferDetailPage />} />
 					<Route path='warehouse-transfer/:id/edit' element={<WarehouseTransferEditPage />} />

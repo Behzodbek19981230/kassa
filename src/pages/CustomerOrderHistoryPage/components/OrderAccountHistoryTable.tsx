@@ -1,6 +1,6 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useEffect, useMemo, useState } from 'react';
-import { FaCheck, FaClipboardCheck, FaEdit, FaExclamationTriangle, FaExpand, FaTimesCircle, FaTrash } from 'react-icons/fa';
+import { FaCheck, FaClipboardCheck, FaEdit, FaExchangeAlt, FaExclamationTriangle, FaExpand, FaTimesCircle, FaTrash, FaUserPlus } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
    Button,
@@ -20,6 +20,7 @@ import type { OrderAccountHistoryItem } from '@/services/order-account-history/o
 import { useUserListQuery } from '@/services/user/user.queries';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
 import { userService } from '@/services/user/user.service';
+import AssignOrderEmployeesModal from '@/pages/CustomerOrderHistoryPage/components/AssignOrderEmployeesModal';
 import ConfirmOrderUpdateModal from '@/pages/CustomerOrderHistoryPage/components/ConfirmOrderUpdateModal';
 import OrderDraftDeleteModal from '@/pages/CustomerOrderHistoryPage/components/OrderDraftDeleteModal';
 import OrderHardDeleteModal from '@/pages/CustomerOrderHistoryPage/components/OrderHardDeleteModal';
@@ -63,13 +64,22 @@ export default function OrderAccountHistoryTable({
    onRefetchReady,
 }: OrderAccountHistoryTableProps) {
    const navigate = useNavigate();
-   const { canEditCustomerOrder, canDeleteOrders, isSuperAdmin, canMarkTypeSkladReady, canSendTelegramReceipts } =
-      usePermissions();
+   const {
+      canEditCustomerOrder,
+      canDeleteOrders,
+      isSuperAdmin,
+      canMarkOrderPartReady,
+      canAssignOrderEmployees,
+      canSendTelegramReceipts,
+   } = usePermissions();
    // "Telegram" column: on "Buyurtmalar" only (not "Mijozdan qarzdorlik"). TEMP (test): is_staff only.
    const showTelegram = canSendTelegramReceipts && !isDebtorOnly;
 
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+
+   // Kept here rather than in the row, so a list refetch doesn't close the modal.
+   const [assignOrder, setAssignOrder] = useState<OrderAccountHistoryItem | null>(null);
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
@@ -280,6 +290,28 @@ export default function OrderAccountHistoryTable({
             );
          },
       }),
+      ...(canAssignOrderEmployees
+         ? [
+            columnHelper.display({
+               id: 'employees',
+               header: 'Biriktirilgan hodim',
+               size: 160,
+               enableColumnFilter: false,
+               cell: ({ row }) => {
+                  const { employees = [], status_order_parts: parts = [] } = row.original;
+                  if (employees.length > 0) {
+                     return employees.map((employee) => (
+                        <div key={employee.id} title={employee.message_state_display ?? undefined}>
+                           {employee.name}
+                           {employee.is_archived && <span className='text-ca-orange'> (arxivda)</span>}
+                        </div>
+                     ));
+                  }
+                  return parts.some((p) => p.is_sklad) && <span className='text-ca-orange'>Biriktirilmagan</span>;
+               },
+            }),
+         ]
+         : []),
       ...(isSuperAdmin
          ? [
             columnHelper.display({
@@ -318,17 +350,30 @@ export default function OrderAccountHistoryTable({
          header: 'Harakatlar',
          meta: { align: 'right' },
          enableColumnFilter: false,
-         size: isDebtorOnly ? 90 : 260,
+         size: isDebtorOnly ? (canAssignOrderEmployees ? 130 : 90) : 260,
          cell: ({ row }) => {
             const item = row.original;
             const parts = item.status_order_parts ?? [];
-            const hasReadyAction = parts.some(
-               (p) => p.can_mark_ready && p.status_key === 'in_progress' && canMarkTypeSkladReady(p.type_sklad),
-            );
+            const hasReadyAction = parts.some(canMarkOrderPartReady);
+            const employees = item.employees ?? [];
+            const assignLabel = employees.length > 0 ? 'Hodimni almashtirish' : 'Hodimga biriktirish';
             // Ready/update-confirm actions are hidden until the order itself is confirmed.
             const isConfirmed = Boolean(item.order_account_status);
             return (
                <div className='flex justify-end gap-1'>
+                  {canAssignOrderEmployees && item.can_assign_employees && canWrite && (
+                     <Tooltip content={assignLabel}>
+                        <Button
+                           type='button'
+                           variant='purple'
+                           size='icon'
+                           aria-label={assignLabel}
+                           onClick={() => setAssignOrder(item)}
+                        >
+                           {employees.length > 0 ? <FaExchangeAlt /> : <FaUserPlus />}
+                        </Button>
+                     </Tooltip>
+                  )}
                   {isConfirmed && hasReadyAction && canWrite && (
                      <Tooltip content='Tayyorlanganini tasdiqlash'>
                         <OpenDialogButton
@@ -338,7 +383,7 @@ export default function OrderAccountHistoryTable({
                               'aria-label': 'Tayyorlanganini tasdiqlash',
                            }}
                            dialog={TypeSkladReadyModal}
-                           dialogProps={{ orderId: item.id, parts }}
+                           dialogProps={{ orderId: item.id, parts, employeeNames: employees.map((e) => e.name) }}
                         />
                      </Tooltip>
                   )}
@@ -437,6 +482,7 @@ export default function OrderAccountHistoryTable({
             emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Ma'lumot topilmadi"}
             emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
          />
+         {assignOrder && <AssignOrderEmployeesModal order={assignOrder} onClose={() => setAssignOrder(null)} />}
       </div>
    );
 }

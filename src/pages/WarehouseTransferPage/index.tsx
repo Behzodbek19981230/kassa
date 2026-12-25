@@ -29,6 +29,7 @@ import {
 import ColumnVisibilityMenu from '@/components/ColumnVisibilityMenu';
 import { useProductCardNames } from '@/lib/useProductCardNames';
 import { useCurrentCompany } from '@/lib/company';
+import { usePermissions } from '@/lib/permissions';
 import { type ColumnVisibilityDef, useColumnVisibility } from '@/lib/useColumnVisibility';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
@@ -98,6 +99,7 @@ interface WarehouseTransferPageState {
 
 export default function WarehouseTransferPage() {
 	const { canWrite } = useCurrentCompany();
+	const { canTransferFromSkladOnly } = usePermissions();
 	const cols = useColumnVisibility('warehouse-transfer-products', COLUMNS);
 	const { notify } = useNotification();
 	const location = useLocation();
@@ -122,6 +124,16 @@ export default function WarehouseTransferPage() {
 
 	const { data: skladTypesData } = useSkladTypeListQuery({ limit: 100 });
 	const skladTypes = skladTypesData?.results ?? [];
+	// Where the transfer may leave from (the same query as above for everyone but Sklad Manager).
+	const { data: sourceTypesData } = useSkladTypeListQuery({
+		limit: 100,
+		is_sklad: canTransferFromSkladOnly ? true : undefined,
+	});
+	const sourceSkladTypes = sourceTypesData?.results ?? [];
+	// Swapping makes the destination the source, so it has to be one the user may send from.
+	const canSwapTypes =
+		Boolean(fromTypeSkladId || toTypeSkladId) &&
+		(!toTypeSkladId || sourceSkladTypes.some((t) => String(t.id) === toTypeSkladId));
 	const fromTypeSkladName = skladTypes.find((t) => String(t.id) === fromTypeSkladId)?.name;
 	const toTypeSkladName = skladTypes.find((t) => String(t.id) === toTypeSkladId)?.name;
 	const sameSkladType = Boolean(fromTypeSkladId) && fromTypeSkladId === toTypeSkladId;
@@ -396,7 +408,7 @@ export default function WarehouseTransferPage() {
 									<SelectValue placeholder='Tanlang...' />
 								</SelectTrigger>
 								<SelectContent>
-									{skladTypes
+									{sourceSkladTypes
 										.filter((t) => String(t.id) !== toTypeSkladId)
 										.map((t) => (
 											<SelectItem key={t.id} value={String(t.id)}>
@@ -440,7 +452,7 @@ export default function WarehouseTransferPage() {
 					variant='theme'
 					size='icon'
 					onClick={handleSwapTypes}
-					disabled={!fromTypeSkladId && !toTypeSkladId}
+					disabled={!canSwapTypes}
 					aria-label='Sklad typelarni almashtirish'
 					className='absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-sm transition-transform hover:rotate-180'
 				>

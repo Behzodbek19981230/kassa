@@ -12,4 +12,7 @@ export interface SkladTypePayload {
   is_sklad: boolean
 }
 
-export type SkladTypeListParams = ListParams
+export interface SkladTypeListParams extends ListParams {
+  /** true: only warehouses, false: only shops. */
+  is_sklad?: boolean
+}

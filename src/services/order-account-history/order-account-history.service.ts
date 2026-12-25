@@ -1,6 +1,7 @@
 import { apiClient, API_BASE_URL } from '@/services/api/client';
 import type { PaginatedResponse } from '@/services/api/types';
 import type {
+	AssignOrderEmployeesResponse,
 	MarkTypeSkladReadyResponse,
 	OrderAccountHistoryChangeLogsParams,
 	OrderAccountHistoryChangeLogsResponse,
@@ -20,6 +21,10 @@ import type {
 	OrderAccountHistoryUpdateStatusPayload,
 	OrderAndDebtListParams,
 	OrderAndDebtResponse,
+	OrderAssignableEmployee,
+	OrderBotMessage,
+	OrderBotMessageListParams,
+	OrderBotMessageListResponse,
 	PayDebtPayload,
 } from '@/services/order-account-history/order-account-history.types';
 
@@ -57,6 +62,34 @@ export const orderAccountHistoryService = {
 	/** `readyUrl` is the `ready_url` of a `status_order_parts` entry. */
 	markTypeSkladReady: async (readyUrl: string) => {
 		const { data } = await apiClient.post<MarkTypeSkladReadyResponse>(toApiPath(readyUrl), {});
+		return data;
+	},
+	listEmployees: async (id: number) => {
+		const { data } = await apiClient.get<{ results: OrderAssignableEmployee[] }>(
+			`/order-account-history/${id}/employees/`,
+		);
+		return data.results;
+	},
+	// `employees` is always the full list, for the first assignment and for later changes alike.
+	assignEmployees: async (id: number, employees: number[]) => {
+		const { data } = await apiClient.post<AssignOrderEmployeesResponse>(`/order-account-history/${id}/employees/`, {
+			employees,
+		});
+		return data;
+	},
+	listBotMessages: async (params?: OrderBotMessageListParams) => {
+		const { data } = await apiClient.get<OrderBotMessageListResponse>('/order-account-history/bot-messages/', {
+			params,
+		});
+		return data;
+	},
+	/** Sends the picture again as a new message; the old one goes once the new one has arrived. */
+	sendBotMessage: async (id: number) => {
+		const { data } = await apiClient.post<OrderBotMessage>(`/order-account-history/bot-messages/${id}/send/`);
+		return data;
+	},
+	deleteBotMessage: async (id: number) => {
+		const { data } = await apiClient.post<OrderBotMessage>(`/order-account-history/bot-messages/${id}/delete/`);
 		return data;
 	},
 	updateSale: async (id: number, payload: OrderAccountHistoryUpdateSalePayload) => {

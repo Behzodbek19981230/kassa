@@ -1,4 +1,4 @@
-import type { ListParams, PaginationMeta } from '@/services/api/types';
+import type { ListParams, PaginatedResponse, PaginationMeta } from '@/services/api/types';
 import type { PaymentCard } from '@/services/payment-card/payment-card.types';
 import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 
@@ -93,6 +93,79 @@ export interface OrderAccountHistoryItem {
 	status_order_parts?: OrderTypeSkladStatusPart[];
 	all_type_sklads_ready?: boolean;
 	is_price_diff: boolean;
+	/** Sklad Manager only: the sklad part can still be assigned to employees. */
+	can_assign_employees?: boolean;
+	/** Sklad employees the order is assigned to; empty for every role but Sklad Manager. */
+	employees?: OrderEmployee[];
+}
+
+export type OrderBotMessageState =
+	| 'queued'
+	| 'sent'
+	| 'failed'
+	/** The employee is not connected to the bot. */
+	| 'skipped'
+	| 'deleting'
+	| 'deleted'
+	| 'cancelled';
+
+export interface OrderEmployee {
+	id: number;
+	name: string;
+	is_archived: boolean;
+	message_state: OrderBotMessageState | null;
+	message_state_display: string | null;
+}
+
+export interface OrderAssignableEmployee {
+	id: number;
+	name: string;
+	is_connected: boolean;
+	is_assigned: boolean;
+}
+
+export interface AssignOrderEmployeesResponse {
+	order: number;
+	employees: OrderEmployee[];
+}
+
+/** One picture sent (or due to be sent) to an employee: the "Hodim Telegram Yuborish" tab. */
+export interface OrderBotMessage {
+	id: number;
+	created_time: string;
+	sent_at: string | null;
+	order: number | null;
+	client_name: string;
+	order_time: string | null;
+	employee: number | null;
+	employee_name: string;
+	kind: 'assigned' | 'updated' | 'resent';
+	kind_display: string;
+	state: OrderBotMessageState;
+	state_display: string;
+	note: string;
+	/** Empty when the server sent it by itself. */
+	sent_by_name: string | null;
+	/** Null once the order is deleted for good. */
+	print_url: string | null;
+	can_send: boolean;
+	can_delete: boolean;
+}
+
+export interface OrderBotMessageListParams {
+	page?: number;
+	limit?: number;
+	date_from?: string;
+	date_to?: string;
+	employee?: number;
+	state?: OrderBotMessageState;
+	/** Client name. */
+	search?: string;
+}
+
+export interface OrderBotMessageListResponse extends PaginatedResponse<OrderBotMessage> {
+	states: { value: OrderBotMessageState; label: string }[];
+	employees: { id: number; name: string }[];
 }
 
 export interface OrderTypeSkladStatusPart {
@@ -106,7 +179,12 @@ export interface OrderTypeSkladStatusPart {
 	color: 'red' | 'green';
 	ready_at: string | null;
 	ready_by: number | null;
+	/** For a sklad part this already covers the user's role and whether an employee is assigned. */
 	can_mark_ready: boolean;
+	/** The part is kept in a sklad (not the store). */
+	is_sklad?: boolean;
+	/** Sklad Manager has to assign an employee before the part can be marked ready. */
+	needs_employee?: boolean;
 	ready_url: string;
 }
 

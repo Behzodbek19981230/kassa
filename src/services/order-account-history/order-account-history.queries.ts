@@ -9,6 +9,7 @@ import type {
 	OrderAccountHistoryUpdateSalePayload,
 	OrderAccountHistoryUpdateStatusPayload,
 	OrderAndDebtListParams,
+	OrderBotMessageListParams,
 	PayDebtPayload,
 } from '@/services/order-account-history/order-account-history.types';
 
@@ -23,6 +24,8 @@ const orderAccountHistoryKeys = {
 	detailProducts: (id?: number) => ['order-account-history', 'detail-products', id] as const,
 	changeLogs: (id?: number) => ['order-account-history', 'change-logs', id] as const,
 	orderAndDebt: (params?: OrderAndDebtListParams) => ['order-account-history', 'order-and-debt', params] as const,
+	employees: (id: number) => ['order-account-history', 'employees', id] as const,
+	botMessages: (params?: OrderBotMessageListParams) => ['order-account-history', 'bot-messages', params] as const,
 };
 
 export function useOrderAccountHistoryListQuery(params?: OrderAccountHistoryListParams) {
@@ -128,6 +131,50 @@ export function useMarkTypeSkladReadyMutation() {
 		mutationFn: ({ part }: { orderId: number; part: OrderTypeSkladStatusPart }) =>
 			orderAccountHistoryService.markTypeSkladReady(part.ready_url),
 		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
+		},
+	});
+}
+
+export function useOrderEmployeesQuery(id: number) {
+	return useQuery({
+		queryKey: orderAccountHistoryKeys.employees(id),
+		queryFn: () => orderAccountHistoryService.listEmployees(id),
+		// The selection starts from who is assigned now, so an old list must never be shown first.
+		gcTime: 0,
+	});
+}
+
+export function useAssignOrderEmployeesMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ id, employees }: { id: number; employees: number[] }) =>
+			orderAccountHistoryService.assignEmployees(id, employees),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
+		},
+	});
+}
+
+export function useOrderBotMessagesQuery(params: OrderBotMessageListParams) {
+	return useQuery({
+		queryKey: orderAccountHistoryKeys.botMessages(params),
+		queryFn: () => orderAccountHistoryService.listBotMessages(params),
+		placeholderData: (prev) => prev,
+		// The bot works in the background: follow it until nothing is queued or being deleted.
+		refetchInterval: (query) =>
+			query.state.data?.results.some((m) => m.state === 'queued' || m.state === 'deleting') ? 4000 : false,
+	});
+}
+
+export function useOrderBotActionMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ action, id }: { action: 'send' | 'delete'; id: number }) =>
+			action === 'send'
+				? orderAccountHistoryService.sendBotMessage(id)
+				: orderAccountHistoryService.deleteBotMessage(id),
+		onSettled: () => {
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});

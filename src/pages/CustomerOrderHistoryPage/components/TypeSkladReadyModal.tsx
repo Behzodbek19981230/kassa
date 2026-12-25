@@ -19,13 +19,15 @@ interface TypeSkladReadyModalProps {
 	setOpen: (open: boolean) => void;
 	orderId: number;
 	parts: OrderTypeSkladStatusPart[];
+	/** Names of the sklad employees the order is assigned to. */
+	employeeNames?: string[];
 }
 
 /** Marks the order ready per TypeSklad ("Sklad", "Do'kon", ...), each one separately. */
-export default function TypeSkladReadyModal({ open, setOpen, orderId, parts }: TypeSkladReadyModalProps) {
+export default function TypeSkladReadyModal({ open, setOpen, orderId, parts, employeeNames = [] }: TypeSkladReadyModalProps) {
 	const { notify } = useNotification();
 	const readyMutation = useMarkTypeSkladReadyMutation();
-	const { canMarkTypeSkladReady } = usePermissions();
+	const { canMarkOrderPartReady } = usePermissions();
 
 	async function handleReady(part: OrderTypeSkladStatusPart) {
 		try {
@@ -58,10 +60,14 @@ export default function TypeSkladReadyModal({ open, setOpen, orderId, parts }: T
 										<span className={cn('font-semibold', part.color === 'green' ? 'text-ca-green' : 'text-ca-red')}>
 											{part.text}
 										</span>
+										{part.is_sklad && employeeNames.length > 0 && (
+											<div className='mt-0.5'>Hodim: {employeeNames.join(', ')}</div>
+										)}
+										{part.needs_employee && part.status_key === 'in_progress' && (
+											<div className='mt-0.5 text-ca-orange'>Avval sklad xodimiga biriktiring</div>
+										)}
 									</div>
-									{part.can_mark_ready &&
-										part.status_key === 'in_progress' &&
-										canMarkTypeSkladReady(part.type_sklad) && (
+									{canMarkOrderPartReady(part) && (
 										<Button
 											type='button'
 											variant='success'

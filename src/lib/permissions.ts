@@ -1,5 +1,6 @@
 import { useUserInfoQuery } from '@/services/user/user.queries';
 import { getUserTypeSkladIds } from '@/services/user/user.types';
+import type { OrderTypeSkladStatusPart } from '@/services/order-account-history/order-account-history.types';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
 
 // Role keys as sent by the backend in `roles.key` (the display `name` may change).
@@ -233,6 +234,12 @@ export function usePermissions() {
 	// "Skladlararo transfer" header menu: Super Admin + Admin + Manager + Sklad Manager.
 	const canViewWarehouseTransfer = isSuperAdmin || isAdmin || isManager || isSkladManager;
 
+	// Creating a transfer (the "Skladlararo transfer" page and its cart): the same roles; Sotuvchi and Sklad xodim get
+	// 403 from the API. The history, the detail page and printing stay open to every role.
+	const canCreateWarehouseTransfer = canViewWarehouseTransfer;
+	// Sklad Manager may only send from a sklad (`is_sklad`), never from a store; the destination can be any.
+	const canTransferFromSkladOnly = isSkladManager;
+
 	// "Transfer bot xabarnoma" tab on the transfer history: Super Admin + Admin + Sklad Manager.
 	const canViewTransferBot = isSuperAdmin || isAdmin || isSkladManager;
 
@@ -242,6 +249,18 @@ export function usePermissions() {
 	// "Tayyorlandi" for an order's TypeSklad part: only for the sklad types assigned to the user (users.type_sklads).
 	const userTypeSkladIds = new Set(userInfo ? getUserTypeSkladIds(userInfo) : []);
 	const canMarkTypeSkladReady = (typeSkladId: number) => userTypeSkladIds.has(typeSkladId);
+	// Whether the "Tayyorlandi" button is shown for an order part. Sklad parts: the server decides alone (role and
+	// assigned employee are in `can_mark_ready`). Other parts (Do'kon): the user's own sklad types, never Sklad Manager.
+	function canMarkOrderPartReady(part: OrderTypeSkladStatusPart) {
+		if (!part.can_mark_ready || part.status_key !== 'in_progress') return false;
+		if (part.is_sklad) return true;
+		if (part.is_sklad === false && isSkladManager) return false;
+		return canMarkTypeSkladReady(part.type_sklad);
+	}
+
+	// Assigning orders to sklad employees ("Biriktirilgan hodim" column) and the "Hodim Telegram Yuborish" tab:
+	// Sklad Manager only (the API answers 403 to anyone else).
+	const canAssignOrderEmployees = isSkladManager;
 
 	return {
 		roleKey,
@@ -291,6 +310,8 @@ export function usePermissions() {
 		canEditVozvratOrder,
 		canViewChangeLogs,
 		canViewWarehouseTransfer,
+		canCreateWarehouseTransfer,
+		canTransferFromSkladOnly,
 		canViewTransferBot,
 		canViewAllExpenses,
 		canEditExpense,
@@ -303,7 +324,8 @@ export function usePermissions() {
 		canViewUsersPage,
 		hasTopLevelUsersMenu,
 		canDeletePayrollTransaction,
-		canMarkTypeSkladReady,
+		canMarkOrderPartReady,
+		canAssignOrderEmployees,
 		homePath: getHomePath(roleKey),
 		canViewOrderAndDebt,
 		canDownloadOrderDebtPdf1,

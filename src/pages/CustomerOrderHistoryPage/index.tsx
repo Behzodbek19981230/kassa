@@ -6,21 +6,28 @@ import { usePermissions } from '@/lib/permissions';
 import { useOrderCartGroupedListQuery } from '@/services/order-cart/order-cart.queries';
 import { useDebtRepaymentGroupedListQuery } from '@/services/debt-repayment/debt-repayment.queries';
 import OrderAccountHistoryTable from '@/pages/CustomerOrderHistoryPage/components/OrderAccountHistoryTable';
+import EmployeeBotTab from '@/pages/CustomerOrderHistoryPage/components/EmployeeBotTab';
 import DebtRepaymentPage from '@/pages/settings/DebtRepaymentPage';
 import TelegramReceiptsTab from '@/pages/TelegramReceiptsPage';
 import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
 
-const TABS = ['debtors', 'debt-repayments', 'telegram'] as const;
+const TABS = ['debtors', 'debt-repayments', 'telegram', 'employee-bot'] as const;
 
 export default function CustomerOrderHistoryPage() {
 	const navigate = useNavigate();
 	const { canWrite } = useCurrentCompany();
-	const { isSuperAdmin, canManageOrderCart, canSendTelegramReceipts } = usePermissions();
+	const { isSuperAdmin, canManageOrderCart, canSendTelegramReceipts, canAssignOrderEmployees } = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get('tab');
 	// "Telegram yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
+	// "Hodim Telegram Yuborish" is Sklad Manager only.
 	const activeTab =
-		TABS.find((tab) => tab === tabParam && (tab !== 'telegram' || canSendTelegramReceipts)) ?? 'all';
+		TABS.find(
+			(tab) =>
+				tab === tabParam &&
+				(tab !== 'telegram' || canSendTelegramReceipts) &&
+				(tab !== 'employee-bot' || canAssignOrderEmployees),
+		) ?? 'all';
 	const [refetchActive, setRefetchActive] = useState<() => void>(() => () => undefined);
 
 	const { data: cartDraftData } = useOrderCartGroupedListQuery({ is_active: true, limit: 1 }, canManageOrderCart);
@@ -85,6 +92,9 @@ export default function CustomerOrderHistoryPage() {
 				},
 				...(canSendTelegramReceipts
 					? [{ value: 'telegram', label: 'Telegram yuborishlar', content: <TelegramReceiptsTab /> }]
+					: []),
+				...(canAssignOrderEmployees
+					? [{ value: 'employee-bot', label: 'Hodim Telegram Yuborish', content: <EmployeeBotTab /> }]
 					: []),
 			]}
 		/>
