@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDateTime } from '@/lib/date';
-import { FaArrowLeft, FaCheck, FaDownload, FaEdit, FaExclamationTriangle, FaTrash, FaUndo } from 'react-icons/fa';
+import { FaArrowLeft, FaCheck, FaDownload, FaExclamationTriangle, FaUndo } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
 	Badge,
@@ -20,7 +20,6 @@ import { formatNumber } from '@/lib/number';
 import { type ColumnVisibilityDef, useColumnVisibility } from '@/lib/useColumnVisibility';
 import { warehouseTransferService } from '@/services/warehouse-transfer/warehouse-transfer.service';
 import { useWarehouseTransferQuery } from '@/services/warehouse-transfer/warehouse-transfer.queries';
-import DeleteTransferModal from '@/pages/WarehouseTransferDetailPage/components/DeleteTransferModal';
 import ConfirmTransferModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmTransferModal';
 import type { WarehouseTransferUserDetail } from '@/services/warehouse-transfer/warehouse-transfer.types';
 
@@ -53,7 +52,6 @@ export default function WarehouseTransferDetailPage() {
 
 	const { data, isLoading, isError } = useWarehouseTransferQuery(transferId);
 	const [printing, setPrinting] = useState<'staff' | 'admin' | null>(null);
-	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [confirmOpen, setConfirmOpen] = useState(false);
 
 	// Staff: only the products to prepare; admin: the whole transfer.
@@ -103,28 +101,13 @@ export default function WarehouseTransferDetailPage() {
 					{canWrite && data.can_confirm && (
 						<Button
 							type='button'
-							variant='white'
+							variant={data.is_confirmed ? 'white' : 'danger'}
 							size='sm'
 							onClick={() => setConfirmOpen(true)}
 						>
 							{data.is_confirmed ? <FaUndo className='mr-1.5' /> : <FaCheck className='mr-1.5' />}
 							{data.is_confirmed ? 'Tasdiqni qaytarish' : 'Tasdiqlash'}
 						</Button>
-					)}
-					{canWrite && data.can_edit && (
-						<>
-							<Button
-								type='button'
-								variant='info'
-								size='sm'
-								onClick={() => navigate(`/warehouse-transfer/${data.id}/edit`)}
-							>
-								<FaEdit className='mr-1.5' /> O'zgartirish
-							</Button>
-							<Button type='button' variant='danger' size='sm' onClick={() => setDeleteOpen(true)}>
-								<FaTrash className='mr-1.5' /> O'chirish
-							</Button>
-						</>
 					)}
 					<Button
 						type='button'
@@ -269,15 +252,6 @@ export default function WarehouseTransferDetailPage() {
 					</TableBody>
 				</Table>
 			</div>
-
-			{deleteOpen && (
-				<DeleteTransferModal
-					open
-					setOpen={setDeleteOpen}
-					transfer={data}
-					onDeleted={() => navigate('/warehouse-transfer/history', { replace: true })}
-				/>
-			)}
 
 			{confirmOpen && (
 				<ConfirmTransferModal

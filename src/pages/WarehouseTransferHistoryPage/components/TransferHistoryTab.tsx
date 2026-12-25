@@ -11,7 +11,7 @@ import type {
 	WarehouseTransfer,
 	WarehouseTransferStatus,
 } from '@/services/warehouse-transfer/warehouse-transfer.types';
-import DeleteTransferModal from '@/pages/WarehouseTransferDetailPage/components/DeleteTransferModal';
+import DeleteTransferModal from '@/pages/WarehouseTransferHistoryPage/components/DeleteTransferModal';
 import ConfirmTransferModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmTransferModal';
 import { formatDateTime } from '@/lib/date';
 
