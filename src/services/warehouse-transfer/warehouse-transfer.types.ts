@@ -45,6 +45,9 @@ export interface WarehouseTransferCreatePayload {
 	note?: string;
 }
 
+// Editing a sent transfer. `items`, when sent, is always the full list: a missing item is removed and its stock returned.
+export type WarehouseTransferUpdatePayload = WarehouseTransferCreatePayload;
+
 export interface WarehouseTransferUserDetail {
 	id: number;
 	username: string;
@@ -69,6 +72,10 @@ export interface WarehouseTransfer {
 	confirmed_by_detail?: WarehouseTransferUserDetail | null;
 	confirmed_at?: string | null;
 	confirmation_note?: string | null;
+	/** The current user may edit and delete this transfer (decided by the backend). */
+	can_edit?: boolean;
+	/** The current user may confirm this transfer (decided by the backend). */
+	can_confirm?: boolean;
 }
 
 export interface WarehouseTransferConfirmationPayload {
@@ -87,6 +94,8 @@ export interface WarehouseTransferWarehouseDetail {
 	type_detail?: WarehouseTypeDetail | null;
 	type_sklad: number;
 	type_sklad_detail?: WarehouseSkladTypeDetail | null;
+	/** Current stock in this side's sklad (the transfer's own quantity is already subtracted from the source). */
+	count?: number;
 }
 
 export interface WarehouseTransferSnapshot {

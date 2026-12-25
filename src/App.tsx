@@ -56,6 +56,7 @@ import VozvratOrderHistoryEditPage from '@/pages/VozvratOrderHistoryEditPage';
 import WarehouseTransferPage from '@/pages/WarehouseTransferPage';
 import WarehouseTransferHistoryPage from '@/pages/WarehouseTransferHistoryPage';
 import WarehouseTransferDetailPage from '@/pages/WarehouseTransferDetailPage';
+import WarehouseTransferEditPage from '@/pages/WarehouseTransferEditPage';
 import WarehouseAccountPage from '@/pages/WarehouseAccountPage';
 import WarehouseAccountDetailPage from '@/pages/WarehouseAccountDetailPage';
 import WarehouseAccountEditPage from '@/pages/WarehouseAccountEditPage';
@@ -184,6 +185,7 @@ export default function App() {
 					<Route path='warehouse-transfer' element={<WarehouseTransferPage />} />
 					<Route path='warehouse-transfer/history' element={<WarehouseTransferHistoryPage />} />
 					<Route path='warehouse-transfer/:id' element={<WarehouseTransferDetailPage />} />
+					<Route path='warehouse-transfer/:id/edit' element={<WarehouseTransferEditPage />} />
 
 					<Route element={<ClientDebtorRoute />}>
 						<Route path='settings/debtors' element={<ClientDebtorPage />} />

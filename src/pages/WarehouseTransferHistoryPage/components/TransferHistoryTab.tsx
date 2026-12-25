@@ -1,6 +1,6 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
-import { FaExclamationTriangle, FaExpand, FaTrash, FaUndo } from 'react-icons/fa';
+import { FaCheck, FaEdit, FaExclamationTriangle, FaExpand, FaTrash } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, DataTable, DatePicker, Panel } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
@@ -11,22 +11,9 @@ import type {
 	WarehouseTransfer,
 	WarehouseTransferStatus,
 } from '@/services/warehouse-transfer/warehouse-transfer.types';
-import ReverseTransferModal from '@/pages/WarehouseTransferDetailPage/components/ReverseTransferModal';
+import DeleteTransferModal from '@/pages/WarehouseTransferDetailPage/components/DeleteTransferModal';
+import ConfirmTransferModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmTransferModal';
 import { formatDateTime } from '@/lib/date';
-
-const STATUS_LABEL: Record<WarehouseTransferStatus, string> = {
-	completed: 'Bajarilgan',
-	reversed: 'Bekor qilingan',
-	reverse: 'Bekor qilish transferi',
-	draft: 'Karzinka',
-};
-
-const STATUS_VARIANT: Record<WarehouseTransferStatus, 'success' | 'default' | 'warning'> = {
-	completed: 'success',
-	reversed: 'default',
-	reverse: 'warning',
-	draft: 'default',
-};
 
 const userLabel = (u: { username: string; first_name: string; last_name: string }) =>
 	`${u.last_name} ${u.first_name}`.trim() || u.username;
@@ -35,13 +22,14 @@ const historyColumnHelper = createColumnHelper<WarehouseTransfer>();
 
 export default function TransferHistoryTab() {
 	const navigate = useNavigate();
-	const { canWrite } = useCurrentCompany();
+	const { canWrite, isSuperAdmin } = useCurrentCompany();
 
 	const [historyPagination, setHistoryPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [historyColumnFilters, setHistoryColumnFilters] = useState<ColumnFiltersState>([]);
 	const [dateFrom, setDateFrom] = useState('');
 	const [dateTo, setDateTo] = useState('');
-	const [reverseTransfer, setReverseTransfer] = useState<WarehouseTransfer | null>(null);
+	const [deleteTransfer, setDeleteTransfer] = useState<WarehouseTransfer | null>(null);
+	const [confirmTransfer, setConfirmTransfer] = useState<WarehouseTransfer | null>(null);
 
 	const { data: skladTypesData } = useSkladTypeListQuery({ limit: 100 });
 
@@ -75,12 +63,11 @@ export default function TransferHistoryTab() {
 
 	const historyColumns = useMemo(
 		() => [
-			historyColumnHelper.display({
-				id: 'index',
-				header: '#',
-				size: 50,
+			historyColumnHelper.accessor('id', {
+				header: '№',
+				size: 60,
 				enableColumnFilter: false,
-				cell: ({ row }) => historyPagination.pageIndex * historyPagination.pageSize + row.index + 1,
+				cell: (info) => <span className='font-semibold text-ca-heading'>{info.getValue()}</span>,
 			}),
 			historyColumnHelper.accessor('created_time', {
 				header: 'Sana',
@@ -106,7 +93,7 @@ export default function TransferHistoryTab() {
 			}),
 			historyColumnHelper.display({
 				id: 'created_by',
-				header: 'Foydalanuvchi',
+				header: 'Kim yaratgan',
 				enableColumnFilter: false,
 				cell: ({ row }) => {
 					const u = row.original.created_by_detail;
@@ -115,10 +102,10 @@ export default function TransferHistoryTab() {
 			}),
 
 			historyColumnHelper.accessor('is_confirmed', {
-				header: 'Chiqarilishi tasdiqlangan',
+				header: 'Holati',
 				enableColumnFilter: false,
 				cell: (info) => (
-					<Badge variant={info.getValue() ? 'success' : 'default'}>
+					<Badge variant={info.getValue() ? 'success' : 'warning'}>
 						{info.getValue() ? 'Bajarildi' : 'Jarayonda'}
 					</Badge>
 				),
@@ -155,22 +142,48 @@ export default function TransferHistoryTab() {
 				size: 170,
 				cell: ({ row }) => (
 					<div className='flex justify-end gap-1.5'>
+						{canWrite && row.original.can_confirm && !row.original.is_confirmed && (
+							<Button
+								type='button'
+								variant='warning'
+								size='icon'
+								title='Tasdiqlash'
+								aria-label='Tasdiqlash'
+								onClick={() => setConfirmTransfer(row.original)}
+							>
+								<FaCheck />
+							</Button>
+						)}
+						{canWrite && row.original.can_edit && (
+							<Button
+								type='button'
+								variant='info'
+								size='icon'
+								title="O'zgartirish"
+								aria-label="O'zgartirish"
+								onClick={() => navigate(`/warehouse-transfer/${row.original.id}/edit`)}
+							>
+								<FaEdit />
+							</Button>
+						)}
 						<Button
 							type='button'
-							variant='info'
+							variant='default'
 							size='icon'
-							aria-label='Batafsil'
+							title="Ko'rish"
+							aria-label="Ko'rish"
 							onClick={() => navigate(`/warehouse-transfer/${row.original.id}`)}
 						>
 							<FaExpand />
 						</Button>
-						{canWrite && row.original.status === 'completed' && !row.original.is_confirmed && (
+						{canWrite && row.original.can_edit && (
 							<Button
 								type='button'
 								variant='danger'
 								size='icon'
-								aria-label='Bekor qilish'
-								onClick={() => setReverseTransfer(row.original)}
+								title="O'chirish"
+								aria-label="O'chirish"
+								onClick={() => setDeleteTransfer(row.original)}
 							>
 								<FaTrash />
 							</Button>
@@ -179,7 +192,7 @@ export default function TransferHistoryTab() {
 				),
 			}),
 		],
-		[skladTypeFilterOptions, navigate, canWrite, historyPagination],
+		[skladTypeFilterOptions, navigate, canWrite],
 	);
 
 	return (
@@ -236,17 +249,30 @@ export default function TransferHistoryTab() {
 					}
 					emptyIcon={isHistoryError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 				/>
+
+				{!isSuperAdmin && (
+					<p className='mt-3 text-xs text-ca-text'>
+						O'zingiz bugun yaratgan transferlarni o'zgartirishingiz va o'chirishingiz mumkin. Qolganlarini faqat
+						Super Admin o'zgartiradi.
+					</p>
+				)}
 			</Panel>
 
-			{reverseTransfer && (
-				<ReverseTransferModal
-					open={Boolean(reverseTransfer)}
-					setOpen={(open) => !open && setReverseTransfer(null)}
-					transfer={reverseTransfer}
-					onReversed={() => {
-						setReverseTransfer(null);
-						refetchHistory();
-					}}
+			{deleteTransfer && (
+				<DeleteTransferModal
+					open
+					setOpen={(open) => !open && setDeleteTransfer(null)}
+					transfer={deleteTransfer}
+					onDeleted={() => setDeleteTransfer(null)}
+				/>
+			)}
+
+			{confirmTransfer && (
+				<ConfirmTransferModal
+					open
+					setOpen={(open) => !open && setConfirmTransfer(null)}
+					transfer={confirmTransfer}
+					onConfirmed={() => setConfirmTransfer(null)}
 				/>
 			)}
 		</>

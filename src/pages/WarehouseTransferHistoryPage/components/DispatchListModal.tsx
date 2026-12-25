@@ -126,8 +126,8 @@ export default function DispatchListModal({ open, setOpen, transferId }: Dispatc
 					<Button type='button' variant='white' onClick={() => setOpen(false)}>
 						Yopish
 					</Button>
-					<Button type='button' variant='warning' disabled={isPrinting} onClick={handlePrint}>
-						<FaDownload className='mr-1.5' /> {isPrinting ? 'Yuklanmoqda...' : 'PDF chop qilish'}
+					<Button type='button' variant='success' disabled={isPrinting} onClick={handlePrint}>
+						<FaDownload className='mr-1.5' /> {isPrinting ? 'Yuklanmoqda...' : 'Hodim uchun chop qilish'}
 					</Button>
 				</ModalFooter>
 			</ModalContent>

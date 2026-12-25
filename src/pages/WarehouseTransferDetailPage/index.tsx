@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDateTime } from '@/lib/date';
-import { FaArrowLeft, FaDownload, FaExclamationTriangle, FaUndo } from 'react-icons/fa';
+import { FaArrowLeft, FaCheck, FaDownload, FaEdit, FaExclamationTriangle, FaTrash, FaUndo } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
 	Badge,
@@ -20,13 +20,19 @@ import { formatNumber } from '@/lib/number';
 import { type ColumnVisibilityDef, useColumnVisibility } from '@/lib/useColumnVisibility';
 import { warehouseTransferService } from '@/services/warehouse-transfer/warehouse-transfer.service';
 import { useWarehouseTransferQuery } from '@/services/warehouse-transfer/warehouse-transfer.queries';
-import ReverseTransferModal from '@/pages/WarehouseTransferDetailPage/components/ReverseTransferModal';
+import DeleteTransferModal from '@/pages/WarehouseTransferDetailPage/components/DeleteTransferModal';
+import ConfirmTransferModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmTransferModal';
+import type { WarehouseTransferUserDetail } from '@/services/warehouse-transfer/warehouse-transfer.types';
+
 import { getApiErrorMessageAsync } from '@/lib/errors';
 
 const MODE_LABEL: Record<string, string> = {
 	same: "O'z holicha",
 	spread: 'Yoyib',
 };
+
+const userLabel = (u?: WarehouseTransferUserDetail | null) =>
+	u ? `${u.last_name} ${u.first_name}`.trim() || u.username : '';
 
 const COLUMNS: ColumnVisibilityDef[] = [
 	{ id: 'index', label: '#', hideable: false },
@@ -46,21 +52,26 @@ export default function WarehouseTransferDetailPage() {
 	const cols = useColumnVisibility('warehouse-transfer-detail', COLUMNS);
 
 	const { data, isLoading, isError } = useWarehouseTransferQuery(transferId);
-	const [isPrinting, setIsPrinting] = useState(false);
-	const [reverseOpen, setReverseOpen] = useState(false);
+	const [printing, setPrinting] = useState<'staff' | 'admin' | null>(null);
+	const [deleteOpen, setDeleteOpen] = useState(false);
+	const [confirmOpen, setConfirmOpen] = useState(false);
 
-	async function handlePrint() {
+	// Staff: only the products to prepare; admin: the whole transfer.
+	async function handlePrint(kind: 'staff' | 'admin') {
 		if (!transferId) return;
 		const tab = openPendingTab();
-		setIsPrinting(true);
+		setPrinting(kind);
 		try {
-			const blob = await warehouseTransferService.print(transferId);
+			const blob =
+				kind === 'staff'
+					? await warehouseTransferService.printDispatchList(transferId)
+					: await warehouseTransferService.print(transferId);
 			loadBlobIntoTab(blob, tab);
 		} catch (err) {
 			tab?.close();
 			notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "PDF yuklab bo'lmadi") });
 		} finally {
-			setIsPrinting(false);
+			setPrinting(null);
 		}
 	}
 
@@ -89,8 +100,49 @@ export default function WarehouseTransferDetailPage() {
 					<Button type='button' variant='info' size='sm' onClick={() => navigate(-1)}>
 						<FaArrowLeft className='mr-1.5' /> Orqaga qaytish
 					</Button>
-					<Button type='button' variant='warning' size='sm' disabled={isPrinting} onClick={handlePrint}>
-						<FaDownload className='mr-1.5' /> {isPrinting ? 'Yuklanmoqda...' : 'Chop qilish'}
+					{canWrite && data.can_confirm && (
+						<Button
+							type='button'
+							variant='white'
+							size='sm'
+							onClick={() => setConfirmOpen(true)}
+						>
+							{data.is_confirmed ? <FaUndo className='mr-1.5' /> : <FaCheck className='mr-1.5' />}
+							{data.is_confirmed ? 'Tasdiqni qaytarish' : 'Tasdiqlash'}
+						</Button>
+					)}
+					{canWrite && data.can_edit && (
+						<>
+							<Button
+								type='button'
+								variant='info'
+								size='sm'
+								onClick={() => navigate(`/warehouse-transfer/${data.id}/edit`)}
+							>
+								<FaEdit className='mr-1.5' /> O'zgartirish
+							</Button>
+							<Button type='button' variant='danger' size='sm' onClick={() => setDeleteOpen(true)}>
+								<FaTrash className='mr-1.5' /> O'chirish
+							</Button>
+						</>
+					)}
+					<Button
+						type='button'
+						variant='success'
+						size='sm'
+						disabled={printing !== null}
+						onClick={() => handlePrint('staff')}
+					>
+						<FaDownload className='mr-1.5' /> {printing === 'staff' ? 'Yuklanmoqda...' : 'Hodim uchun chop qilish'}
+					</Button>
+					<Button
+						type='button'
+						variant='warning'
+						size='sm'
+						disabled={printing !== null}
+						onClick={() => handlePrint('admin')}
+					>
+						<FaDownload className='mr-1.5' /> {printing === 'admin' ? 'Yuklanmoqda...' : 'Admin uchun chop qilish'}
 					</Button>
 				</div>
 			</div>
@@ -107,7 +159,7 @@ export default function WarehouseTransferDetailPage() {
 					</div>
 					<div className='w-full px-2.5 sm:w-1/2'>
 						<span className='font-semibold text-ca-heading'>Holati:</span>{' '}
-						<Badge variant={data.is_confirmed ? 'success' : 'default'}>
+						<Badge variant={data.is_confirmed ? 'success' : 'warning'}>
 							{data.is_confirmed ? 'Bajarildi' : 'Jarayonda'}
 						</Badge>
 					</div>
@@ -126,14 +178,27 @@ export default function WarehouseTransferDetailPage() {
 						<span className='font-bold text-ca-orange'>{data.items_count}</span>
 					</div>
 					<div className='w-full px-2.5 sm:w-1/2'>
-						<span className='font-semibold text-ca-heading'>Foydalanuvchi:</span>{' '}
+						<span className='font-semibold text-ca-heading'>Kim yaratgan:</span>{' '}
 						<span className='font-bold text-ca-heading'>
-							{data.created_by_detail
-								? `${data.created_by_detail.last_name} ${data.created_by_detail.first_name}`.trim() ||
-									data.created_by_detail.username
-								: ''}
+							{userLabel(data.created_by_detail)}
 						</span>
 					</div>
+
+					<div className='w-full px-2.5'>
+						<span className='font-semibold text-ca-orange'>Kim tasdiqlagan:</span>{' '}
+						<span className='font-bold text-ca-heading'>
+							{data.is_confirmed
+								? [userLabel(data.confirmed_by_detail), formatDateTime(data.confirmed_at)].filter(Boolean).join(', ')
+								: 'Sklad manager hali tasdiqlamagan'}
+						</span>
+					</div>
+
+					{data.confirmation_note && (
+						<div className='w-full px-2.5'>
+							<span className='font-semibold text-ca-orange'>Tasdiqlash izohi:</span>{' '}
+							<span className='font-bold text-ca-heading'>{data.confirmation_note}</span>
+						</div>
+					)}
 
 					{data.note && (
 						<div className='w-full px-2.5'>
@@ -205,12 +270,21 @@ export default function WarehouseTransferDetailPage() {
 				</Table>
 			</div>
 
-			{reverseOpen && (
-				<ReverseTransferModal
-					open={reverseOpen}
-					setOpen={setReverseOpen}
+			{deleteOpen && (
+				<DeleteTransferModal
+					open
+					setOpen={setDeleteOpen}
 					transfer={data}
-					onReversed={() => navigate('/warehouse-transfer')}
+					onDeleted={() => navigate('/warehouse-transfer/history', { replace: true })}
+				/>
+			)}
+
+			{confirmOpen && (
+				<ConfirmTransferModal
+					open
+					setOpen={setConfirmOpen}
+					transfer={data}
+					onConfirmed={() => setConfirmOpen(false)}
 				/>
 			)}
 		</>

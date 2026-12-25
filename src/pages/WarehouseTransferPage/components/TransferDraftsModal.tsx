@@ -82,7 +82,7 @@ export default function TransferDraftsModal({
 		try {
 			await sendMutation.mutateAsync(id);
 			onDraftGone(id);
-			notify({ title: 'Transfer amalga oshirildi' });
+			notify({ title: 'Transfer yuborildi', text: 'Sklad manager tasdiqlagach, tovar qabul qiluvchi skladga qo\'shiladi' });
 		} catch (err) {
 			handleError(err, id, 'Transferni yuborishda xatolik yuz berdi');
 		} finally {

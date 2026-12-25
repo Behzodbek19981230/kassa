@@ -9,6 +9,7 @@ import type {
 	WarehouseTransferDetail,
 	WarehouseTransferDispatchList,
 	WarehouseTransferListParams,
+	WarehouseTransferUpdatePayload,
 } from '@/services/warehouse-transfer/warehouse-transfer.types';
 
 export const warehouseTransferService = {
@@ -57,12 +58,20 @@ export const warehouseTransferService = {
 		const { data } = await apiClient.get<WarehouseTransferDetail>(`/warehouse-transfer/${id}/`);
 		return data;
 	},
-	reverse: async (id: number) => {
-		const { data } = await apiClient.post<WarehouseTransferDetail>(`/warehouse-transfer/${id}/reverse/`);
+	update: async (id: number, payload: WarehouseTransferUpdatePayload) => {
+		const { data } = await apiClient.put<WarehouseTransferDetail>(`/warehouse-transfer/${id}/`, payload);
 		return data;
 	},
+	// Only the note: the items (and the stock) stay untouched.
+	updateNote: async (id: number, note: string) => {
+		const { data } = await apiClient.patch<WarehouseTransferDetail>(`/warehouse-transfer/${id}/`, { note });
+		return data;
+	},
+	remove: async (id: number) => {
+		await apiClient.delete(`/warehouse-transfer/${id}/`);
+	},
 	confirm: async (id: number, payload: WarehouseTransferConfirmationPayload) => {
-		const { data } = await apiClient.post<WarehouseTransfer>(`/warehouse-transfer/${id}/confirmation/`, payload);
+		const { data } = await apiClient.post<WarehouseTransferDetail>(`/warehouse-transfer/${id}/confirmation/`, payload);
 		return data;
 	},
 	print: async (id: number) => {

@@ -2,6 +2,7 @@ import { createColumnHelper, type ColumnFiltersState, type PaginationState } fro
 import { useCallback, useMemo, useState } from 'react';
 import { FaCheck, FaExclamationTriangle, FaFilePdf, FaList } from 'react-icons/fa';
 import { Badge, Button, DataTable, DatePicker, Panel, useNotification } from '@/components/ui';
+import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage, getApiErrorMessageAsync } from '@/lib/errors';
 import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { useSkladTypeListQuery } from '@/services/sklad-type/sklad-type.queries';
@@ -11,7 +12,7 @@ import type {
 	WarehouseTransfer,
 	WarehouseTransferStatus,
 } from '@/services/warehouse-transfer/warehouse-transfer.types';
-import ConfirmDispatchModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmDispatchModal';
+import ConfirmTransferModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmTransferModal';
 import DispatchListModal from '@/pages/WarehouseTransferHistoryPage/components/DispatchListModal';
 import { formatDateTime } from '@/lib/date';
 
@@ -22,13 +23,14 @@ const staffColumnHelper = createColumnHelper<WarehouseTransfer>();
 
 export default function WarehouseStaffTab() {
 	const { notify } = useNotification();
+	const { canWrite } = useCurrentCompany();
 
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 	const [dateFrom, setDateFrom] = useState('');
 	const [dateTo, setDateTo] = useState('');
 	const [dispatchTransferId, setDispatchTransferId] = useState<number | null>(null);
-	const [printingId, setPrintingId] = useState<number | null>(null);
+	const [printing, setPrinting] = useState<{ id: number; kind: 'staff' | 'admin' } | null>(null);
 	const [confirmTransfer, setConfirmTransfer] = useState<WarehouseTransfer | null>(null);
 
 	const { data: skladTypesData } = useSkladTypeListQuery({ limit: 100 });
@@ -62,17 +64,21 @@ export default function WarehouseStaffTab() {
 	const meta = listData?.pagination;
 
 	const handlePrint = useCallback(
-		async (id: number) => {
+		// Staff: only the products to prepare; admin: the whole transfer.
+		async (id: number, kind: 'staff' | 'admin') => {
 			const tab = openPendingTab();
-			setPrintingId(id);
+			setPrinting({ id, kind });
 			try {
-				const blob = await warehouseTransferService.printDispatchList(id);
+				const blob =
+					kind === 'staff'
+						? await warehouseTransferService.printDispatchList(id)
+						: await warehouseTransferService.print(id);
 				loadBlobIntoTab(blob, tab);
 			} catch (err) {
 				tab?.close();
 				notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "PDF yuklab bo'lmadi") });
 			} finally {
-				setPrintingId(null);
+				setPrinting(null);
 			}
 		},
 		[notify],
@@ -111,7 +117,7 @@ export default function WarehouseStaffTab() {
 			}),
 			staffColumnHelper.display({
 				id: 'created_by',
-				header: 'Foydalanuvchi',
+				header: 'Kim yaratgan',
 				enableColumnFilter: false,
 				cell: ({ row }) => {
 					const u = row.original.created_by_detail;
@@ -119,10 +125,10 @@ export default function WarehouseStaffTab() {
 				},
 			}),
 			staffColumnHelper.accessor('is_confirmed', {
-				header: 'Chiqarilishi tasdiqlangan',
+				header: 'Holati',
 				enableColumnFilter: false,
 				cell: (info) => (
-					<Badge variant={info.getValue() ? 'success' : 'default'}>
+					<Badge variant={info.getValue() ? 'success' : 'warning'}>
 						{info.getValue() ? 'Bajarildi' : 'Jarayonda'}
 					</Badge>
 				),
@@ -156,19 +162,16 @@ export default function WarehouseStaffTab() {
 				header: 'Harakatlar',
 				meta: { align: 'right' },
 				enableColumnFilter: false,
-				size: 130,
+				size: 170,
 				cell: ({ row }) => (
-					<div className='flex justify-end gap-1.5'>
-						{!row.original.is_confirmed && (
+					<div className='ml-auto flex w-[134px] flex-wrap justify-end gap-1.5'>
+						{canWrite && row.original.can_confirm && !row.original.is_confirmed && (
 							<Button
 								type='button'
 								variant='success'
 								size='icon'
-								aria-label={
-									row.original.is_confirmed
-										? 'Yuk chiqarilgani tasdiqlangan'
-										: 'Chiqarilganini tasdiqlash'
-								}
+								title='Tasdiqlash'
+								aria-label='Tasdiqlash'
 								onClick={() => setConfirmTransfer(row.original)}
 							>
 								<FaCheck />
@@ -184,21 +187,25 @@ export default function WarehouseStaffTab() {
 							<FaList />
 						</Button>
 
-						<Button
-							type='button'
-							variant='warning'
-							size='icon'
-							aria-label='PDF chop qilish'
-							disabled={printingId === row.original.id}
-							onClick={() => handlePrint(row.original.id)}
-						>
-							<FaFilePdf />
-						</Button>
+						{(['staff', 'admin'] as const).map((kind) => (
+							<Button
+								key={kind}
+								type='button'
+								variant={kind === 'staff' ? 'success' : 'warning'}
+								size='sm'
+								className='h-9 w-16 px-1! lg:h-7'
+								title={kind === 'staff' ? 'Hodim uchun chop qilish' : 'Admin uchun chop qilish'}
+								disabled={printing !== null}
+								onClick={() => handlePrint(row.original.id, kind)}
+							>
+								<FaFilePdf className='mr-1' /> {kind === 'staff' ? 'Hodim' : 'Admin'}
+							</Button>
+						))}
 					</div>
 				),
 			}),
 		],
-		[skladTypeFilterOptions, printingId, handlePrint, pagination],
+		[skladTypeFilterOptions, printing, handlePrint, pagination, canWrite],
 	);
 
 	return (
@@ -264,7 +271,7 @@ export default function WarehouseStaffTab() {
 			)}
 
 			{confirmTransfer && (
-				<ConfirmDispatchModal
+				<ConfirmTransferModal
 					open={confirmTransfer !== null}
 					setOpen={(open) => !open && setConfirmTransfer(null)}
 					transfer={confirmTransfer}

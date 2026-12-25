@@ -5,6 +5,7 @@ import type {
 	WarehouseTransferConfirmationPayload,
 	WarehouseTransferCreatePayload,
 	WarehouseTransferListParams,
+	WarehouseTransferUpdatePayload,
 } from '@/services/warehouse-transfer/warehouse-transfer.types';
 
 const warehouseTransferKeys = {
@@ -50,13 +51,10 @@ export function useValidateTransferItemMutation() {
 }
 
 export function useCreateWarehouseTransferMutation() {
-	const queryClient = useQueryClient();
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
 		mutationFn: (payload: WarehouseTransferCreatePayload) => warehouseTransferService.create(payload),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: warehouseTransferKeys.all });
-			queryClient.invalidateQueries({ queryKey: ['warehouse'] });
-		},
+		onSuccess: () => invalidate(),
 	});
 }
 
@@ -68,66 +66,83 @@ export function useWarehouseTransferDraftListQuery(enabled = true) {
 	});
 }
 
-function useInvalidateDrafts() {
+// Drafts, edits, confirmations and deletions all move stock, so the stock lists change with the transfers.
+function useInvalidateTransferStock() {
 	const queryClient = useQueryClient();
-	return () => {
-		queryClient.invalidateQueries({ queryKey: warehouseTransferKeys.all });
-		// Drafts reserve (and release) sender stock, so the stock lists change with them.
+	return (deletedId?: number) => {
+		queryClient.invalidateQueries({
+			queryKey: warehouseTransferKeys.all,
+			// A deleted transfer's open detail must not be refetched (404).
+			predicate: ({ queryKey }) => !(deletedId !== undefined && queryKey[1] === 'detail' && queryKey[2] === deletedId),
+		});
 		queryClient.invalidateQueries({ queryKey: ['warehouse'] });
+		queryClient.invalidateQueries({ queryKey: ['sklad-products'] });
 	};
 }
 
 export function useCreateWarehouseTransferDraftMutation() {
-	const invalidate = useInvalidateDrafts();
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
 		mutationFn: (payload: WarehouseTransferCreatePayload) => warehouseTransferService.createDraft(payload),
-		onSuccess: invalidate,
+		onSuccess: () => invalidate(),
 	});
 }
 
 export function useUpdateWarehouseTransferDraftMutation() {
-	const invalidate = useInvalidateDrafts();
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
 		mutationFn: ({ id, payload }: { id: number; payload: WarehouseTransferCreatePayload }) =>
 			warehouseTransferService.updateDraft(id, payload),
-		onSuccess: invalidate,
+		onSuccess: () => invalidate(),
 	});
 }
 
 export function useDeleteWarehouseTransferDraftMutation() {
-	const invalidate = useInvalidateDrafts();
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
 		mutationFn: (id: number) => warehouseTransferService.deleteDraft(id),
-		onSuccess: invalidate,
+		onSuccess: () => invalidate(),
 	});
 }
 
 export function useSendWarehouseTransferDraftMutation() {
-	const invalidate = useInvalidateDrafts();
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
 		mutationFn: (id: number) => warehouseTransferService.sendDraft(id),
-		onSuccess: invalidate,
+		onSuccess: () => invalidate(),
 	});
 }
 
-export function useReverseWarehouseTransferMutation() {
-	const queryClient = useQueryClient();
+export function useUpdateWarehouseTransferMutation() {
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
-		mutationFn: (id: number) => warehouseTransferService.reverse(id),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: warehouseTransferKeys.all });
-			queryClient.invalidateQueries({ queryKey: ['warehouse'] });
-		},
+		mutationFn: ({ id, payload }: { id: number; payload: WarehouseTransferUpdatePayload }) =>
+			warehouseTransferService.update(id, payload),
+		onSuccess: () => invalidate(),
+	});
+}
+
+export function useUpdateWarehouseTransferNoteMutation() {
+	const invalidate = useInvalidateTransferStock();
+	return useMutation({
+		mutationFn: ({ id, note }: { id: number; note: string }) => warehouseTransferService.updateNote(id, note),
+		onSuccess: () => invalidate(),
+	});
+}
+
+export function useDeleteWarehouseTransferMutation() {
+	const invalidate = useInvalidateTransferStock();
+	return useMutation({
+		mutationFn: (id: number) => warehouseTransferService.remove(id),
+		onSuccess: (_data, id) => invalidate(id),
 	});
 }
 
 export function useConfirmWarehouseTransferMutation() {
-	const queryClient = useQueryClient();
+	const invalidate = useInvalidateTransferStock();
 	return useMutation({
 		mutationFn: ({ id, payload }: { id: number; payload: WarehouseTransferConfirmationPayload }) =>
 			warehouseTransferService.confirm(id, payload),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: warehouseTransferKeys.all });
-		},
+		onSuccess: () => invalidate(),
 	});
 }

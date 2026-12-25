@@ -111,11 +111,13 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
 
    const { data: unconfirmedTransfersData } = useWarehouseTransferListQuery(
       {
+         // "Jarayonda": sent, but not confirmed yet (without drafts and reversed transfers).
+         status: 'completed',
          is_confirmed: false,
          limit: 1,
       },
-      // Loaded once per page load; mutations that change the count invalidate it.
-      { staleTime: Infinity, enabled: isSuperAdmin },
+      // Transfers are sent and confirmed by other users too, so the count is refreshed on its own.
+      { refetchInterval: 60_000, refetchOnWindowFocus: true, enabled: isSuperAdmin },
    );
    const unconfirmedTransfersCount = unconfirmedTransfersData?.pagination.total ?? 0;
 
@@ -350,19 +352,21 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                               className='flex items-center gap-1.5 whitespace-nowrap px-[15px] py-[17px] text-sm text-ca-nav-text hover:opacity-60 focus:outline-none'
                               aria-label={
                                  unconfirmedTransfersCount > 0
-                                    ? `Skladlararo transfer (${unconfirmedTransfersCount} ta tasdiqlanmagan)`
+                                    ? `Skladlararo transfer (${unconfirmedTransfersCount} ta jarayonda)`
                                     : 'Skladlararo transfer'
                               }
                            >
                               <FaExchangeAlt />
-                              <span className='hidden items-center gap-1.5 md:inline-flex'>
-                                 Skladlararo transfer
-                                 {unconfirmedTransfersCount > 0 && (
-                                    <Badge variant='danger' className='rounded-full'>
-                                       {unconfirmedTransfersCount}
-                                    </Badge>
-                                 )}
-                              </span>
+                              <span className='hidden md:inline'>Skladlararo transfer</span>
+                              {unconfirmedTransfersCount > 0 && (
+                                 <Badge
+                                    variant='danger'
+                                    title={`${unconfirmedTransfersCount} ta transfer jarayonda`}
+                                    className='h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums'
+                                 >
+                                    {unconfirmedTransfersCount}
+                                 </Badge>
+                              )}
                               <span className='ml-1 inline-block h-0 w-0 border-x-4 border-t-4 border-x-transparent border-t-ca-nav-text' />
                            </button>
                         </DropdownMenuTrigger>
