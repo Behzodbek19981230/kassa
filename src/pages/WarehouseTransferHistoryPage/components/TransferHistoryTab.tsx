@@ -1,22 +1,33 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
-import { FaCheck, FaEdit, FaExclamationTriangle, FaExpand, FaTrash } from 'react-icons/fa';
+import { FaCheck, FaEdit, FaExclamationTriangle, FaExpand, FaTrash, FaUserPlus, FaUsersCog } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
-import { Badge, Button, DataTable, DatePicker, Panel } from '@/components/ui';
+import TransferStateBadge from '@/components/TransferStateBadge';
+import { Button, DataTable, DatePicker, Panel } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { useSkladTypeListQuery } from '@/services/sklad-type/sklad-type.queries';
 import { useWarehouseTransferListQuery } from '@/services/warehouse-transfer/warehouse-transfer.queries';
 import type {
 	WarehouseTransfer,
-	WarehouseTransferStatus,
+	WarehouseTransferState,
 } from '@/services/warehouse-transfer/warehouse-transfer.types';
+import AssignEmployeesModal from '@/pages/WarehouseTransferHistoryPage/components/AssignEmployeesModal';
 import DeleteTransferModal from '@/pages/WarehouseTransferHistoryPage/components/DeleteTransferModal';
 import ConfirmTransferModal from '@/pages/WarehouseTransferHistoryPage/components/ConfirmTransferModal';
 import { formatDateTime } from '@/lib/date';
 
 const userLabel = (u: { username: string; first_name: string; last_name: string }) =>
 	`${u.last_name} ${u.first_name}`.trim() || u.username;
+
+const STATE_FILTER_OPTIONS: { value: WarehouseTransferState; label: string }[] = [
+	{ value: 'new', label: 'Yangi' },
+	{ value: 'in_progress', label: 'Jarayonda' },
+	{ value: 'done', label: 'Bajarildi' },
+];
+
+/** Names shown in the table before the rest is folded into "yana N kishi". */
+const MAX_EMPLOYEE_NAMES = 3;
 
 const historyColumnHelper = createColumnHelper<WarehouseTransfer>();
 
@@ -28,6 +39,7 @@ export default function TransferHistoryTab() {
 	const [historyColumnFilters, setHistoryColumnFilters] = useState<ColumnFiltersState>([]);
 	const [dateFrom, setDateFrom] = useState('');
 	const [dateTo, setDateTo] = useState('');
+	const [assignTransfer, setAssignTransfer] = useState<WarehouseTransfer | null>(null);
 	const [deleteTransfer, setDeleteTransfer] = useState<WarehouseTransfer | null>(null);
 	const [confirmTransfer, setConfirmTransfer] = useState<WarehouseTransfer | null>(null);
 
@@ -40,7 +52,7 @@ export default function TransferHistoryTab() {
 
 	const fromFilter = historyColumnFilters.find((f) => f.id === 'from_type_sklad')?.value as string | undefined;
 	const toFilter = historyColumnFilters.find((f) => f.id === 'to_type_sklad')?.value as string | undefined;
-	const statusFilter = historyColumnFilters.find((f) => f.id === 'status')?.value as string | undefined;
+	const stateFilter = historyColumnFilters.find((f) => f.id === 'state')?.value as string | undefined;
 
 	const {
 		data: historyData,
@@ -54,7 +66,7 @@ export default function TransferHistoryTab() {
 		limit: historyPagination.pageSize,
 		from_type_sklad: fromFilter ? Number(fromFilter) : undefined,
 		to_type_sklad: toFilter ? Number(toFilter) : undefined,
-		status: (statusFilter as WarehouseTransferStatus) || undefined,
+		state: (stateFilter as WarehouseTransferState) || undefined,
 		date_from: dateFrom || undefined,
 		date_to: dateTo || undefined,
 	});
@@ -101,14 +113,30 @@ export default function TransferHistoryTab() {
 				},
 			}),
 
-			historyColumnHelper.accessor('is_confirmed', {
+			historyColumnHelper.accessor('state', {
 				header: 'Holati',
+				cell: ({ row }) => <TransferStateBadge transfer={row.original} />,
+				meta: { filterVariant: 'select', filterOptions: STATE_FILTER_OPTIONS, filterPlaceholder: 'Barchasi' },
+			}),
+			historyColumnHelper.display({
+				id: 'employees',
+				header: 'Biriktirilgan hodimlar',
 				enableColumnFilter: false,
-				cell: (info) => (
-					<Badge variant={info.getValue() ? 'success' : 'warning'}>
-						{info.getValue() ? 'Bajarildi' : 'Jarayonda'}
-					</Badge>
-				),
+				cell: ({ row }) => {
+					const names = (row.original.employees ?? []).map((e) => e.name);
+					if (names.length === 0) return 'Biriktirilmagan';
+					const rest = names.slice(MAX_EMPLOYEE_NAMES);
+					return (
+						<>
+							{names.slice(0, MAX_EMPLOYEE_NAMES).map((name, i) => (
+								<div key={i} className='text-ca-heading'>
+									{name}
+								</div>
+							))}
+							{rest.length > 0 && <div title={rest.join(', ')}>yana {rest.length} kishi</div>}
+						</>
+					);
+				},
 			}),
 			historyColumnHelper.display({
 				id: 'confirmed_by',
@@ -116,33 +144,35 @@ export default function TransferHistoryTab() {
 				enableColumnFilter: false,
 				cell: ({ row }) => {
 					const u = row.original.confirmed_by_detail;
-					return u ? userLabel(u) : '';
+					return (
+						<>
+							{u && userLabel(u)}
+							<div className='text-xs'>{formatDateTime(row.original.confirmed_at)}</div>
+						</>
+					);
 				},
-			}),
-			historyColumnHelper.accessor('confirmed_at', {
-				header: 'Tasdiqlangan vaqti',
-				enableColumnFilter: false,
-				cell: (info) => {
-					const value = info.getValue();
-					return value
-						? formatDateTime(value)
-						: '';
-				},
-			}),
-			historyColumnHelper.accessor('confirmation_note', {
-				header: 'Tasdiqlash izohi',
-				enableColumnFilter: false,
-				cell: (info) => info.getValue() ?? '',
 			}),
 			historyColumnHelper.display({
 				id: 'actions',
 				header: 'Harakatlar',
 				meta: { align: 'right' },
 				enableColumnFilter: false,
-				size: 170,
+				size: 130,
 				cell: ({ row }) => (
-					<div className='flex justify-end gap-1.5'>
-						{canWrite && row.original.can_confirm && !row.original.is_confirmed && (
+					<div className='ml-auto flex w-[120px] flex-wrap justify-end gap-1.5 lg:w-24'>
+						{canWrite && row.original.can_assign && (
+							<Button
+								type='button'
+								variant='purple'
+								size='icon'
+								title={row.original.state === 'new' ? 'Hodimga biriktirish' : 'Hodimlarni almashtirish'}
+								aria-label={row.original.state === 'new' ? 'Hodimga biriktirish' : 'Hodimlarni almashtirish'}
+								onClick={() => setAssignTransfer(row.original)}
+							>
+								{row.original.state === 'new' ? <FaUserPlus /> : <FaUsersCog />}
+							</Button>
+						)}
+						{canWrite && row.original.can_confirm && (
 							<Button
 								type='button'
 								variant='warning'
@@ -257,6 +287,17 @@ export default function TransferHistoryTab() {
 					</p>
 				)}
 			</Panel>
+
+			{assignTransfer && (
+				<AssignEmployeesModal
+					transferId={assignTransfer.id}
+					fromName={assignTransfer.from_type_sklad_detail?.name ?? ''}
+					toName={assignTransfer.to_type_sklad_detail?.name ?? ''}
+					itemsCount={assignTransfer.items_count}
+					isReassign={assignTransfer.state !== 'new'}
+					onClose={() => setAssignTransfer(null)}
+				/>
+			)}
 
 			{deleteTransfer && (
 				<DeleteTransferModal

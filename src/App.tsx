@@ -166,13 +166,12 @@ export default function App() {
 						<Route path='settings/sold-history' element={<SoldHistoryPage />} />
 						<Route path='settings/sold-history/:date' element={<SoldHistoryDayPage />} />
 					</Route>
-					{/* "Sotilgan tovarlar soni": Super Admin only. */}
+					{/* "Sotilgan tovarlar soni" and "Hodim statistikasi": Super Admin only. */}
 					<Route element={<SuperAdminRoute />}>
+						<Route path='settings/employee-statistics' element={<EmployeeStatisticsPage />} />
 						<Route path='settings/sold-products' element={<SoldProductsPage />} />
 						<Route path='settings/sold-products/:date' element={<SoldProductsDayPage />} />
 					</Route>
-					{/* "Hodim statistikasi": every role; only Super Admin, Admin and Manager may pick another employee. */}
-					<Route path='settings/employee-statistics' element={<EmployeeStatisticsPage />} />
 					<Route path='customer-order-history/:id' element={<OrderAccountHistoryDetailPage />} />
 					<Route path='customer-order-history/:id/edit' element={<OrderAccountHistoryEditPage />} />
 					<Route element={<OrderAndDebtRoute />}>

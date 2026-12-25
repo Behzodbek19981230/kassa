@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { FaPlus, FaTrash, FaUndo } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
-	Badge,
 	Button,
 	FormField,
 	Panel,
@@ -21,6 +20,7 @@ import {
 	Textarea,
 	useNotification,
 } from '@/components/ui';
+import TransferStateBadge from '@/components/TransferStateBadge';
 import { formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
@@ -237,9 +237,7 @@ export default function TransferEditForm({ transfer }: { transfer: WarehouseTran
 		<>
 			<Panel
 				title={`Transferni o'zgartirish №${transfer.id}`}
-				actions={
-					<Badge variant={isConfirmed ? 'success' : 'warning'}>{isConfirmed ? 'Bajarildi' : 'Jarayonda'}</Badge>
-				}
+				actions={<TransferStateBadge transfer={transfer} />}
 			>
 				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
 					<InfoField label='Qayerdan'>{fromName}</InfoField>
@@ -267,7 +265,7 @@ export default function TransferEditForm({ transfer }: { transfer: WarehouseTran
 					<InfoField label='Kim tasdiqlagan'>
 						{isConfirmed
 							? userAt(transfer.confirmed_by_detail, transfer.confirmed_at)
-							: 'Sklad manager hali tasdiqlamagan'}
+							: 'Hali tasdiqlanmagan'}
 					</InfoField>
 				</div>
 			</Panel>
@@ -504,6 +502,8 @@ export default function TransferEditForm({ transfer }: { transfer: WarehouseTran
 					</div>
 					<p className='mt-3 text-xs'>
 						Saqlangach, Super Admin, Admin va Sklad managerlarga Telegram xabar boradi.
+						{Boolean(transfer.employees?.length) &&
+							" Tovarlar yoki qabul qiluvchi sklad o'zgarsa, biriktirilgan hodimlarga yangi rasm yuboriladi."}
 					</p>
 				</Panel>
 			</div>

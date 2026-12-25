@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaCheck, FaUndo } from 'react-icons/fa';
+import { FaCheck } from 'react-icons/fa';
 import {
 	Button,
 	FormField,
@@ -23,51 +23,37 @@ interface ConfirmTransferModalProps {
 	onConfirmed: () => void;
 }
 
-/** Confirms a transfer that is still in progress, or takes the confirmation back from a confirmed one. */
 export default function ConfirmTransferModal({ open, setOpen, transfer, onConfirmed }: ConfirmTransferModalProps) {
 	const { notify } = useNotification();
 	const [note, setNote] = useState('');
-	// Fixed when the modal opens, so the text doesn't flip while the refreshed transfer arrives.
-	const [undo] = useState(Boolean(transfer.is_confirmed));
 	const confirmMutation = useConfirmWarehouseTransferMutation();
 
 	async function handleConfirm() {
 		try {
 			await confirmMutation.mutateAsync({
 				id: transfer.id,
-				payload: { is_confirmed: !undo, confirmation_note: note.trim() },
+				payload: { is_confirmed: true, confirmation_note: note.trim() },
 			});
-			notify({ title: undo ? 'Tasdiq qaytarildi' : 'Tasdiqlandi' });
+			notify({ title: `№${transfer.id} transfer bajarildi` });
 			onConfirmed();
 		} catch (err) {
-			notify({
-				title: 'Xatolik',
-				text: getApiErrorMessage(err, undo ? 'Tasdiqni qaytarishda xatolik yuz berdi' : 'Tasdiqlashda xatolik yuz berdi'),
-			});
+			notify({ title: 'Xatolik', text: getApiErrorMessage(err, 'Tasdiqlashda xatolik yuz berdi') });
 		}
 	}
-
-	const from = <span className='font-semibold'>{transfer.from_type_sklad_detail?.name}</span>;
-	const to = <span className='font-semibold'>{transfer.to_type_sklad_detail?.name}</span>;
 
 	return (
 		<Modal open={open} onOpenChange={setOpen}>
 			<ModalContent>
 				<ModalHeader>
-					<ModalTitle>
-						№{transfer.id} {undo ? 'transfer tasdig‘i qaytarilsinmi?' : 'transfer tasdiqlansinmi?'}
-					</ModalTitle>
+					<ModalTitle>№{transfer.id} transfer tasdiqlansinmi?</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
 					<p className='mb-3 text-xs text-ca-heading'>
-						{from} → {to}.{' '}
-						{undo ? (
-							<>Tovarlar {to} qoldig'idan ayiriladi va transfer yana Jarayonda holatiga o'tadi.</>
-						) : (
-							<>Tasdiqlangach, tovarlar {to} qoldig'iga qo'shiladi.</>
-						)}
+						<span className='font-semibold'>{transfer.from_type_sklad_detail?.name}</span>dan yig'ilgan{' '}
+						{transfer.items_count} xil tovar{' '}
+						<span className='font-semibold'>{transfer.to_type_sklad_detail?.name}</span> qoldig'iga qo'shiladi.
 					</p>
-					<FormField label='Izoh' htmlFor='transfer-confirm-note' horizontal={false} className='mb-0'>
+					<FormField label='Tasdiqlash izohi' htmlFor='transfer-confirm-note' horizontal={false} className='mb-0'>
 						<Textarea id='transfer-confirm-note' rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
 					</FormField>
 				</ModalBody>
@@ -75,14 +61,8 @@ export default function ConfirmTransferModal({ open, setOpen, transfer, onConfir
 					<Button type='button' variant='white' onClick={() => setOpen(false)}>
 						Bekor qilish
 					</Button>
-					<Button
-						type='button'
-						variant={undo ? 'warning' : 'success'}
-						loading={confirmMutation.isPending}
-						onClick={handleConfirm}
-					>
-						{undo ? <FaUndo className='mr-1.5' /> : <FaCheck className='mr-1.5' />}
-						{undo ? 'Tasdiqni qaytarish' : 'Tasdiqlash'}
+					<Button type='button' variant='success' loading={confirmMutation.isPending} onClick={handleConfirm}>
+						<FaCheck className='mr-1.5' /> Tasdiqlash
 					</Button>
 				</ModalFooter>
 			</ModalContent>

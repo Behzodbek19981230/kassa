@@ -17,7 +17,6 @@ import type { ComboboxLoadParams, ComboboxLoadResult } from '@/components/ui/Com
 import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
-import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useEmployeeStatisticsQuery } from '@/services/employee-statistics/employee-statistics.queries';
 import type {
@@ -26,7 +25,6 @@ import type {
 	EmployeeStatisticsResponse,
 	EmployeeStatisticsScope,
 } from '@/services/employee-statistics/employee-statistics.types';
-import { useUserInfoQuery } from '@/services/user/user.queries';
 import { userService } from '@/services/user/user.service';
 import { SYSTEM_USER_PARAMS, userFullName } from '@/services/user/user.types';
 import { Card, ErrorState, FieldLabel, PageHeader } from '@/pages/settings/soldShared';
@@ -96,19 +94,12 @@ async function loadEmployees({ search, page }: ComboboxLoadParams): Promise<Comb
 
 /** "Hodim statistikasi": an employee's orders and accepted debt payments over a period, as totals. */
 export default function EmployeeStatisticsPage() {
-	const { data: userInfo } = useUserInfoQuery();
-	const { canViewAllEmployeeStatistics, currentUserId } = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const applied = useMemo(() => readForm(searchParams), [searchParams]);
-	const [draft, setDraft] = useState<Form>(() =>
+	const [form, setForm] = useState<Form>(() =>
 		applied.startDate || applied.endDate ? applied : { ...applied, ...presetRange('month30') },
 	);
 	const [employeeLabel, setEmployeeLabel] = useState('');
-
-	// Roles other than Super Admin, Admin and Manager may only see their own statistics: the field is theirs, locked.
-	const ownName = userInfo ? userFullName(userInfo) : '';
-	const form: Form =
-		canViewAllEmployeeStatistics || currentUserId == null ? draft : { ...draft, employee: String(currentUserId) };
 
 	const searched = isComplete(applied);
 	const query = useEmployeeStatisticsQuery(
@@ -133,11 +124,11 @@ export default function EmployeeStatisticsPage() {
 		employeeLabel ||
 		(query.data && String(query.data.filters.employee.id) === form.employee ? query.data.filters.employee.name : '');
 
-	const isPristine = !searched && writeForm(draft).toString() === writeForm(emptyForm()).toString();
+	const isPristine = !searched && writeForm(form).toString() === writeForm(emptyForm()).toString();
 
 	/** Back to the opening state: no employee, all clients, last 30 days, no result. */
 	function reset() {
-		setDraft(emptyForm());
+		setForm(emptyForm());
 		setEmployeeLabel('');
 		setSearchParams(new URLSearchParams());
 	}
@@ -165,26 +156,17 @@ export default function EmployeeStatisticsPage() {
 					<div className='flex flex-wrap items-start gap-x-3 gap-y-3'>
 						<label className='w-full sm:w-[calc(25%-9px)] sm:min-w-[260px]'>
 							<FieldLabel>Hodim</FieldLabel>
-							{canViewAllEmployeeStatistics ? (
-								<Combobox
-									value={form.employee}
-									onChange={(value, option) => {
-										setDraft((f) => ({ ...f, employee: value }));
-										setEmployeeLabel(option?.label ?? '');
-									}}
-									loadOptions={loadEmployees}
-									selectedLabel={selectedLabel}
-									placeholder='Hodim tanlang'
-									searchPlaceholder='Qidirish...'
-								/>
-							) : (
-								<Combobox
-									value={form.employee}
-									options={form.employee ? [{ value: form.employee, label: ownName }] : []}
-									placeholder={ownName || 'Yuklanmoqda...'}
-									disabled
-								/>
-							)}
+							<Combobox
+								value={form.employee}
+								onChange={(value, option) => {
+									setForm((f) => ({ ...f, employee: value }));
+									setEmployeeLabel(option?.label ?? '');
+								}}
+								loadOptions={loadEmployees}
+								selectedLabel={selectedLabel}
+								placeholder='Hodim tanlang'
+								searchPlaceholder='Qidirish...'
+							/>
 							<FieldError message={fieldErrors?.employee} />
 						</label>
 						<div>
@@ -193,7 +175,7 @@ export default function EmployeeStatisticsPage() {
 								label='Buyurtmalar'
 								items={SCOPES}
 								active={form.scope}
-								onSelect={(scope) => setDraft((f) => ({ ...f, scope }))}
+								onSelect={(scope) => setForm((f) => ({ ...f, scope }))}
 							/>
 							<FieldError message={fieldErrors?.scope} />
 						</div>
@@ -206,17 +188,17 @@ export default function EmployeeStatisticsPage() {
 								label='Period'
 								items={PERIOD_PRESETS}
 								active={activePreset}
-								onSelect={(preset) => setDraft((f) => ({ ...f, ...presetRange(preset) }))}
+								onSelect={(preset) => setForm((f) => ({ ...f, ...presetRange(preset) }))}
 							/>
 						</div>
 						<label className='w-36'>
 							<FieldLabel>Boshlanish sana</FieldLabel>
-							<DatePicker value={form.startDate} onChange={(v) => setDraft((f) => ({ ...f, startDate: v }))} />
+							<DatePicker value={form.startDate} onChange={(v) => setForm((f) => ({ ...f, startDate: v }))} />
 							<FieldError message={fieldErrors?.start_date} />
 						</label>
 						<label className='w-36'>
 							<FieldLabel>Tugash sana</FieldLabel>
-							<DatePicker value={form.endDate} onChange={(v) => setDraft((f) => ({ ...f, endDate: v }))} />
+							<DatePicker value={form.endDate} onChange={(v) => setForm((f) => ({ ...f, endDate: v }))} />
 							<FieldError message={fieldErrors?.end_date} />
 						</label>
 						<div className='flex w-full gap-2 self-end sm:ml-auto sm:w-auto'>

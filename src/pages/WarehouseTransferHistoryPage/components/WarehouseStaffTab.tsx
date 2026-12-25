@@ -1,7 +1,8 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { FaCheck, FaExclamationTriangle, FaFilePdf, FaList } from 'react-icons/fa';
-import { Badge, Button, DataTable, DatePicker, Panel, useNotification } from '@/components/ui';
+import TransferStateBadge from '@/components/TransferStateBadge';
+import { Button, DataTable, DatePicker, Panel, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage, getApiErrorMessageAsync } from '@/lib/errors';
 import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
@@ -29,7 +30,7 @@ export default function WarehouseStaffTab() {
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 	const [dateFrom, setDateFrom] = useState('');
 	const [dateTo, setDateTo] = useState('');
-	const [dispatchTransferId, setDispatchTransferId] = useState<number | null>(null);
+	const [dispatchTransfer, setDispatchTransfer] = useState<WarehouseTransfer | null>(null);
 	const [printing, setPrinting] = useState<{ id: number; kind: 'staff' | 'admin' } | null>(null);
 	const [confirmTransfer, setConfirmTransfer] = useState<WarehouseTransfer | null>(null);
 
@@ -124,14 +125,10 @@ export default function WarehouseStaffTab() {
 					return u ? userLabel(u) : '';
 				},
 			}),
-			staffColumnHelper.accessor('is_confirmed', {
+			staffColumnHelper.accessor('state', {
 				header: 'Holati',
 				enableColumnFilter: false,
-				cell: (info) => (
-					<Badge variant={info.getValue() ? 'success' : 'warning'}>
-						{info.getValue() ? 'Bajarildi' : 'Jarayonda'}
-					</Badge>
-				),
+				cell: ({ row }) => <TransferStateBadge transfer={row.original} />,
 			}),
 			staffColumnHelper.display({
 				id: 'confirmed_by',
@@ -165,7 +162,7 @@ export default function WarehouseStaffTab() {
 				size: 170,
 				cell: ({ row }) => (
 					<div className='ml-auto flex w-[134px] flex-wrap justify-end gap-1.5'>
-						{canWrite && row.original.can_confirm && !row.original.is_confirmed && (
+						{canWrite && row.original.can_confirm && (
 							<Button
 								type='button'
 								variant='success'
@@ -182,7 +179,7 @@ export default function WarehouseStaffTab() {
 							variant='info'
 							size='icon'
 							aria-label="Tayyorlash ro'yxati"
-							onClick={() => setDispatchTransferId(row.original.id)}
+							onClick={() => setDispatchTransfer(row.original)}
 						>
 							<FaList />
 						</Button>
@@ -262,11 +259,11 @@ export default function WarehouseStaffTab() {
 				/>
 			</Panel>
 
-			{dispatchTransferId !== null && (
+			{dispatchTransfer && (
 				<DispatchListModal
-					open={dispatchTransferId !== null}
-					setOpen={(open) => !open && setDispatchTransferId(null)}
-					transferId={dispatchTransferId}
+					open
+					setOpen={(open) => !open && setDispatchTransfer(null)}
+					transfer={dispatchTransfer}
 				/>
 			)}
 

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { formatDateTime } from '@/lib/date';
-import { FaArrowLeft, FaCheck, FaDownload, FaExclamationTriangle, FaUndo } from 'react-icons/fa';
+import { FaArrowLeft, FaCheck, FaDownload, FaExclamationTriangle } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-	Badge,
 	Button,
 	Table,
 	TableBody,
@@ -13,6 +12,7 @@ import {
 	TableRow,
 	useNotification,
 } from '@/components/ui';
+import TransferStateBadge from '@/components/TransferStateBadge';
 import ColumnVisibilityMenu from '@/components/ColumnVisibilityMenu';
 import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { useCurrentCompany } from '@/lib/company';
@@ -101,12 +101,11 @@ export default function WarehouseTransferDetailPage() {
 					{canWrite && data.can_confirm && (
 						<Button
 							type='button'
-							variant={data.is_confirmed ? 'white' : 'danger'}
+							variant='danger'
 							size='sm'
 							onClick={() => setConfirmOpen(true)}
 						>
-							{data.is_confirmed ? <FaUndo className='mr-1.5' /> : <FaCheck className='mr-1.5' />}
-							{data.is_confirmed ? 'Tasdiqni qaytarish' : 'Tasdiqlash'}
+							<FaCheck className='mr-1.5' /> Tasdiqlash
 						</Button>
 					)}
 					<Button
@@ -142,9 +141,7 @@ export default function WarehouseTransferDetailPage() {
 					</div>
 					<div className='w-full px-2.5 sm:w-1/2'>
 						<span className='font-semibold text-ca-heading'>Holati:</span>{' '}
-						<Badge variant={data.is_confirmed ? 'success' : 'warning'}>
-							{data.is_confirmed ? 'Bajarildi' : 'Jarayonda'}
-						</Badge>
+						<TransferStateBadge transfer={data} />
 					</div>
 
 					<div className='w-full px-2.5 sm:w-1/2'>
@@ -168,11 +165,18 @@ export default function WarehouseTransferDetailPage() {
 					</div>
 
 					<div className='w-full px-2.5'>
+						<span className='font-semibold text-ca-orange'>Biriktirilgan hodimlar:</span>{' '}
+						<span className='font-bold text-ca-heading'>
+							{data.employees?.map((e) => e.name).join(', ') || 'Biriktirilmagan'}
+						</span>
+					</div>
+
+					<div className='w-full px-2.5'>
 						<span className='font-semibold text-ca-orange'>Kim tasdiqlagan:</span>{' '}
 						<span className='font-bold text-ca-heading'>
 							{data.is_confirmed
 								? [userLabel(data.confirmed_by_detail), formatDateTime(data.confirmed_at)].filter(Boolean).join(', ')
-								: 'Sklad manager hali tasdiqlamagan'}
+								: 'Hali tasdiqlanmagan'}
 						</span>
 					</div>
 

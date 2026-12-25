@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { FaDownload, FaExclamationTriangle } from 'react-icons/fa';
 import {
-	Badge,
 	Button,
 	Modal,
 	ModalBody,
@@ -17,19 +16,22 @@ import {
 	TableRow,
 	useNotification,
 } from '@/components/ui';
+import TransferStateBadge from '@/components/TransferStateBadge';
 import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { getApiErrorMessage, getApiErrorMessageAsync } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { warehouseTransferService } from '@/services/warehouse-transfer/warehouse-transfer.service';
 import { useWarehouseTransferDispatchListQuery } from '@/services/warehouse-transfer/warehouse-transfer.queries';
+import type { WarehouseTransfer } from '@/services/warehouse-transfer/warehouse-transfer.types';
 
 interface DispatchListModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
-	transferId: number;
+	transfer: WarehouseTransfer;
 }
 
-export default function DispatchListModal({ open, setOpen, transferId }: DispatchListModalProps) {
+export default function DispatchListModal({ open, setOpen, transfer }: DispatchListModalProps) {
+	const transferId = transfer.id;
 	const { notify } = useNotification();
 	const [isPrinting, setIsPrinting] = useState(false);
 
@@ -79,9 +81,7 @@ export default function DispatchListModal({ open, setOpen, transferId }: Dispatc
 								</span>
 								<span className='text-xs'>
 									<span className='font-semibold text-ca-heading'>Holati:</span>{' '}
-									<Badge variant={data.is_confirmed ? 'success' : 'default'}>
-										{data.is_confirmed ? 'Bajarildi' : 'Jarayonda'}
-									</Badge>
+									<TransferStateBadge transfer={transfer} />
 								</span>
 							</div>
 

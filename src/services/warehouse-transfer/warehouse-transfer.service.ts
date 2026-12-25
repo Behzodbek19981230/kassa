@@ -4,6 +4,10 @@ import type {
 	ValidateTransferItemPayload,
 	ValidateTransferItemResponse,
 	WarehouseTransfer,
+	WarehouseTransferAssignableEmployee,
+	WarehouseTransferBotActionResponse,
+	WarehouseTransferBotListParams,
+	WarehouseTransferBotListResponse,
 	WarehouseTransferConfirmationPayload,
 	WarehouseTransferCreatePayload,
 	WarehouseTransferDetail,
@@ -72,6 +76,41 @@ export const warehouseTransferService = {
 	},
 	confirm: async (id: number, payload: WarehouseTransferConfirmationPayload) => {
 		const { data } = await apiClient.post<WarehouseTransferDetail>(`/warehouse-transfer/${id}/confirmation/`, payload);
+		return data;
+	},
+	// Who may be assigned to the transfer (not paginated).
+	listEmployees: async (id: number) => {
+		const { data } = await apiClient.get<{ results: WarehouseTransferAssignableEmployee[] }>(
+			`/warehouse-transfer/${id}/employees/`,
+		);
+		return data.results;
+	},
+	// `employees` is always the full list, for the first assignment and for later changes alike.
+	assignEmployees: async (id: number, employees: number[]) => {
+		const { data } = await apiClient.post<WarehouseTransferDetail>(`/warehouse-transfer/${id}/employees/`, {
+			employees,
+		});
+		return data;
+	},
+	listBotMessages: async (params?: WarehouseTransferBotListParams) => {
+		const { data } = await apiClient.get<WarehouseTransferBotListResponse>('/warehouse-transfer/bot-messages/', {
+			params,
+		});
+		return data;
+	},
+	// Without `employees` both bot actions apply to everyone the transfer is assigned to.
+	sendBotMessages: async (id: number, employees?: number[]) => {
+		const { data } = await apiClient.post<WarehouseTransferBotActionResponse>(
+			`/warehouse-transfer/${id}/bot-messages/send/`,
+			{ employees },
+		);
+		return data;
+	},
+	deleteBotMessages: async (id: number, employees?: number[]) => {
+		const { data } = await apiClient.post<WarehouseTransferBotActionResponse>(
+			`/warehouse-transfer/${id}/bot-messages/delete/`,
+			{ employees },
+		);
 		return data;
 	},
 	print: async (id: number) => {

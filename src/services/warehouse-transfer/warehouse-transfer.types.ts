@@ -1,4 +1,4 @@
-import type { ListParams } from '@/services/api/types';
+import type { ListParams, PaginatedResponse } from '@/services/api/types';
 import type {
 	WarehouseBrandDetail,
 	WarehouseProductCategoryDetail,
@@ -9,6 +9,17 @@ import type {
 export type TransferMode = 'same' | 'spread';
 
 export type WarehouseTransferStatus = 'completed' | 'reversed' | 'reverse' | 'draft';
+
+/** What the screens show: no employee yet, employees assigned, confirmed. */
+export type WarehouseTransferState = 'draft' | 'new' | 'in_progress' | 'done';
+
+/** An employee the transfer is assigned to; `id` is null once the user is deleted for good. */
+export interface WarehouseTransferEmployee {
+	id: number | null;
+	name: string;
+	role_name: string;
+	is_archived: boolean;
+}
 
 // Stock moves between two stock rows (SkladProduct): the product in the source sklad and in the target sklad.
 // Sides are named by product card (warehouse) id; the backend finds the stock rows in each sklad.
@@ -74,8 +85,13 @@ export interface WarehouseTransfer {
 	confirmation_note?: string | null;
 	/** The current user may edit and delete this transfer (decided by the backend). */
 	can_edit?: boolean;
-	/** The current user may confirm this transfer (decided by the backend). */
+	/** The current user may confirm this transfer (decided by the backend); only while it is in progress. */
 	can_confirm?: boolean;
+	/** The current user may assign employees to it, or change them (decided by the backend). */
+	can_assign?: boolean;
+	state?: WarehouseTransferState;
+	state_display?: string;
+	employees?: WarehouseTransferEmployee[];
 }
 
 export interface WarehouseTransferConfirmationPayload {
@@ -138,6 +154,72 @@ export interface WarehouseTransferListParams extends ListParams {
 	date_from?: string;
 	date_to?: string;
 	is_confirmed?: boolean;
+	state?: WarehouseTransferState;
+	/** Only the transfers this user is assigned to. */
+	employee?: number;
+}
+
+/** An employee who may be assigned to the transfer (depends on the sklad it leaves from). */
+export interface WarehouseTransferAssignableEmployee {
+	id: number;
+	name: string;
+	role: string;
+	role_name: string;
+	/** Connected to the Telegram bot; without it the employee gets no picture. */
+	is_connected: boolean;
+	is_assigned: boolean;
+}
+
+export type WarehouseTransferBotStatus =
+	| 'sent'
+	| 'queued'
+	| 'failed'
+	| 'not_connected'
+	| 'not_sent'
+	| 'deleting'
+	| 'deleted'
+	| 'archived';
+
+export interface WarehouseTransferBotEmployee extends WarehouseTransferEmployee {
+	bot_status: WarehouseTransferBotStatus;
+	bot_status_display: string;
+	error?: string | null;
+	/** The picture was sent again after the transfer had been edited. */
+	is_updated: boolean;
+	sent_at: string | null;
+	can_send: boolean;
+	can_delete: boolean;
+}
+
+/** One transfer on the "Transfer bot xabarnoma" tab. */
+export interface WarehouseTransferBotRow {
+	id: number;
+	created_time: string;
+	from_name: string;
+	to_name: string;
+	state: WarehouseTransferState;
+	state_display: string;
+	can_assign: boolean;
+	employees: WarehouseTransferBotEmployee[];
+}
+
+export interface WarehouseTransferBotListParams {
+	page?: number;
+	limit?: number;
+	date_from?: string;
+	date_to?: string;
+	bot_status?: WarehouseTransferBotStatus;
+}
+
+export interface WarehouseTransferBotListResponse extends PaginatedResponse<WarehouseTransferBotRow> {
+	bot_statuses: { value: WarehouseTransferBotStatus; label: string }[];
+}
+
+export interface WarehouseTransferBotActionResponse {
+	/** How many employees the action was queued for. */
+	count: number;
+	skipped: { employee: number; reason: 'archived' | 'not_connected' | 'queued' | 'not_found' }[];
+	transfer: WarehouseTransferBotRow;
 }
 
 export interface WarehouseTransferDispatchRef {

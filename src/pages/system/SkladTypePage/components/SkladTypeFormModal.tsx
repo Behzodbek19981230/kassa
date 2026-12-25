@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
 	Button,
@@ -12,6 +12,7 @@ import {
 	ModalFooter,
 	ModalHeader,
 	ModalTitle,
+	RadioGroup,
 	useNotification,
 } from '@/components/ui';
 import { useCreateSkladTypeMutation, useUpdateSkladTypeMutation } from '@/services/sklad-type/sklad-type.queries';
@@ -20,6 +21,8 @@ import { getApiErrorMessage } from '@/lib/errors';
 
 const skladTypeFormSchema = z.object({
 	name: z.string().min(1, 'Nomi kiritilishi shart'),
+	// Picked by hand: a wrong default would send transfers to the wrong people.
+	kind: z.enum(['sklad', 'shop'], { error: 'Turini tanlang' }),
 });
 
 type SkladTypeFormValues = z.infer<typeof skladTypeFormSchema>;
@@ -37,11 +40,15 @@ export default function SkladTypeFormModal({ open, setOpen, mode, item }: SkladT
 
 	const {
 		register,
+		control,
 		handleSubmit,
 		formState: { errors },
 	} = useForm<SkladTypeFormValues>({
 		resolver: zodResolver(skladTypeFormSchema),
-		defaultValues: mode === 'edit' && item ? { name: item.name } : { name: '' },
+		defaultValues: {
+			name: item?.name ?? '',
+			kind: item?.is_sklad === undefined ? undefined : item.is_sklad ? 'sklad' : 'shop',
+		},
 	});
 
 	const createMutation = useCreateSkladTypeMutation();
@@ -50,7 +57,7 @@ export default function SkladTypeFormModal({ open, setOpen, mode, item }: SkladT
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
-		const payload: SkladTypePayload = { name: values.name.trim() };
+		const payload: SkladTypePayload = { name: values.name.trim(), is_sklad: values.kind === 'sklad' };
 
 		try {
 			if (mode === 'edit' && item) {
@@ -81,6 +88,27 @@ export default function SkladTypeFormModal({ open, setOpen, mode, item }: SkladT
 						)}
 						<FormField label='Nomi' error={errors.name?.message} required horizontal={false} className='mb-3'>
 							<Input {...register('name')} />
+						</FormField>
+						<FormField label='Turi' error={errors.kind?.message} required horizontal={false} className='mb-0'>
+							<Controller
+								control={control}
+								name='kind'
+								render={({ field }) => (
+									<RadioGroup
+										name='sklad-type-kind'
+										value={field.value ?? ''}
+										onChange={field.onChange}
+										options={[
+											{ value: 'sklad', label: 'Sklad' },
+											{ value: 'shop', label: "Do'kon" },
+										]}
+										inline
+									/>
+								)}
+							/>
+							<p className='mt-1.5 text-[11px]'>
+								Shu yerdan chiqadigan transferlar kimga biriktirilishi va kim tasdiqlashi shunga bog'liq.
+							</p>
 						</FormField>
 					</ModalBody>
 					<ModalFooter>

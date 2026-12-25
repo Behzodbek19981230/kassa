@@ -141,6 +141,9 @@ export default function DeleteTransferModal({ open, setOpen, transfer, onDeleted
 					) : (
 						<p>Yuklanmoqda...</p>
 					)}
+					{Boolean(transfer.employees?.length) && (
+						<p className='mt-3'>Biriktirilgan hodimlarning botidagi rasm ham o'chadi.</p>
+					)}
 					<p className='mt-3'>O'chirilgan transferni tiklab bo'lmaydi.</p>
 				</ModalBody>
 				<ModalFooter>

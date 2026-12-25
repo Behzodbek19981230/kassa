@@ -111,9 +111,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
 
    const { data: unconfirmedTransfersData } = useWarehouseTransferListQuery(
       {
-         // "Jarayonda": sent, but not confirmed yet (without drafts and reversed transfers).
-         status: 'completed',
-         is_confirmed: false,
+         state: 'in_progress',
          limit: 1,
       },
       // Transfers are sent and confirmed by other users too, so the count is refreshed on its own.

@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-table';
 import { useState } from 'react';
 import { FaEdit, FaExclamationTriangle, FaTrash } from 'react-icons/fa';
-import { Button, buttonProps, DataTable, Panel } from '@/components/ui';
+import { Badge, Button, buttonProps, DataTable, Panel } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -38,6 +38,17 @@ export default function SkladTypePage() {
 
 	const columns = [
 		columnHelper.accessor('name', { header: 'Nomi', meta: { align: 'left' } }),
+		columnHelper.accessor('is_sklad', {
+			header: 'Turi',
+			enableSorting: false,
+			enableColumnFilter: false,
+			size: 150,
+			cell: (info) => {
+				const isSklad = info.getValue();
+				if (isSklad === undefined) return '';
+				return <Badge variant={isSklad ? 'primary' : 'success'}>{isSklad ? 'Sklad' : "Do'kon"}</Badge>;
+			},
+		}),
 		columnHelper.display({
 			id: 'actions',
 			header: 'Harakatlar',

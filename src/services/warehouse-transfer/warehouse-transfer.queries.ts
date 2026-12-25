@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@ta
 import { warehouseTransferService } from '@/services/warehouse-transfer/warehouse-transfer.service';
 import type {
 	ValidateTransferItemPayload,
+	WarehouseTransferBotListParams,
 	WarehouseTransferConfirmationPayload,
 	WarehouseTransferCreatePayload,
 	WarehouseTransferListParams,
@@ -13,6 +14,8 @@ const warehouseTransferKeys = {
 	drafts: ['warehouse-transfer', 'drafts'] as const,
 	list: (params?: WarehouseTransferListParams) => ['warehouse-transfer', 'list', params] as const,
 	detail: (id: number) => ['warehouse-transfer', 'detail', id] as const,
+	employees: (id: number) => ['warehouse-transfer', 'employees', id] as const,
+	botMessages: (params?: WarehouseTransferBotListParams) => ['warehouse-transfer', 'bot-messages', params] as const,
 	dispatchList: (id: number) => ['warehouse-transfer', 'dispatch-list', id] as const,
 };
 
@@ -144,5 +147,49 @@ export function useConfirmWarehouseTransferMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: WarehouseTransferConfirmationPayload }) =>
 			warehouseTransferService.confirm(id, payload),
 		onSuccess: () => invalidate(),
+	});
+}
+
+export function useTransferEmployeesQuery(id: number) {
+	return useQuery({
+		queryKey: warehouseTransferKeys.employees(id),
+		queryFn: () => warehouseTransferService.listEmployees(id),
+		// The selection starts from who is assigned now, so an old list must never be shown first.
+		gcTime: 0,
+	});
+}
+
+export function useAssignTransferEmployeesMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ id, employees }: { id: number; employees: number[] }) =>
+			warehouseTransferService.assignEmployees(id, employees),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: warehouseTransferKeys.all }),
+	});
+}
+
+export function useTransferBotMessagesQuery(params: WarehouseTransferBotListParams) {
+	return useQuery({
+		queryKey: warehouseTransferKeys.botMessages(params),
+		queryFn: () => warehouseTransferService.listBotMessages(params),
+		placeholderData: (prev) => prev,
+		// The bot works in the background: follow it until nothing is queued or being deleted.
+		refetchInterval: (query) =>
+			query.state.data?.results.some((row) =>
+				row.employees.some((e) => e.bot_status === 'queued' || e.bot_status === 'deleting'),
+			)
+				? 4000
+				: false,
+	});
+}
+
+export function useTransferBotActionMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ action, id, employees }: { action: 'send' | 'delete'; id: number; employees?: number[] }) =>
+			action === 'send'
+				? warehouseTransferService.sendBotMessages(id, employees)
+				: warehouseTransferService.deleteBotMessages(id, employees),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: ['warehouse-transfer', 'bot-messages'] }),
 	});
 }

@@ -11,6 +11,7 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
+import { useWarehouseTransferListQuery } from '@/services/warehouse-transfer/warehouse-transfer.queries';
 import {
 	useArchiveUserMutation,
 	useDeleteUserMutation,
@@ -81,6 +82,13 @@ export default function UserStatusModal({ open, setOpen, item, action }: UserSta
 	const deleteMutation = useDeleteUserMutation();
 	const mutation = { archive: archiveMutation, restore: restoreMutation, delete: deleteMutation }[action];
 	const config = ACTIONS[action];
+	// Unfinished transfers need another employee once this one is archived.
+	const { data: transfersData } = useWarehouseTransferListQuery(
+		{ employee: item.id, state: 'in_progress', limit: 20 },
+		{ enabled: action === 'archive' },
+	);
+	const transfers = action === 'archive' ? (transfersData?.results ?? []) : [];
+	const transfersTotal = transfersData?.pagination.total ?? 0;
 	const note = config.note(item);
 
 	const handleConfirm = async () => {
@@ -109,6 +117,23 @@ export default function UserStatusModal({ open, setOpen, item, action }: UserSta
 					)}
 					<p>{config.question(userFullName(item))}</p>
 					{note && <p className='text-xs text-ca-text'>{note}</p>}
+					{action === 'archive' && item.telegram_id && (
+						<>
+							<p>Hodim Telegram botdan ham darhol chiqariladi:</p>
+							<ul className='list-disc space-y-1 pl-5'>
+								<li>botga kira olmaydi, eski ulanish kodi ishlamaydi</li>
+								<li>unga hech qanday xabar bormaydi</li>
+								<li>navbatda turgan xabarlari bekor qilinadi</li>
+							</ul>
+						</>
+					)}
+					{transfers.length > 0 && (
+						<div className='rounded-[3px] border border-ca-orange/40 bg-ca-orange/10 px-3 py-2 text-ca-heading'>
+							Jarayondagi {transfersTotal} ta transfer unga biriktirilgan:{' '}
+							{transfers.map((t) => `№${t.id}`).join(', ')}
+							{transfersTotal > transfers.length && ' va boshqalar'}. Boshqa hodimni biriktiring.
+						</div>
+					)}
 				</ModalBody>
 				<ModalFooter>
 					<Button variant='white' onClick={() => setOpen(false)} disabled={mutation.isPending}>

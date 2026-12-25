@@ -361,7 +361,7 @@ export default function WarehouseTransferPage() {
 		if (draftId === null || cartRows.length === 0) return;
 		try {
 			await sendDraftMutation.mutateAsync(draftId);
-			notify({ title: 'Transfer yuborildi', text: 'Sklad manager tasdiqlagach, tovar qabul qiluvchi skladga qo\'shiladi' });
+			notify({ title: 'Transfer yuborildi', text: "Endi uni tarixdan hodimga biriktiring. Tovar tasdiqlangach qabul qiluvchi skladga qo'shiladi" });
 			resetCart();
 			setConfirmOpen(false);
 			navigate('/warehouse-transfer/history', { replace: true });
@@ -711,7 +711,7 @@ export default function WarehouseTransferPage() {
 					<ModalBody>
 						<p>Transferni amalga oshirmoqchimisiz!</p>
 						<p className='mt-1 text-ca-text'>
-							Tovar qabul qiluvchi skladga Sklad manager tasdiqlagandan keyin qo'shiladi. Shu kuni
+							Tovar qabul qiluvchi skladga transfer tasdiqlangandan keyin qo'shiladi. Shu kuni
 							transferni tarixdan o'zgartirishingiz yoki o'chirishingiz mumkin.
 						</p>
 					</ModalBody>
