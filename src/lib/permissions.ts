@@ -231,6 +231,10 @@ export function usePermissions() {
 	const hasTopLevelUsersMenu = !isSuperAdmin && canViewUsersPage;
 	const canDeletePayrollTransaction = isSuperAdmin;
 
+	// "Singan tovarlar" (claims from the Telegram bot): Super Admin + Admin + Manager (the API answers 403 to anyone else).
+	// What may be done with a claim comes with it (`can_*`).
+	const canViewBrokenClaims = isSuperAdmin || isAdmin || isManager;
+
 	// "Skladlararo transfer" header menu: Super Admin + Admin + Manager + Sklad Manager.
 	const canViewWarehouseTransfer = isSuperAdmin || isAdmin || isManager || isSkladManager;
 
@@ -309,6 +313,7 @@ export function usePermissions() {
 		canEditDebtRepayment,
 		canEditVozvratOrder,
 		canViewChangeLogs,
+		canViewBrokenClaims,
 		canViewWarehouseTransfer,
 		canCreateWarehouseTransfer,
 		canTransferFromSkladOnly,

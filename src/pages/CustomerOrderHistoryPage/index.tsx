@@ -4,29 +4,38 @@ import { Badge, Button, Panel, Tabs } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
 import { useOrderCartGroupedListQuery } from '@/services/order-cart/order-cart.queries';
+import { useBrokenClaimNewCountQuery } from '@/services/broken-claim/broken-claim.queries';
 import { useDebtRepaymentGroupedListQuery } from '@/services/debt-repayment/debt-repayment.queries';
 import OrderAccountHistoryTable from '@/pages/CustomerOrderHistoryPage/components/OrderAccountHistoryTable';
 import EmployeeBotTab from '@/pages/CustomerOrderHistoryPage/components/EmployeeBotTab';
+import BrokenClaimsTab from '@/pages/BrokenClaimsPage';
 import DebtRepaymentPage from '@/pages/settings/DebtRepaymentPage';
 import TelegramReceiptsTab from '@/pages/TelegramReceiptsPage';
 import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
 
-const TABS = ['debtors', 'debt-repayments', 'telegram', 'employee-bot'] as const;
+const TABS = ['debtors', 'debt-repayments', 'broken-claims', 'telegram', 'employee-bot'] as const;
 
 export default function CustomerOrderHistoryPage() {
 	const navigate = useNavigate();
 	const { canWrite } = useCurrentCompany();
-	const { isSuperAdmin, canManageOrderCart, canSendTelegramReceipts, canAssignOrderEmployees } = usePermissions();
+	const {
+		isSuperAdmin,
+		canManageOrderCart,
+		canSendTelegramReceipts,
+		canAssignOrderEmployees,
+		canViewBrokenClaims,
+	} = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get('tab');
 	// "Telegram yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
-	// "Hodim Telegram Yuborish" is Sklad Manager only.
+	// "Hodim Telegram Yuborish" is Sklad Manager only; "Singan tovarlar" is Super Admin, Admin and Manager only.
 	const activeTab =
 		TABS.find(
 			(tab) =>
 				tab === tabParam &&
 				(tab !== 'telegram' || canSendTelegramReceipts) &&
-				(tab !== 'employee-bot' || canAssignOrderEmployees),
+				(tab !== 'employee-bot' || canAssignOrderEmployees) &&
+				(tab !== 'broken-claims' || canViewBrokenClaims),
 		) ?? 'all';
 	const [refetchActive, setRefetchActive] = useState<() => void>(() => () => undefined);
 
@@ -36,6 +45,8 @@ export default function CustomerOrderHistoryPage() {
 	// Unread count for the "To'langan qarzlar" tab badge (Super Admin only), fetched even while another tab is open.
 	const { data: debtRepaymentData } = useDebtRepaymentGroupedListQuery({ page: 1, limit: 1 }, isSuperAdmin);
 	const debtRepaymentUnread = debtRepaymentData?.unreadTotal ?? 0;
+
+	const { data: newClaimCount = 0 } = useBrokenClaimNewCountQuery(canViewBrokenClaims);
 
 	const renderPanel = (isDebtorOnly: boolean) => (
 		<Panel
@@ -90,6 +101,24 @@ export default function CustomerOrderHistoryPage() {
 					label: 'Mijozdan qarzdorlik',
 					content: renderPanel(true),
 				},
+				...(canViewBrokenClaims
+					? [
+							{
+								value: 'broken-claims',
+								label: (
+									<span className='flex items-center gap-1.5'>
+										Singan tovarlar
+										{newClaimCount > 0 && (
+											<Badge variant='danger' title='Yangi arizalar'>
+												{newClaimCount}
+											</Badge>
+										)}
+									</span>
+								),
+								content: <BrokenClaimsTab />,
+							},
+						]
+					: []),
 				...(canSendTelegramReceipts
 					? [{ value: 'telegram', label: 'Telegram yuborishlar', content: <TelegramReceiptsTab /> }]
 					: []),

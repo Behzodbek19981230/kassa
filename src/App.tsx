@@ -53,6 +53,8 @@ import VozvratPage from '@/pages/VozvratPage';
 import VozvratOrderHistoryPage from '@/pages/VozvratOrderHistoryPage';
 import VozvratOrderHistoryDetailPage from '@/pages/VozvratOrderHistoryDetailPage';
 import VozvratOrderHistoryEditPage from '@/pages/VozvratOrderHistoryEditPage';
+import BrokenClaimsRoute from '@/components/auth/BrokenClaimsRoute';
+import BrokenClaimDetailPage from '@/pages/BrokenClaimDetailPage';
 import WarehouseTransferRoute from '@/components/auth/WarehouseTransferRoute';
 import WarehouseTransferPage from '@/pages/WarehouseTransferPage';
 import WarehouseTransferHistoryPage from '@/pages/WarehouseTransferHistoryPage';
@@ -172,6 +174,9 @@ export default function App() {
 						<Route path='settings/employee-statistics' element={<EmployeeStatisticsPage />} />
 						<Route path='settings/sold-products' element={<SoldProductsPage />} />
 						<Route path='settings/sold-products/:date' element={<SoldProductsDayPage />} />
+					</Route>
+					<Route element={<BrokenClaimsRoute />}>
+						<Route path='customer-order-history/broken-claims/:id' element={<BrokenClaimDetailPage />} />
 					</Route>
 					<Route path='customer-order-history/:id' element={<OrderAccountHistoryDetailPage />} />
 					<Route path='customer-order-history/:id/edit' element={<OrderAccountHistoryEditPage />} />
