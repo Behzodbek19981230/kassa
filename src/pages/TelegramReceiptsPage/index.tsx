@@ -5,7 +5,7 @@ import DaysList from '@/pages/TelegramReceiptsPage/DaysList';
 const DAY_PARAM = 'tg_date';
 
 /**
- * "Telegram yuborishlar" tab of "Mijoz buyurtmalar tarixi": receipts sent to clients through the bot.
+ * "Mijoz telegramiga yuborishlar" tab of "Mijoz buyurtmalar tarixi": receipts sent to clients through the bot.
  * The open day lives in the URL (`tg_date`), so "Yuborilganlarni ko'rish" can link straight to it.
  */
 export default function TelegramReceiptsTab() {

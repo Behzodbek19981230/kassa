@@ -42,7 +42,7 @@ const count = (value: number, className: string) => (
 	<span className={value > 0 ? className : 'text-ca-text'}>{value}</span>
 );
 
-/** "Telegram yuborishlar": one row per day that has receipts, with how they went. */
+/** "Mijoz telegramiga yuborishlar": one row per day that has receipts, with how they went. */
 export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => void }) {
 	const today = todayTashkent();
 	// The backend's own default: the last 31 days.
@@ -125,7 +125,7 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 	];
 
 	return (
-		<Panel title='Telegram yuborishlar' className='mb-0'>
+		<Panel title='Mijoz telegramiga yuborishlar' className='mb-0'>
 			<div className='mb-4 flex flex-wrap items-end gap-2'>
 				<div className='w-40'>
 					<p className='mb-1 text-xs text-ca-heading'>Sana (dan)</p>

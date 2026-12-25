@@ -85,7 +85,7 @@ const STAT_CARDS: StatCard[] = [
 	},
 ];
 
-/** One day of "Telegram yuborishlar": every receipt of that day with its Telegram state. */
+/** One day of "Mijoz telegramiga yuborishlar": every receipt of that day with its Telegram state. */
 export default function DayReceipts({ date, onBack }: { date: string; onBack: () => void }) {
 	const { notify } = useNotification();
 	const [search, setSearch] = useState('');

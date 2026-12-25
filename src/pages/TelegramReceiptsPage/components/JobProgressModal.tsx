@@ -29,7 +29,7 @@ import {
 	type TelegramReceiptJobItemStatus,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
-/** The "Telegram yuborishlar" tab, on the given day when known. */
+/** The "Mijoz telegramiga yuborishlar" tab, on the given day when known. */
 export function telegramReceiptsPath(date?: string | null) {
 	const params = new URLSearchParams({ tab: 'telegram' });
 	if (date) params.set('tg_date', date);
@@ -156,7 +156,7 @@ export default function JobProgressModal({ open, setOpen, jobId, date }: JobProg
 					</div>
 					{hiddenCount > 0 && <p className='mt-1 text-[11px] text-ca-text'>Yana {hiddenCount} ta chek</p>}
 					<p className='mt-2 text-[11px] text-ca-text'>
-						Oynani yopsangiz ham jarayon davom etadi. Natija "Telegram yuborishlar" bo'limida saqlanadi.
+						Oynani yopsangiz ham jarayon davom etadi. Natija "Mijoz telegramiga yuborishlar" bo'limida saqlanadi.
 					</p>
 				</ModalBody>
 				<ModalFooter>

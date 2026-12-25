@@ -27,7 +27,7 @@ export default function CustomerOrderHistoryPage() {
 	} = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get('tab');
-	// "Telegram yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
+	// "Mijoz telegramiga yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
 	// "Hodim Telegram Yuborish" is Sklad Manager only; "Singan tovarlar" is Super Admin, Admin and Manager only.
 	const activeTab =
 		TABS.find(
@@ -120,7 +120,7 @@ export default function CustomerOrderHistoryPage() {
 						]
 					: []),
 				...(canSendTelegramReceipts
-					? [{ value: 'telegram', label: 'Telegram yuborishlar', content: <TelegramReceiptsTab /> }]
+					? [{ value: 'telegram', label: 'Mijoz telegramiga yuborishlar', content: <TelegramReceiptsTab /> }]
 					: []),
 				...(canAssignOrderEmployees
 					? [{ value: 'employee-bot', label: 'Hodim Telegram Yuborish', content: <EmployeeBotTab /> }]
