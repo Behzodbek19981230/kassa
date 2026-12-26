@@ -9,7 +9,8 @@ export interface ImportCartDraftWarehouseDetail {
 	size?: number;
 	type_id?: number | null;
 	type_name?: string | null;
-	type_sklad_id?: number | null;
+	/** The sklad chosen for this cart line. */
+	type_sklad?: number | null;
 	type_sklad_name?: string | null;
 }
 

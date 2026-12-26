@@ -78,8 +78,6 @@ export interface Warehouse extends WarehousePromoFields {
   product_category_detail?: WarehouseProductCategoryDetail | null
   type: number | null
   type_detail?: WarehouseTypeDetail | null
-  type_sklad: number | null
-  type_sklad_detail?: WarehouseSkladTypeDetail | null
   comment?: string | null
   is_active?: boolean
 }
@@ -155,7 +153,6 @@ export interface WarehousePayload {
   brand: number
   product_category: number
   type: number | null
-  type_sklad?: number | null
   all_sum_dollar?: number
   all_discount_amount?: number
   all_my_total_debt?: number

@@ -28,6 +28,7 @@ import { useCurrentCompany } from '@/lib/company';
 import { useCreateImportCartDraftMutation } from '@/services/import-cart-draft/import-cart-draft.queries';
 import { catalogCardId } from '@/services/sklad-product/catalog-stock';
 import { useSkladProductListQuery } from '@/services/sklad-product/sklad-product.queries';
+import { useSkladTypeListQuery } from '@/services/sklad-type/sklad-type.queries';
 import type { WarehouseAllListItem } from '@/services/warehouse/warehouse.types';
 
 export interface ImportProductVariant {
@@ -59,21 +60,22 @@ export default function AddToImportCartModal({
    const { exchangeRate } = useCurrentCompany();
    const rate = Number(exchangeRate?.dollar ?? 0);
 
-   // Every sklad that holds this product, with its own count.
+   // The product can be imported into any sklad; the backend creates the stock row on confirm.
+   const { data: skladTypesData, isLoading: isSkladTypesLoading } = useSkladTypeListQuery({ limit: 100 });
+   // The sklads that already hold this product, with their counts.
    const { data: stocksData, isLoading: isStocksLoading } = useSkladProductListQuery({
       warehouse: variant.rows[0] ? catalogCardId(variant.rows[0]) : undefined,
       limit: 100,
    });
-   const locationOptions = useMemo(
-      () =>
-         (stocksData?.results ?? []).map((stock) => ({
-            value: String(stock.type_sklad),
-            label: stock.type_sklad_detail?.name ?? `#${stock.type_sklad}`,
-            typeSkladId: stock.type_sklad,
-            count: stock.count,
-         })),
-      [stocksData],
-   );
+   const locationOptions = useMemo(() => {
+      const counts = new Map((stocksData?.results ?? []).map((stock) => [stock.type_sklad, stock.count]));
+      return (skladTypesData?.results ?? []).map((sklad) => ({
+         value: String(sklad.id),
+         label: sklad.name,
+         typeSkladId: sklad.id,
+         count: counts.get(sklad.id) ?? 0,
+      }));
+   }, [skladTypesData, stocksData]);
 
    const stockByLocation = useMemo(
       () => new Map(locationOptions.map((option) => [option.value, option.count])),
@@ -123,10 +125,11 @@ export default function AddToImportCartModal({
       },
    });
 
-   // Preselect the first sklad once the list has loaded.
+   // Preselect the first sklad that already holds the product.
    useEffect(() => {
-      if (!getValues('joy') && locationOptions[0]) setValue('joy', locationOptions[0].value);
-   }, [locationOptions, getValues, setValue]);
+      const first = stocksData?.results[0];
+      if (!getValues('joy') && first) setValue('joy', String(first.type_sklad));
+   }, [stocksData, getValues, setValue]);
 
    const joyValue = watch('joy');
    const countValue = watch('count');
@@ -226,7 +229,7 @@ export default function AddToImportCartModal({
                         render={({ field }) => (
                            <Select
                               onOpenChange={handleJoyOpenChange}
-                              disabled={isStocksLoading}
+                              disabled={isSkladTypesLoading || isStocksLoading}
                               value={field.value}
                               onValueChange={field.onChange}
                            >

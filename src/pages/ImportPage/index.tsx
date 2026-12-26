@@ -40,8 +40,6 @@ import AddToImportCartModal, { type ImportProductVariant } from '@/pages/ImportP
 import ClearImportCartConfirmModal from '@/pages/ImportPage/components/ClearImportCartConfirmModal';
 import ConfirmImportModal from '@/pages/ImportPage/components/ConfirmImportModal';
 
-const DEFAULT_LOCATION_LABEL = 'Dokon';
-
 const PRODUCT_COLUMNS: ColumnVisibilityDef[] = [
    { id: 'index', label: '#', hideable: false },
    { id: 'brand', label: 'Model' },
@@ -475,9 +473,10 @@ export default function ImportPage() {
                                        <TableCell>{index + 1}</TableCell>
                                        {cartCols.isVisible('location') && (
                                           <TableCell>
-                                             {item.type_sklad_detail?.name ??
-                                                item.warehouse_detail?.type_sklad_name ??
-                                                DEFAULT_LOCATION_LABEL}
+                                             {item.warehouse_detail?.type_sklad_name ?? (
+                                                // Lines saved before the sklad was stored: remove and add again.
+                                                <span className='text-ca-red'>Tanlanmagan</span>
+                                             )}
                                           </TableCell>
                                        )}
                                        {cartCols.isVisible('brand') && (
