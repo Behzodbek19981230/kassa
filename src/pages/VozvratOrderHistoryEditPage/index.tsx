@@ -23,10 +23,6 @@ import VozvratProductRow, {
 	emptyVozvratRow,
 	type VozvratRowValue,
 } from '@/pages/VozvratOrderHistoryEditPage/components/VozvratProductRow';
-import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
-import { companyService } from '@/services/company/company.service';
-import { telegramReceiptService } from '@/services/telegram-receipt/telegram-receipt.service';
-import type { TelegramReceiptRow } from '@/services/telegram-receipt/telegram-receipt.types';
 import {
 	useUpdateVozvratSaleMutation,
 	useVozvratOrderProductsQuery,
@@ -59,34 +55,14 @@ const plainNumber = (value?: string | number | null) => String(Number(value) || 
 
 type EditableVozvratRow = VozvratRowValue;
 
-/**
- * The old receipt still in the client's chat after an edit, to offer sending a new one. Null when there is none, or
- * when the company sends vozvrat receipts automatically (asking too would send it twice).
- */
-async function findOutdatedReceipt(vozvratId: number, companyId: number): Promise<TelegramReceiptRow | null> {
-	try {
-		const [rows, company] = await Promise.all([
-			telegramReceiptService.statuses('vozvrat', [vozvratId]),
-			// Not every role may read the company; a receipt being sent automatically is then `queued`, not `sent`.
-			companyService.get(companyId).catch(() => null),
-		]);
-		if (company?.is_vozvrat_sent_avto_telegram) return null;
-		return rows.find((row) => row.id === vozvratId && row.state === 'sent' && row.can_send) ?? null;
-	} catch {
-		// The vozvrat is saved either way; the receipt can still be sent from the list.
-		return null;
-	}
-}
-
 export default function VozvratOrderHistoryEditPage() {
 	const navigate = useNavigate();
 	const { id } = useParams();
 	const vozvratId = id ? Number(id) : undefined;
 	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
-	const { canEditRecord, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
+	const { canEditRecord, isSuperAdmin } = usePermissions();
 	const [formError, setFormError] = useState('');
-	const [outdatedReceipt, setOutdatedReceipt] = useState<TelegramReceiptRow | null>(null);
 
 	useEffect(() => {
 		if (!canWrite) navigate('/vozvrat-order-history', { replace: true });
@@ -182,8 +158,7 @@ export default function VozvratOrderHistoryEditPage() {
 	const paidByCard = needsPaymentCard(watch('sum_cart'));
 
 	const updateVozvratMutation = useUpdateVozvratSaleMutation();
-	const [isCheckingReceipt, setIsCheckingReceipt] = useState(false);
-	const isSaving = updateVozvratMutation.isPending || isCheckingReceipt;
+	const isSaving = updateVozvratMutation.isPending;
 
 	const onSubmit = handleSubmit(async (values) => {
 		if (!item) return;
@@ -251,21 +226,10 @@ export default function VozvratOrderHistoryEditPage() {
 			});
 
 			notify({ title: 'Vozvrat buyurtma yangilandi' });
+			navigate(-1);
 		} catch (err) {
 			setFormError(getApiErrorMessage(err, 'Yangilashda xatolik yuz berdi'));
-			return;
 		}
-
-		if (canSendTelegramReceipts) {
-			setIsCheckingReceipt(true);
-			const receipt = await findOutdatedReceipt(item.id, item.company);
-			setIsCheckingReceipt(false);
-			if (receipt) {
-				setOutdatedReceipt(receipt);
-				return;
-			}
-		}
-		navigate(-1);
 	});
 
 	if (isLoading) {
@@ -437,17 +401,6 @@ export default function VozvratOrderHistoryEditPage() {
 					</Button>
 				</div>
 			</form>
-
-			{outdatedReceipt && (
-				<ResendReceiptsModal
-					open
-					setOpen={(open) => !open && navigate(-1)}
-					items={[outdatedReceipt]}
-					question='Mijozga yangi chekni yuborasizmi?'
-					withPreview
-					onSent={() => notify({ title: 'Yangi chek yuborilmoqda' })}
-				/>
-			)}
 		</>
 	);
 }

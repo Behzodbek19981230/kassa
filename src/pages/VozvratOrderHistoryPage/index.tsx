@@ -295,7 +295,6 @@ export default function VozvratOrderHistoryPage() {
                open={Boolean(deletingItem)}
                setOpen={(open) => !open && setDeletingItem(null)}
                item={deletingItem}
-               receipt={canSendTelegramReceipts ? telegramById?.get(deletingItem.id) : undefined}
             />
          )}
          {sendReceipt && (

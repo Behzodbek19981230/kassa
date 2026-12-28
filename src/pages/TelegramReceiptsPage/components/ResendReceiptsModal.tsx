@@ -28,8 +28,6 @@ interface ResendReceiptsModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	items: TelegramReceiptRow[];
-	/** Replaces "N ta chek qayta yuborilsinmi?". */
-	question?: string;
 	/** Shows what the client will receive (for a single receipt). */
 	withPreview?: boolean;
 	onSent: (response: TelegramReceiptJobResponse) => void;
@@ -40,7 +38,6 @@ export default function ResendReceiptsModal({
 	open,
 	setOpen,
 	items,
-	question,
 	withPreview = false,
 	onSent,
 }: ResendReceiptsModalProps) {
@@ -77,7 +74,9 @@ export default function ResendReceiptsModal({
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
-					<p className='mb-2 text-sm text-ca-heading'>{question ?? `${items.length} ta chek ${actionLabel === 'Yuborish' ? '' : 'qayta '}yuborilsinmi?`}</p>
+					<p className='mb-2 text-sm text-ca-heading'>
+						{items.length} ta chek {actionLabel === 'Yuborish' ? '' : 'qayta '}yuborilsinmi?
+					</p>
 					<div className='mb-3 max-h-60 overflow-y-auto rounded-[3px] border border-ca-border'>
 						{items.map((item) => (
 							<div

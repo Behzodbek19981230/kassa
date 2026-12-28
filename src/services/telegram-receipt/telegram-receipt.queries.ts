@@ -33,8 +33,10 @@ function invalidateReceiptViews(queryClient: QueryClient) {
 const AUTO_SEND_DELAY_MS = 4000
 
 /**
- * For after an order, debt payment or vozvrat changes: a company may have its receipts sent automatically, so the
- * "Telegram" columns are read again now and once more when the receipt has had time to go out.
+ * For after an order, debt payment or vozvrat changes. The server messages the client by itself: a new receipt when the
+ * company has automatic sending on, and any edit, deletion or restore of a record whose receipt the client already has.
+ * So nothing is asked or sent from here; the "Telegram" columns are read again now and once more when the message has
+ * had time to go out.
  */
 export function refreshReceiptStatuses(queryClient: QueryClient) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: [...telegramReceiptKeys.all, 'statuses'] })
