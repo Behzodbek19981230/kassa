@@ -12,6 +12,7 @@ import {
    FaClock,
    FaEdit,
    FaExclamationTriangle,
+   FaEye,
    FaFileInvoiceDollar,
    FaFilePdf,
    FaLock,
@@ -39,7 +40,7 @@ import { USER_TAB_CONFIG, type UserTab } from '@/pages/system/UserPage/userTabs'
 import { fmtDollar, fmtSom } from '@/pages/system/UserPayrollPage/utils';
 import { useSkladTypeListQuery } from '@/services/sklad-type/sklad-type.queries';
 import { useUserListQuery } from '@/services/user/user.queries';
-import { getUserTypeSkladIds, isSystemUser, USER_TYPE_LABELS, type User } from '@/services/user/user.types';
+import { getUserTypeSkladIds, isSystemUser, USER_TYPE_LABELS, userFullNameWithPatronymic, type User } from '@/services/user/user.types';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -75,10 +76,6 @@ function PayrollSummaryCard({
          </div>
       </div>
    );
-}
-
-function fullName(user: User) {
-   return [user.last_name, user.first_name, user.second_name].filter(Boolean).join(' ');
 }
 
 /** One tab of the "Hodimlar" page: its own list request, columns and actions. */
@@ -145,6 +142,17 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
       const isSelf = user.id === currentUserId;
       return (
          <div className='flex items-center justify-end gap-1'>
+            <Tooltip content="Ko'rish">
+               <Link
+                  to={`/system/users/${user.id}`}
+                  // The type lets the page ask for the documents without waiting for the user.
+                  state={{ userType: user.type }}
+                  aria-label="Ko'rish"
+                  className={buttonVariants({ variant: 'theme', size: 'icon' })}
+               >
+                  <FaEye />
+               </Link>
+            </Tooltip>
             <Tooltip content="Oylik to'lovlar tarixi">
                <Link
                   to={`/system/users/${user.id}/payroll`}
@@ -227,7 +235,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
       cell: ({ row, getValue }) => (isSystemUser(row.original) ? getValue() : '—'),
    });
    // Sorted by last name; its filter searches names and logins.
-   const nameColumn = columnHelper.accessor((row) => fullName(row), {
+   const nameColumn = columnHelper.accessor((row) => userFullNameWithPatronymic(row), {
       id: 'last_name',
       header: 'F.I.Sh',
       meta: { align: 'left' },
@@ -257,7 +265,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
       meta: { align: 'right' },
       enableSorting: false,
       enableColumnFilter: false,
-      size: isSystemTab ? 220 : 150,
+      size: isSystemTab ? 250 : 180,
       cell: ({ row }) => renderActions(row.original),
    });
 

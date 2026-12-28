@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -16,6 +16,7 @@ import {
    ModalFooter,
    ModalHeader,
    ModalTitle,
+   Skeleton,
    Textarea,
    useNotification,
 } from '@/components/ui';
@@ -27,6 +28,11 @@ import { districtService } from '@/services/district/district.service';
 import { regionService } from '@/services/region/region.service';
 
 import { getApiErrorMessage } from '@/lib/errors';
+
+// Loaded only when the form opens: the editor is a large dependency used nowhere else.
+const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
+
+const MAX_RESPONSIBILITIES_LENGTH = 20_000;
 
 /** The backend keeps these as strings of at most 255 characters. */
 const optionalText = z.string().trim().max(255, "255 ta belgidan oshmasligi kerak");
@@ -54,6 +60,9 @@ const companyFormSchema = z.object({
    telegram_channel_url: z.string(),
    instagram_url: z.string(),
    youtube_url: z.string(),
+   employee_responsibilities: z
+      .string()
+      .max(MAX_RESPONSIBILITIES_LENGTH, "Matn juda uzun: formatlash bilan birga 20 000 belgidan oshmasligi kerak"),
 });
 
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
@@ -114,6 +123,7 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                telegram_channel_url: item.telegram_channel_url ?? '',
                instagram_url: item.instagram_url ?? '',
                youtube_url: item.youtube_url ?? '',
+               employee_responsibilities: item.employee_responsibilities ?? '',
             }
             : {
                name: '',
@@ -133,6 +143,7 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                telegram_channel_url: '',
                instagram_url: '',
                youtube_url: '',
+               employee_responsibilities: '',
             },
    });
 
@@ -203,6 +214,10 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
          instagram_url: values.instagram_url.trim(),
          youtube_url: values.youtube_url.trim(),
       };
+      // An empty text is sent only to clear a saved one, so a new company keeps the backend's default.
+      if (values.employee_responsibilities || item?.employee_responsibilities) {
+         payload.employee_responsibilities = values.employee_responsibilities;
+      }
 
       try {
          if (mode === 'edit' && item) {
@@ -370,6 +385,27 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                         <Input placeholder='https://youtube.com/...' {...register('youtube_url')} />
                      </FormField>
                   </div>
+
+                  <SectionTitle>Hodim mas'uliyatlari</SectionTitle>
+                  <FormField
+                     label="Hodim ma'lumotnomasi (PDF) uchun matn"
+                     error={errors.employee_responsibilities?.message}
+                     horizontal={false}
+                     className='mb-4'
+                  >
+                     <Controller
+                        name='employee_responsibilities'
+                        control={control}
+                        render={({ field }) => (
+                           <Suspense fallback={<Skeleton className='h-52' />}>
+                              <RichTextEditor value={field.value} onChange={field.onChange} ariaLabel="Hodim mas'uliyatlari" />
+                           </Suspense>
+                        )}
+                     />
+                     {mode === 'create' && (
+                        <p className='mt-1 text-[11px] text-ca-text'>Bo'sh qoldirilsa, tayyor boshlang'ich matn qo'yiladi.</p>
+                     )}
+                  </FormField>
 
                   <div className='flex items-center gap-6'>
                      <Controller

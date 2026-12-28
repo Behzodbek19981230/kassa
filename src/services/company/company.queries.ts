@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { companyService } from '@/services/company/company.service';
-import type { CompanyListParams, CompanyPayload } from '@/services/company/company.types';
+import type { PaginatedResponse } from '@/services/api/types';
+import type { Company, CompanyListParams, CompanyPayload } from '@/services/company/company.types';
 
 const companyKeys = {
 	all: ['companies'] as const,
@@ -41,7 +42,12 @@ export function useUpdateCompanyMutation() {
 	return useMutation({
 		mutationFn: ({ id, payload, logo }: { id: number; payload: CompanyPayload; logo?: File | null }) =>
 			companyService.update(id, payload, logo),
-		onSuccess: () => {
+		onSuccess: (saved) => {
+			// The backend cleans `employee_responsibilities`: put the saved company in the lists right away, so a form
+			// reopened before the refetch starts from the stored text.
+			queryClient.setQueriesData<PaginatedResponse<Company>>({ queryKey: [...companyKeys.all, 'list'] }, (list) =>
+				list && { ...list, results: list.results.map((c) => (c.id === saved.id ? { ...c, ...saved } : c)) },
+			);
 			queryClient.invalidateQueries({ queryKey: companyKeys.all });
 		},
 	});

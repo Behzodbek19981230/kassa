@@ -27,6 +27,8 @@ export interface Company {
   super_admin_phone?: string | null
   admin_name?: string | null
   admin_phone?: string | null
+  /** HTML printed in the employee's PDF sheet ("Mas'uliyatlar"); the backend cleans it on save. */
+  employee_responsibilities?: string | null
 }
 
 export interface CompanyPayload {
@@ -47,6 +49,8 @@ export interface CompanyPayload {
   super_admin_phone?: string
   admin_name?: string
   admin_phone?: string
+  /** Omit to leave it untouched (a new company starts with the backend's default text). */
+  employee_responsibilities?: string
 }
 
 export type CompanyListParams = ListParams

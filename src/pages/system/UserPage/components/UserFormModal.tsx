@@ -61,6 +61,9 @@ import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
 
+const PASSPORT_SERIA_REGEX = /^[A-Z]{2}$/;
+const PASSPORT_NUMBER_REGEX = /^\d{7}$/;
+
 const GENDER_OPTIONS = [
 	{ value: 'male', label: 'Erkak' },
 	{ value: 'female', label: 'Ayol' },
@@ -76,29 +79,41 @@ function buildUserFormSchema(mode: 'create' | 'edit', isEmployee: boolean) {
 	// Required for a system user, optional for an employee.
 	const systemRequired = (message: string) => (isEmployee ? z.string() : z.string().min(1, message));
 	const password = z.string().min(6, "Parol kamida 6 ta belgidan iborat bo'lishi kerak");
-	return z.object({
-		username: systemRequired('Login kiritilishi shart'),
-		first_name: z.string().trim().min(1, 'Ism kiritilishi shart'),
-		last_name: z.string().trim().min(1, 'Familiya kiritilishi shart'),
-		second_name: z.string().optional(),
-		gender: systemRequired('Jinsi tanlanishi shart'),
-		date_of_birthday: systemRequired("Tug'ilgan sana kiritilishi shart"),
-		phone_number: z.string().regex(UZ_PHONE_REGEX, "Telefon raqami to'liq kiritilishi shart"),
-		email: isEmployee ? z.string() : z.union([z.string().email("Email noto'g'ri kiritilgan"), z.literal('')]),
-		region: systemRequired('Viloyat tanlanishi shart'),
-		district: systemRequired('Tuman tanlanishi shart'),
-		role: systemRequired('Rol tanlanishi shart'),
-		// Required for a system user: the kassa is kept per type, and a record whose author has no type lands in
-		// no kassa (the backend answers 400 too). 4 and 5 are never offered here.
-		type: systemRequired('Turi tanlanishi shart'),
-		trade_company: systemRequired('Asosiy tashkilot tanlanishi shart'),
-		type_sklads: isEmployee ? z.array(z.string()) : z.array(z.string()).min(1, 'Sklad turi tanlanishi shart'),
-		address: systemRequired('Manzil kiritilishi shart'),
-		oylik_dollar: z.string(),
-		oylik_som: z.string(),
-		password: isEmployee ? z.string() : mode === 'create' ? password : z.union([password, z.literal('')]),
-		is_login_blocked: z.boolean(),
-	});
+	return z
+		.object({
+			username: systemRequired('Login kiritilishi shart'),
+			first_name: z.string().trim().min(1, 'Ism kiritilishi shart'),
+			last_name: z.string().trim().min(1, 'Familiya kiritilishi shart'),
+			second_name: z.string().optional(),
+			gender: systemRequired('Jinsi tanlanishi shart'),
+			date_of_birthday: systemRequired("Tug'ilgan sana kiritilishi shart"),
+			phone_number: z.string().regex(UZ_PHONE_REGEX, "Telefon raqami to'liq kiritilishi shart"),
+			email: isEmployee ? z.string() : z.union([z.string().email("Email noto'g'ri kiritilgan"), z.literal('')]),
+			region: systemRequired('Viloyat tanlanishi shart'),
+			district: systemRequired('Tuman tanlanishi shart'),
+			role: systemRequired('Rol tanlanishi shart'),
+			// Required for a system user: the kassa is kept per type, and a record whose author has no type lands in
+			// no kassa (the backend answers 400 too). 4 and 5 are never offered here.
+			type: systemRequired('Turi tanlanishi shart'),
+			trade_company: systemRequired('Asosiy tashkilot tanlanishi shart'),
+			type_sklads: isEmployee ? z.array(z.string()) : z.array(z.string()).min(1, 'Sklad turi tanlanishi shart'),
+			address: systemRequired('Manzil kiritilishi shart'),
+			passport_seria: z.union([z.literal(''), z.string().regex(PASSPORT_SERIA_REGEX, "Seriya 2 ta lotin harfi bo'lishi kerak")]),
+			passport_number: z.union([z.literal(''), z.string().regex(PASSPORT_NUMBER_REGEX, "Raqam 7 ta raqam bo'lishi kerak")]),
+			oylik_dollar: z.string(),
+			oylik_som: z.string(),
+			password: isEmployee ? z.string() : mode === 'create' ? password : z.union([password, z.literal('')]),
+			is_login_blocked: z.boolean(),
+		})
+		// The passport is optional, but its series and number only go together.
+		.superRefine((values, ctx) => {
+			if (Boolean(values.passport_seria) === Boolean(values.passport_number)) return;
+			ctx.addIssue(
+				values.passport_seria
+					? { code: 'custom', path: ['passport_number'], message: 'Pasport raqami ham kiritilishi shart' }
+					: { code: 'custom', path: ['passport_seria'], message: 'Pasport seriyasi ham kiritilishi shart' },
+			);
+		});
 }
 
 type UserFormValues = z.infer<ReturnType<typeof buildUserFormSchema>>;
@@ -120,6 +135,8 @@ function userToFormValues(user: User): UserFormValues {
 		trade_company: user.trade_company ? String(user.trade_company) : '',
 		type_sklads: getUserTypeSkladIds(user).map(String),
 		address: user.address ?? '',
+		passport_seria: user.passport_seria ?? '',
+		passport_number: user.passport_number ?? '',
 		oylik_dollar: user.oylik_dollar != null ? String(Number(user.oylik_dollar) || 0) : '',
 		oylik_som: user.oylik_som != null ? String(Number(user.oylik_som) || 0) : '',
 		password: '',
@@ -189,6 +206,8 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 						trade_company: '',
 						type_sklads: [],
 						address: '',
+						passport_seria: '',
+						passport_number: '',
 						oylik_dollar: '',
 						oylik_som: '',
 						password: '',
@@ -292,6 +311,14 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 		setRoleLabel(option?.label ?? '');
 	};
 
+	/**
+	 * An empty pair clears the saved passport, so it is sent only when there is one to clear.
+	 */
+	const passportPayload = (values: UserFormValues) => {
+		const { passport_seria, passport_number } = values;
+		return passport_seria || currentUser?.passport_seria ? { passport_seria, passport_number } : {};
+	};
+
 	const saveEmployee = async (values: UserFormValues) => {
 		const payload: EmployeePayload = {
 			first_name: values.first_name.trim(),
@@ -303,6 +330,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			region: values.region ? Number(values.region) : null,
 			district: values.district ? Number(values.district) : null,
 			address: values.address.trim(),
+			...passportPayload(values),
 		};
 		if (mode === 'edit' && item) {
 			payload.is_login_blocked = values.is_login_blocked;
@@ -347,6 +375,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			companies: [tradeCompany],
 			type_sklads: values.type_sklads.map(Number),
 			address: values.address.trim(),
+			...passportPayload(values),
 		};
 		if (values.password) payload.password = values.password;
 		// Move the user off any other company picked earlier in the header: with a single company
@@ -548,6 +577,51 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 									<Input type='email' {...register('email')} />
 								</FormField>
 							)}
+						</div>
+						<div className='mb-3 grid grid-cols-2 gap-3'>
+							<FormField
+								label='Pasport seriyasi'
+								error={errors.passport_seria?.message}
+								horizontal={false}
+								className='mb-0'
+							>
+								<Controller
+									name='passport_seria'
+									control={control}
+									render={({ field }) => (
+										<Input
+											placeholder='AA'
+											autoComplete='off'
+											value={field.value}
+											onChange={(e) =>
+												field.onChange(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))
+											}
+											onBlur={field.onBlur}
+										/>
+									)}
+								/>
+							</FormField>
+							<FormField
+								label='Pasport raqami'
+								error={errors.passport_number?.message}
+								horizontal={false}
+								className='mb-0'
+							>
+								<Controller
+									name='passport_number'
+									control={control}
+									render={({ field }) => (
+										<Input
+											inputMode='numeric'
+											placeholder='1234567'
+											autoComplete='off'
+											value={field.value}
+											onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 7))}
+											onBlur={field.onBlur}
+										/>
+									)}
+								/>
+							</FormField>
 						</div>
 						<div className='mb-3 grid grid-cols-2 gap-3'>
 							<FormField

@@ -5,6 +5,7 @@ export interface District {
   code: string
   name: string
   region: number
+  region_detail?: { id: number; name: string } | null
   is_active: boolean
 }
 

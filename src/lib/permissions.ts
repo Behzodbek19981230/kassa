@@ -1,5 +1,5 @@
 import { useUserInfoQuery } from '@/services/user/user.queries';
-import { getUserTypeSkladIds } from '@/services/user/user.types';
+import { getUserTypeSkladIds, USER_TYPE } from '@/services/user/user.types';
 import type { OrderTypeSkladStatusPart } from '@/services/order-account-history/order-account-history.types';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
 
@@ -231,6 +231,15 @@ export function usePermissions() {
 	const hasTopLevelUsersMenu = !isSuperAdmin && canViewUsersPage;
 	const canDeletePayrollTransaction = isSuperAdmin;
 
+	// An employee's passport, documents and PDF sheet, and editing them from their page (/system/users/:id): Super Admin
+	// anyone, Admin "Oddiy Do'kon Hodim", Sklad Manager "Oddiy Sklad Hodim". The server applies the same rule.
+	function canManageEmployee(employee: { type?: number | null }) {
+		if (isSuperAdmin) return true;
+		if (isAdmin) return employee.type === USER_TYPE.STORE_EMPLOYEE;
+		if (isSkladManager) return employee.type === USER_TYPE.SKLAD_EMPLOYEE;
+		return false;
+	}
+
 	// "Singan tovarlar" (claims from the Telegram bot): Super Admin + Admin + Manager (the API answers 403 to anyone else).
 	// What may be done with a claim comes with it (`can_*`).
 	const canViewBrokenClaims = isSuperAdmin || isAdmin || isManager;
@@ -331,6 +340,7 @@ export function usePermissions() {
 		canViewUsersPage,
 		hasTopLevelUsersMenu,
 		canDeletePayrollTransaction,
+		canManageEmployee,
 		canMarkOrderPartReady,
 		canAssignOrderEmployees,
 		homePath: getHomePath(roleKey),

@@ -60,6 +60,9 @@ export interface User {
 	companies: number[];
 	companies_detail?: UserCompanyDetail[];
 	address: string | null;
+	/** "AA" + "1234567"; both null when not set, or when the viewer may not manage this user. */
+	passport_seria?: string | null;
+	passport_number?: string | null;
 	avatar: string | null;
 	is_login_blocked: boolean;
 	login_blocked_at?: string | null;
@@ -122,6 +125,9 @@ export interface UserPayload {
 	/** Omit to leave the user's sklad types untouched (the field isn't appended to the form data). */
 	type_sklads?: number[];
 	address: string;
+	/** Sent together: both filled, or both empty to clear. Omit both to leave them untouched. */
+	passport_seria?: string;
+	passport_number?: string;
 	password?: string;
 	/** Only sent when creating a user; later changes go through the payroll rate endpoint. */
 	oylik_dollar?: string;
@@ -147,6 +153,9 @@ export interface EmployeePayload {
 	region: number | null;
 	district: number | null;
 	address: string;
+	/** Sent together: both filled, or both empty to clear. Omit both to leave them untouched. */
+	passport_seria?: string;
+	passport_number?: string;
 	/** Create only; later changes go through the payroll rate endpoint. */
 	oylik_dollar?: string;
 	oylik_som?: string;
@@ -204,6 +213,11 @@ export const USER_TYPE_LABELS: Record<number, string> = {
 	[USER_TYPE.SKLAD_EMPLOYEE]: 'Oddiy Sklad Hodim',
 	[USER_TYPE.STORE_EMPLOYEE]: "Oddiy Do'kon Hodim",
 };
+
+/** "Familiya Ism Otasining ismi", without the empty parts. */
+export function userFullNameWithPatronymic(user: Pick<User, 'first_name' | 'last_name' | 'second_name'>) {
+	return [user.last_name, user.first_name, user.second_name].filter(Boolean).join(' ');
+}
 
 /** "Familiya Ism", or the login when both are empty. */
 export function userFullName(user: Pick<User, 'first_name' | 'last_name' | 'username'>) {

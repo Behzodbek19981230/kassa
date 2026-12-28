@@ -16,3 +16,13 @@ export function loadBlobIntoTab(blob: Blob, tab: Window | null) {
 	}
 	setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/** Saves a blob to the user's downloads under `fileName`. */
+export function downloadBlob(blob: Blob, fileName: string) {
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement('a');
+	link.href = url;
+	link.download = fileName;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

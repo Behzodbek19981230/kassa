@@ -21,6 +21,9 @@ function buildCompanyFormData(payload: CompanyPayload, logo?: File | null) {
   formData.append('super_admin_phone', payload.super_admin_phone ?? '')
   formData.append('admin_name', payload.admin_name ?? '')
   formData.append('admin_phone', payload.admin_phone ?? '')
+  if (payload.employee_responsibilities !== undefined) {
+    formData.append('employee_responsibilities', payload.employee_responsibilities)
+  }
   if (logo) formData.append('logo', logo)
   return formData
 }

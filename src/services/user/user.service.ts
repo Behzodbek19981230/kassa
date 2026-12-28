@@ -31,6 +31,8 @@ function buildUserFormData(payload: UserPayload, avatar?: File | null) {
   payload.companies.forEach((companyId) => formData.append('companies', String(companyId)))
   payload.type_sklads?.forEach((typeSkladId) => formData.append('type_sklads', String(typeSkladId)))
   formData.append('address', payload.address)
+  if (payload.passport_seria !== undefined) formData.append('passport_seria', payload.passport_seria)
+  if (payload.passport_number !== undefined) formData.append('passport_number', payload.passport_number)
   if (payload.password) formData.append('password', payload.password)
   if (payload.oylik_dollar != null) formData.append('oylik_dollar', payload.oylik_dollar)
   if (payload.oylik_som != null) formData.append('oylik_som', payload.oylik_som)
@@ -80,6 +82,11 @@ export const userService = {
   },
   updateEmployee: async (id: number, payload: Partial<EmployeePayload>, avatar?: File | null) => {
     const { data } = await apiClient.patch<User>(`/user/${id}/`, buildEmployeeFormData(payload, avatar), MULTIPART)
+    return data
+  },
+  /** The employee's information sheet ("ma'lumotnoma"), an A4 PDF. */
+  exportPdf: async (id: number) => {
+    const { data } = await apiClient.get<Blob>(`/user/${id}/export/pdf/`, { responseType: 'blob', timeout: 120_000 })
     return data
   },
   /** Moves the user to the archive (Tab 4); a system user's session is closed and they can no longer log in. */

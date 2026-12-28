@@ -147,3 +147,23 @@
 	--color-ca-danger-border: #7f2a33;
 	--color-ca-selected-row: #3a3a1c;
 }
+
+/* Text inside RichTextEditor: Tailwind's reset removes list markers and heading sizes. */
+.rich-text {
+	& p,
+	& h3 {
+		@apply my-1;
+	}
+
+	& h3 {
+		@apply text-sm font-semibold;
+	}
+
+	& ol {
+		@apply list-decimal pl-6;
+	}
+
+	& ul {
+		@apply list-disc pl-6;
+	}
+}

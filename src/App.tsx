@@ -81,6 +81,7 @@ import EmployeeStatisticsPage from '@/pages/settings/EmployeeStatisticsPage';
 import DebtRepaymentDeleteHistoryPage from '@/pages/DebtRepaymentDeleteHistoryPage';
 import DebtRepaymentDeleteHistoryDetailPage from '@/pages/DebtRepaymentDeleteHistoryDetailPage';
 import TelegramBroadcastPage from '@/pages/TelegramBroadcastPage';
+import UserDetailPage from '@/pages/system/UserDetailPage';
 import UserPayrollPage from '@/pages/system/UserPayrollPage';
 import TelegramBroadcastCreatePage from '@/pages/TelegramBroadcastPage/CreatePage';
 import TelegramBroadcastDetailPage from '@/pages/TelegramBroadcastPage/DetailPage';
@@ -221,6 +222,9 @@ export default function App() {
 						<Route path='system/users' element={<UserPage />} />
 						<Route path='system/users/:id/payroll' element={<UserPayrollPage />} />
 					</Route>
+
+					{/* One employee, read-only. Open to every role: the page hides what a role may not see, the API answers 404. */}
+					<Route path='system/users/:id' element={<UserDetailPage />} />
 
 					{/* System management ("Tizim boshqaruvi") is Super Admin only. */}
 					<Route element={<SuperAdminRoute />}>
