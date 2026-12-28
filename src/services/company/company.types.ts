@@ -29,6 +29,10 @@ export interface Company {
   admin_phone?: string | null
   /** HTML printed in the employee's PDF sheet ("Mas'uliyatlar"); the backend cleans it on save. */
   employee_responsibilities?: string | null
+  /** The client gets the receipt through the Telegram bot by itself, without "Yuborish". */
+  is_order_sent_avto_telegram?: boolean
+  is_order_debt_sent_avto_telegram?: boolean
+  is_vozvrat_sent_avto_telegram?: boolean
 }
 
 export interface CompanyPayload {
@@ -49,6 +53,9 @@ export interface CompanyPayload {
   super_admin_phone?: string
   admin_name?: string
   admin_phone?: string
+  is_order_sent_avto_telegram: boolean
+  is_order_debt_sent_avto_telegram: boolean
+  is_vozvrat_sent_avto_telegram: boolean
   /** Omit to leave it untouched (a new company starts with the backend's default text). */
   employee_responsibilities?: string
 }

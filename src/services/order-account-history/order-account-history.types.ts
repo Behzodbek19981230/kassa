@@ -93,10 +93,16 @@ export interface OrderAccountHistoryItem {
 	status_order_parts?: OrderTypeSkladStatusPart[];
 	all_type_sklads_ready?: boolean;
 	is_price_diff: boolean;
-	/** Sklad Manager only: the sklad part can still be assigned to employees. */
+	// The sklad part and the store part are assigned separately. Both lists are empty for a role that may not assign
+	// that part, and `can_assign_*` turns false once the part is ready (the list stays).
+	/** The user may assign or change the sklad part's employees now. */
 	can_assign_employees?: boolean;
-	/** Sklad employees the order is assigned to; empty for every role but Sklad Manager. */
 	employees?: OrderEmployee[];
+	employees_url?: string;
+	/** The same for the store part. */
+	can_assign_shop_employees?: boolean;
+	shop_employees?: OrderEmployee[];
+	shop_employees_url?: string;
 }
 
 /** Sent as null on an order the user may not open (`can_view: false`): hidden, which is not the same as 0. */
@@ -157,6 +163,8 @@ export interface OrderEmployee {
 export interface OrderAssignableEmployee {
 	id: number;
 	name: string;
+	role?: string;
+	role_name?: string;
 	is_connected: boolean;
 	is_assigned: boolean;
 }
@@ -172,6 +180,8 @@ export interface OrderBotMessage {
 	created_time: string;
 	sent_at: string | null;
 	order: number | null;
+	/** Which part the employee was assigned to: the sklad (true) or the store. */
+	is_sklad?: boolean;
 	client_name: string;
 	order_time: string | null;
 	employee: number | null;
@@ -190,6 +200,8 @@ export interface OrderBotMessage {
 }
 
 export interface OrderBotMessageListParams {
+	/** Messages of the sklad part (Sklad Manager) or of the store part (everyone else who sees the tab). */
+	is_sklad: boolean;
 	page?: number;
 	limit?: number;
 	date_from?: string;
@@ -216,13 +228,14 @@ export interface OrderTypeSkladStatusPart {
 	color: 'red' | 'green';
 	ready_at: string | null;
 	ready_by: number | null;
-	/** For a sklad part this already covers the user's role and whether an employee is assigned. */
+	/** Covers the user's role and whether an employee is assigned; so do `needs_employee` and `can_reopen`. */
 	can_mark_ready: boolean;
 	/** The part is kept in a sklad (not the store). */
 	is_sklad?: boolean;
-	/** Sklad Manager has to assign an employee before the part can be marked ready. */
+	/** The user has to assign an employee before they can mark the part ready. */
 	needs_employee?: boolean;
-	ready_url: string;
+	/** The user may move the ready part back to "Jarayonda". */
+	can_reopen?: boolean;
 }
 
 export interface MarkTypeSkladReadyResponse {

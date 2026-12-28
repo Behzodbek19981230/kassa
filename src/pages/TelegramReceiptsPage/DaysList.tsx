@@ -74,6 +74,7 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 		}),
 		columnHelper.accessor('orders', { header: 'Buyurtma cheklari' }),
 		columnHelper.accessor('debts', { header: "Qarz to'lovi cheklari" }),
+		columnHelper.accessor('vozvrats', { header: 'Vozvrat cheklari', cell: (info) => info.getValue() ?? 0 }),
 		columnHelper.accessor('total', {
 			header: 'Jami cheklar',
 			cell: (info) => <span className='font-bold text-ca-heading'>{info.getValue()}</span>,

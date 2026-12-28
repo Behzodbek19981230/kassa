@@ -47,10 +47,10 @@ import {
 import {
 	getUserTypeSkladIds,
 	isSystemUser,
-	USER_TYPE_LABELS,
+	EMPLOYEE_ROLE_LABELS,
 	USER_TYPE_OPTIONS,
 	type EmployeePayload,
-	type EmployeeType,
+	type EmployeeRoleKey,
 	type User,
 	type UserPayload,
 } from '@/services/user/user.types';
@@ -149,15 +149,15 @@ interface UserFormModalProps {
 	setOpen: (open: boolean) => void;
 	mode: 'create' | 'edit';
 	item?: User;
-	/** Create only: adds an account-only employee of this type (Tab 2 / Tab 3) instead of a system user. */
-	employeeType?: EmployeeType;
+	/** Create only: adds an account-only employee with this role (Tab 2 / Tab 3) instead of a system user. */
+	employeeRole?: EmployeeRoleKey;
 }
 
-export default function UserFormModal({ open, setOpen, mode, item, employeeType }: UserFormModalProps) {
+export default function UserFormModal({ open, setOpen, mode, item, employeeRole }: UserFormModalProps) {
 	const { notify } = useNotification();
 	// Editing keeps the user's kind; Tab 1 ↔ Tab 2/3 can't be switched.
-	const employeeKind: EmployeeType | null =
-		mode === 'edit' && item ? (isSystemUser(item) ? null : (item.type as EmployeeType)) : (employeeType ?? null);
+	const employeeKind: EmployeeRoleKey | null =
+		mode === 'edit' && item ? (isSystemUser(item) ? null : (item.role_key as EmployeeRoleKey)) : (employeeRole ?? null);
 	const isEmployee = employeeKind != null;
 	const { exchangeRate } = useCurrentCompany();
 	const { currentUserId } = usePermissions();
@@ -338,7 +338,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 			notify({ title: 'Hodim yangilandi' });
 			return;
 		}
-		payload.type = employeeKind ?? undefined;
+		payload.role_key = employeeKind ?? undefined;
 		payload.oylik_dollar = (Number(values.oylik_dollar) || 0).toFixed(2);
 		payload.oylik_som = (Number(values.oylik_som) || 0).toFixed(2);
 		await createEmployeeMutation.mutateAsync({ payload, avatar: avatarFile });
@@ -411,7 +411,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeType 
 				<ModalHeader>
 					<ModalTitle>
 						{isEmployee
-							? `${USER_TYPE_LABELS[employeeKind]}: ${mode === 'edit' ? 'tahrirlash' : "qo'shish"}`
+							? `${EMPLOYEE_ROLE_LABELS[employeeKind]}: ${mode === 'edit' ? 'tahrirlash' : "qo'shish"}`
 							: mode === 'edit'
 								? 'Foydalanuvchini tahrirlash'
 								: "Foydalanuvchi qo'shish"}

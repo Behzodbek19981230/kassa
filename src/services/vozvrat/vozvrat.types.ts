@@ -1,4 +1,5 @@
 import type { ListParams } from '@/services/api/types';
+import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 import type { PaymentCard } from '@/services/payment-card/payment-card.types';
 
 export interface VozvratClientSummary {
@@ -218,6 +219,7 @@ export interface VozvratOrderListParams extends ListParams {
 	client?: number;
 	created_by?: number;
 	date?: string;
+	telegram_status?: TelegramReceiptState;
 }
 
 export interface VozvratOrderUpdatePayload {

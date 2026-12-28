@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { refreshReceiptStatuses } from '@/services/telegram-receipt/telegram-receipt.queries'
 import { debtRepaymentService } from '@/services/debt-repayment/debt-repayment.service'
 import type {
   DebtRepaymentDraftListParams,
@@ -65,6 +66,7 @@ export function useCreateDebtRepaymentMutation() {
   return useMutation({
     mutationFn: (payload: DebtRepaymentPayload) => debtRepaymentService.create(payload),
     onSuccess: () => {
+      refreshReceiptStatuses(queryClient)
       queryClient.invalidateQueries({ queryKey: debtRepaymentKeys.all })
       queryClient.invalidateQueries({ queryKey: ['clients'] })
     },
@@ -77,6 +79,7 @@ export function useUpdateDebtRepaymentMutation() {
     mutationFn: ({ id, payload }: { id: number; payload: DebtRepaymentPayload }) =>
       debtRepaymentService.update(id, payload),
     onSuccess: () => {
+      refreshReceiptStatuses(queryClient)
       queryClient.invalidateQueries({ queryKey: debtRepaymentKeys.all })
       queryClient.invalidateQueries({ queryKey: ['clients'] })
     },
@@ -94,6 +97,7 @@ export function useSetDebtRepaymentReadMutation() {
 }
 
 function invalidateAfterDraftAction(queryClient: ReturnType<typeof useQueryClient>) {
+  refreshReceiptStatuses(queryClient)
   queryClient.invalidateQueries({ queryKey: debtRepaymentKeys.all })
   queryClient.invalidateQueries({ queryKey: ['clients'] })
 }

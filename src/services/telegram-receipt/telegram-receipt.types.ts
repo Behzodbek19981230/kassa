@@ -1,9 +1,9 @@
 import type { PaginationMeta } from '@/services/api/types'
 
-/** Which record a receipt is made from: an order ("Buyurtmalar") or a debt payment ("To'langan qarzlar"). */
-export type TelegramReceiptType = 'order' | 'debt'
+/** Which record a receipt is made from: an order ("Buyurtmalar"), a debt payment ("To'langan qarzlar") or a return. */
+export type TelegramReceiptType = 'order' | 'debt' | 'vozvrat'
 
-/** `all` is accepted by the list endpoints as "both types". */
+/** `all` is accepted by the list endpoints as "every type". */
 export type TelegramReceiptTypeFilter = TelegramReceiptType | 'all'
 
 /** A receipt's Telegram state. `not_connected`: the client has no confirmed bot chat (see `cannot_send_reason`). */
@@ -19,11 +19,13 @@ export type TelegramReceiptState =
 export const RECEIPT_TYPE_OPTIONS: { value: TelegramReceiptType; label: string }[] = [
   { value: 'order', label: 'Buyurtma cheklari' },
   { value: 'debt', label: "Qarz to'lovi cheklari" },
+  { value: 'vozvrat', label: 'Vozvrat cheklari' },
 ]
 
 export const RECEIPT_TYPE_SHORT_LABELS: Record<TelegramReceiptType, string> = {
   order: 'Buyurtma',
   debt: "Qarz to'lovi",
+  vozvrat: 'Vozvrat',
 }
 
 export const RECEIPT_STATE_OPTIONS: { value: TelegramReceiptState; label: string }[] = [
@@ -36,7 +38,7 @@ export const RECEIPT_STATE_OPTIONS: { value: TelegramReceiptState; label: string
   { value: 'deleted', label: "O'chirilgan" },
 ]
 
-/** Identifies one receipt: the order or debt payment it is made from. */
+/** Identifies one receipt: the order, debt payment or return it is made from. */
 export interface TelegramReceiptRef {
   type: TelegramReceiptType
   id: number
@@ -48,8 +50,9 @@ export interface TelegramReceiptRow extends TelegramReceiptRef {
   client_name: string
   client_phone: string
   datetime: string
-  /** Products total for an order, the previous debt for a debt payment. */
+  /** Products total for an order, the previous debt for a debt payment, the returned products for a vozvrat. */
   sum: string
+  /** For a vozvrat: the money given back to the client. */
   paid: string
   remaining_debt: string
   state: TelegramReceiptState
@@ -102,6 +105,7 @@ export interface TelegramReceiptDate extends TelegramReceiptCounts {
   date: string
   orders: number
   debts: number
+  vozvrats: number
   last_sent_at: string | null
 }
 
@@ -117,7 +121,15 @@ export interface TelegramReceiptDatesResponse {
   results: TelegramReceiptDate[]
 }
 
-export type TelegramReceiptHistoryEvent = 'sent' | 'failed' | 'queued' | 'cancelled' | 'deleted' | 'delete_failed'
+export type TelegramReceiptHistoryEvent =
+  | 'sent'
+  | 'failed'
+  | 'queued'
+  | 'cancelled'
+  | 'deleted'
+  | 'delete_failed'
+  /** The client was told that the order, payment or return is cancelled. */
+  | 'cancel_sent'
 
 export interface TelegramReceiptHistoryItem {
   datetime: string

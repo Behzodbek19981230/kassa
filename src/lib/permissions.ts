@@ -1,6 +1,5 @@
 import { useUserInfoQuery } from '@/services/user/user.queries';
-import { getUserTypeSkladIds, USER_TYPE } from '@/services/user/user.types';
-import type { OrderTypeSkladStatusPart } from '@/services/order-account-history/order-account-history.types';
+import { EMPLOYEE_ROLE } from '@/services/user/user.types';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
 
 // Role keys as sent by the backend in `roles.key` (the display `name` may change).
@@ -167,9 +166,9 @@ export function usePermissions() {
 	// "Katalog" (/catalog, ordering from product cards): any role that can place orders. TEMP (test): is_staff only.
 	const canViewCatalog = isStaff;
 
-	// Sending order / debt-payment receipts to clients through the Telegram bot ("Mijoz buyurtmalar tarixi":
+	// Sending order / debt-payment / vozvrat receipts to clients through the Telegram bot ("Mijoz buyurtmalar tarixi":
 	// "Telegramga yuborish" + "Telegram" column on "Buyurtmalar" and "To'langan qarzlar", and the "Telegram
-	// yuborishlar" tab): Super Admin + Admin + Manager (the API answers 403 to anyone else).
+	// yuborishlar" tab; the same on "Vozvrat buyurtmalar tarixi"): Super Admin + Admin + Manager (the API answers 403 to anyone else).
 	// TEMP (test): is_staff only, on top of the roles.
 	const canSendTelegramReceipts = isStaff && (isSuperAdmin || isAdmin || isManager);
 
@@ -188,8 +187,8 @@ export function usePermissions() {
 
 	// "Hodimlar" page (/system/users), one tab per kind of user:
 	//  1 "Tizim foydalanuvchilari" (users who log in) and 4 "Arxiv hodimlar": Super Admin only;
-	//  2 "Oddiy Do'kon Hodim" (type 5): Super Admin + Admin;
-	//  3 "Oddiy Sklad Hodim" (type 4): Super Admin + Sklad Manager.
+	//  2 "Oddiy Do'kon Hodim": Super Admin + Admin;
+	//  3 "Oddiy Sklad Hodim": Super Admin + Sklad Manager.
 	// Whoever sees a tab may add, edit and archive its users and run their payroll; restoring and
 	// deleting from the archive, and deleting a payroll transaction, stay Super Admin only.
 	// TEMP (test): tabs 2–4 are shown only to is_staff users; tab 1 is unaffected.
@@ -204,10 +203,10 @@ export function usePermissions() {
 
 	// An employee's passport, documents and PDF sheet, and editing them from their page (/system/users/:id): Super Admin
 	// anyone, Admin "Oddiy Do'kon Hodim", Sklad Manager "Oddiy Sklad Hodim". The server applies the same rule.
-	function canManageEmployee(employee: { type?: number | null }) {
+	function canManageEmployee(employee: { role_key?: string | null }) {
 		if (isSuperAdmin) return true;
-		if (isAdmin) return employee.type === USER_TYPE.STORE_EMPLOYEE;
-		if (isSkladManager) return employee.type === USER_TYPE.SKLAD_EMPLOYEE;
+		if (isAdmin) return employee.role_key === EMPLOYEE_ROLE.STORE;
+		if (isSkladManager) return employee.role_key === EMPLOYEE_ROLE.SKLAD;
 		return false;
 	}
 
@@ -230,23 +229,13 @@ export function usePermissions() {
 	// order-account-history/{id}/change-logs: closed for every role except Super Admin
 	const canViewChangeLogs = isSuperAdmin;
 
-	// "Tayyorlandi" for an order's TypeSklad part: only for the sklad types assigned to the user (users.type_sklads).
-	const userTypeSkladIds = new Set(userInfo ? getUserTypeSkladIds(userInfo) : []);
-	const canMarkTypeSkladReady = (typeSkladId: number) => userTypeSkladIds.has(typeSkladId);
-	// Whether the "Tayyorlandi" button is shown for an order part. Sklad parts: the server decides alone (role and
-	// assigned employee are in `can_mark_ready`). Other parts (Do'kon): the user's own sklad types, never Sklad Manager.
-	// Super Admin never sees it, whatever the server says.
-	function canMarkOrderPartReady(part: OrderTypeSkladStatusPart) {
-		if (isSuperAdmin) return false;
-		if (!part.can_mark_ready || part.status_key !== 'in_progress') return false;
-		if (part.is_sklad) return true;
-		if (part.is_sklad === false && isSkladManager) return false;
-		return canMarkTypeSkladReady(part.type_sklad);
-	}
-
-	// Assigning orders to sklad employees ("Biriktirilgan hodim" column) and the "Hodim Telegram Yuborish" tab:
-	// Sklad Manager only (the API answers 403 to anyone else).
-	const canAssignOrderEmployees = isSkladManager;
+	// Assigning orders to employees and the "Hodim Telegram Yuborish" tab: which part of an order the role works with,
+	// true = the sklad part (Sklad Manager), false = the store part (Super Admin, Admin; Manager and Sotuvchi for their
+	// own orders), null = neither. What may be done with a given order comes with it (`can_assign_*`,
+	// `can_mark_ready`, `needs_employee`, `can_reopen`).
+	let orderStaffIsSklad: boolean | null = null;
+	if (isSkladManager) orderStaffIsSklad = true;
+	else if (isSuperAdmin || isAdmin || isManager || roleKey === ROLE.SOTUVCHI) orderStaffIsSklad = false;
 
 	return {
 		roleKey,
@@ -307,8 +296,7 @@ export function usePermissions() {
 		hasTopLevelUsersMenu,
 		canDeletePayrollTransaction,
 		canManageEmployee,
-		canMarkOrderPartReady,
-		canAssignOrderEmployees,
+		orderStaffIsSklad,
 		homePath: getHomePath(roleKey),
 		canViewOrderAndDebt,
 		canDownloadOrderDebtPdf1,

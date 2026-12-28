@@ -58,7 +58,7 @@ const ACTIONS: Record<
 		title: "Butunlay o'chirish",
 		question: (name) => `"${name}" bazadan butunlay o'chirilsinmi?`,
 		note: () =>
-			"Bu amalni qaytarib bo'lmaydi. Oylik to'lovi bor hodim o'chirilmaydi va arxivda qoladi.",
+			"Bu amalni qaytarib bo'lmaydi. Oylik to'lovi bor hodim o'chirilmaydi va arxivda qoladi. Unga Telegram botda yuborilgan hamma xabar ham o'chadi.",
 		confirm: "O'chirish",
 		variant: 'danger',
 		success: "Hodim o'chirildi",
@@ -122,6 +122,9 @@ export default function UserStatusModal({ open, setOpen, item, action }: UserSta
 							<p>Hodim Telegram botdan ham darhol chiqariladi:</p>
 							<ul className='list-disc space-y-1 pl-5'>
 								<li>botga kira olmaydi, eski ulanish kodi ishlamaydi</li>
+								<li>
+									unga yuborilgan hamma xabar o'chadi: buyurtma, transfer, oylik, qarz va boshqalar
+								</li>
 								<li>unga hech qanday xabar bormaydi</li>
 								<li>navbatda turgan xabarlari bekor qilinadi</li>
 							</ul>

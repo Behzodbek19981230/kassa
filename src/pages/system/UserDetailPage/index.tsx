@@ -44,6 +44,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 function UserInfo({ user, showPassport }: { user: User; showPassport: boolean }) {
 	const name = userFullNameWithPatronymic(user) || user.username;
 	const initials = `${user.last_name?.[0] ?? ''}${user.first_name?.[0] ?? ''}`.toUpperCase();
+	// An account-only employee has the same text in both, so it is shown once.
 	const typeName = user.type_name ?? (user.type == null ? undefined : USER_TYPE_LABELS[user.type]);
 
 	return (
@@ -60,7 +61,7 @@ function UserInfo({ user, showPassport }: { user: User; showPassport: boolean })
 					<h1 className='text-xl font-semibold break-words'>{name}</h1>
 					<Badge variant={user.is_active ? 'success' : 'default'}>{user.is_active ? 'Faol' : 'Arxivda'}</Badge>
 				</div>
-				<p className='mt-1 mb-3 text-sm'>{[typeName, user.roles?.name].filter(Boolean).join(' · ') || '—'}</p>
+				<p className='mt-1 mb-3 text-sm'>{[...new Set([typeName, user.roles?.name])].filter(Boolean).join(' · ') || '—'}</p>
 				<dl className='m-0 max-w-3xl text-sm'>
 					<InfoRow label='Telefon'>{user.phone_number && formatUzPhone(user.phone_number)}</InfoRow>
 					<InfoRow label="Tug'ilgan sanasi">{formatDate(user.date_of_birthday)}</InfoRow>
@@ -95,10 +96,10 @@ export default function UserDetailPage() {
 	const { data: user, isLoading, isFetching, error, refetch } = useUserQuery(validId ? userId : undefined);
 	const notFound = !validId || (isAxiosError(error) && error.response?.status === 404);
 
-	// Whether the documents may be asked for depends on the employee's type. The users list passes it along, so both
+	// Whether the documents may be asked for depends on the employee's role. The users list passes it along, so both
 	// requests start together; on a direct link Super Admin doesn't need it, and the others wait for the user.
-	const listedType = (location.state as { userType?: number | null } | null)?.userType;
-	const canManage = canManageEmployee(user ?? { type: listedType });
+	const listedRoleKey = (location.state as { userRoleKey?: string | null } | null)?.userRoleKey;
+	const canManage = canManageEmployee(user ?? { role_key: listedRoleKey });
 	const isArchived = user?.is_active === false;
 
 	const backToList = () => {

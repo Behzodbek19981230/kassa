@@ -38,7 +38,7 @@ export interface User {
 	email: string;
 	/** false → archived ("Arxiv hodimlar" tab). Read-only: it changes only through `archive/` and `restore/`. */
 	is_active: boolean;
-	/** false for account-only employees (type 4 / 5), who have no login. */
+	/** false for account-only employees (`EMPLOYEE_ROLE`), who have no login. */
 	is_system_user?: boolean;
 	/** Django `is_staff`: features still under test (Katalog, Hodimlar tabs 2–4) are shown only to these users. */
 	is_staff?: boolean;
@@ -47,6 +47,9 @@ export interface User {
 	date_joined: string;
 	role: number | null;
 	roles?: UserRoleDetail | null;
+	/** Same as `roles.key`. The `role` id differs between servers, so compare this instead. */
+	role_key?: string | null;
+	/** System users only (1–3); null for an account-only employee. */
 	type: number | null;
 	type_name?: string | null;
 	region: number | null;
@@ -68,6 +71,7 @@ export interface User {
 	login_blocked_at?: string | null;
 	failed_login_attempts?: number;
 	is_send_bot: boolean;
+	/** Sent only to whoever manages this user and to the user themselves; null for everyone else. */
 	telegram_connect_code: string | null;
 	telegram_id: string | number | null;
 	/** Monthly salary in dollars (`"600.00"`). Change it through `POST /payroll/rate/update/` so history is kept. */
@@ -135,12 +139,12 @@ export interface UserPayload {
 }
 
 /**
- * An account-only employee (Tab 2 / Tab 3): no login, so no `username`, `password` or `role` —
- * the backend generates the username and answers 400 if a role or password is sent.
+ * An account-only employee (Tab 2 / Tab 3): no login, so no `username`, `password` or `type` —
+ * the backend generates the username and answers 400 if a password, a type or a system role is sent.
  */
 export interface EmployeePayload {
-	/** Create only; the type can't be changed afterwards. */
-	type?: EmployeeType;
+	/** Create only: the tab decides it. */
+	role_key?: EmployeeRoleKey;
 	first_name: string;
 	last_name: string;
 	second_name: string;
@@ -167,9 +171,10 @@ export interface UserListParams extends ListParams {
 	is_system_user?: boolean;
 	/** false → the archive (Tab 4). */
 	is_active?: boolean;
+	/** System users of one type (1–3). */
 	type?: number;
-	/** Several types, comma-separated: `'4,5'`. */
-	type__in?: string;
+	/** One role key, or several comma-separated. */
+	role_key?: string;
 }
 
 /** Users who can appear as the author of a record (history filters, name lookups); archived ones only reach Super Admin. */
@@ -182,35 +187,42 @@ export const USER_TYPE = {
 	STORE_SELLER: 1,
 	SKLAD_SELLER: 2,
 	DELIVERY_SELLER: 3,
-	/** "Oddiy Sklad Hodim": account-only employee, Tab 3. */
-	SKLAD_EMPLOYEE: 4,
-	/** "Oddiy Do'kon Hodim": account-only employee, Tab 2. */
-	STORE_EMPLOYEE: 5,
 } as const;
 
-export type EmployeeType = typeof USER_TYPE.SKLAD_EMPLOYEE | typeof USER_TYPE.STORE_EMPLOYEE;
+/** Roles of account-only employees: they don't log in, but orders and transfers can be assigned to them. */
+export const EMPLOYEE_ROLE = {
+	/** "Oddiy Do'kon Hodim", Tab 2. */
+	STORE: 'oddiy_dokon_hodim',
+	/** "Oddiy Sklad Hodim", Tab 3. */
+	SKLAD: 'oddiy_sklad_hodim',
+} as const;
 
-export function isEmployeeType(type: number | null | undefined): type is EmployeeType {
-	return type === USER_TYPE.SKLAD_EMPLOYEE || type === USER_TYPE.STORE_EMPLOYEE;
+export type EmployeeRoleKey = (typeof EMPLOYEE_ROLE)[keyof typeof EMPLOYEE_ROLE];
+
+export const EMPLOYEE_ROLE_LABELS: Record<EmployeeRoleKey, string> = {
+	[EMPLOYEE_ROLE.STORE]: "Oddiy Do'kon Hodim",
+	[EMPLOYEE_ROLE.SKLAD]: 'Oddiy Sklad Hodim',
+};
+
+export function isEmployeeRole(roleKey: string | null | undefined): roleKey is EmployeeRoleKey {
+	return roleKey === EMPLOYEE_ROLE.STORE || roleKey === EMPLOYEE_ROLE.SKLAD;
 }
 
 /** Whether the user logs in (Tab 1) rather than being an account-only employee (Tab 2 / 3). */
-export function isSystemUser(user: Pick<User, 'type' | 'is_system_user'>) {
-	return user.is_system_user ?? !isEmployeeType(user.type);
+export function isSystemUser(user: Pick<User, 'role_key' | 'is_system_user'>) {
+	return user.is_system_user ?? !isEmployeeRole(user.role_key);
 }
 
-/** Types a system user (Tab 1) must have one of; it also picks the user's kassa. Types 4 and 5 are never offered here. */
+/** Types a system user (Tab 1) must have one of; it also picks the user's kassa. */
 export const USER_TYPE_OPTIONS = [
 	{ value: String(USER_TYPE.STORE_SELLER), label: "Do'kon sotuvchisi" },
 	{ value: String(USER_TYPE.SKLAD_SELLER), label: 'Sklad sotuvchisi' },
 	{ value: String(USER_TYPE.DELIVERY_SELLER), label: 'Dastavka sotuvchisi' },
 ];
 
-export const USER_TYPE_LABELS: Record<number, string> = {
-	...Object.fromEntries(USER_TYPE_OPTIONS.map((o) => [Number(o.value), o.label])),
-	[USER_TYPE.SKLAD_EMPLOYEE]: 'Oddiy Sklad Hodim',
-	[USER_TYPE.STORE_EMPLOYEE]: "Oddiy Do'kon Hodim",
-};
+export const USER_TYPE_LABELS: Record<number, string> = Object.fromEntries(
+	USER_TYPE_OPTIONS.map((o) => [Number(o.value), o.label]),
+);
 
 /** "Familiya Ism Otasining ismi", without the empty parts. */
 export function userFullNameWithPatronymic(user: Pick<User, 'first_name' | 'last_name' | 'second_name'>) {

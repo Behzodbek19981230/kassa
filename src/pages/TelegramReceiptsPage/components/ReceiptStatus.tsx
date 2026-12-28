@@ -45,9 +45,10 @@ const BADGE =
 const receiptTypeBadgeClass: Record<TelegramReceiptType, string> = {
 	order: 'border-[#348fe2]/40 bg-[#348fe2]/15 text-[#348fe2]',
 	debt: 'border-[#14b8a6]/40 bg-[#14b8a6]/15 text-[#14b8a6]',
+	vozvrat: 'border-[#ef4444]/40 bg-[#ef4444]/15 text-[#ef4444]',
 };
 
-/** "Chek" cell: the receipt type as a colored badge (order blue, debt payment teal) and its number in bold. */
+/** "Chek" cell: the receipt type as a colored badge (order blue, debt payment teal, vozvrat red) and its number in bold. */
 export function ReceiptTypeNumber({ receipt }: { receipt: TelegramReceiptRef }) {
 	return (
 		<span className='inline-flex items-center gap-2 whitespace-nowrap'>
@@ -74,7 +75,7 @@ export function receiptStateReason(row: Pick<TelegramReceiptRow, 'state' | 'erro
 }
 
 /**
- * "Telegram" cell of the order and debt-payment lists. `row` undefined: the state is still loading (or the
+ * "Telegram" cell of the order, debt-payment and vozvrat lists. `row` undefined: the state is still loading (or the
  * receipt is unknown to the backend).
  */
 export function ReceiptStatusCell({ row, loading }: { row?: TelegramReceiptRow; loading?: boolean }) {

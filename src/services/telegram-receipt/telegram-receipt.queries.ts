@@ -29,6 +29,19 @@ function invalidateReceiptViews(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: telegramReceiptKeys.all })
 }
 
+/** How long the server needs to queue and send a receipt by itself after a record is saved. */
+const AUTO_SEND_DELAY_MS = 4000
+
+/**
+ * For after an order, debt payment or vozvrat changes: a company may have its receipts sent automatically, so the
+ * "Telegram" columns are read again now and once more when the receipt has had time to go out.
+ */
+export function refreshReceiptStatuses(queryClient: QueryClient) {
+  const refresh = () => queryClient.invalidateQueries({ queryKey: [...telegramReceiptKeys.all, 'statuses'] })
+  refresh()
+  setTimeout(refresh, AUTO_SEND_DELAY_MS)
+}
+
 export function useTelegramReceiptDatesQuery(params: TelegramReceiptDatesParams) {
   return useQuery({
     queryKey: telegramReceiptKeys.dates(params),
@@ -47,7 +60,7 @@ export function useTelegramReceiptListQuery(params: TelegramReceiptListParams, e
   })
 }
 
-/** Telegram state of the rows on a list page, by order / debt-payment id. */
+/** Telegram state of the rows on a list page, by order / debt-payment / vozvrat id. */
 export function useTelegramReceiptStatusesQuery(type: TelegramReceiptType, ids: number[], enabled = true) {
   return useQuery({
     queryKey: telegramReceiptKeys.statuses(type, ids),

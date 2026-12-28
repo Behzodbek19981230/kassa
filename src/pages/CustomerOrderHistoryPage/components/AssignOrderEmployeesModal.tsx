@@ -8,36 +8,39 @@ import {
 import type { OrderAccountHistoryItem } from '@/services/order-account-history/order-account-history.types';
 
 interface AssignOrderEmployeesModalProps {
-	order: Pick<OrderAccountHistoryItem, 'id' | 'client_name' | 'created_time' | 'employees'>;
+	order: Pick<OrderAccountHistoryItem, 'id' | 'client_name' | 'created_time' | 'employees' | 'shop_employees'>;
+	/** Which part of the order: the sklad's or the store's. */
+	isSklad: boolean;
 	onClose: () => void;
 }
 
-/** Assigns an order's sklad part to sklad employees; the newly added ones get its picture in the Telegram bot. */
-export default function AssignOrderEmployeesModal({ order, onClose }: AssignOrderEmployeesModalProps) {
+/** Assigns one part of an order to employees; the newly added ones get its picture in the Telegram bot. */
+export default function AssignOrderEmployeesModal({ order, isSklad, onClose }: AssignOrderEmployeesModalProps) {
 	const { notify } = useNotification();
-	const { data, isLoading, error } = useOrderEmployeesQuery(order.id);
+	const { data, isLoading, error } = useOrderEmployeesQuery(order.id, isSklad);
 	const assignMutation = useAssignOrderEmployeesMutation();
-	const assigned = order.employees ?? [];
+	const assigned = (isSklad ? order.employees : order.shop_employees) ?? [];
+	const partName = isSklad ? 'Sklad' : "Do'kon";
 	const isReassign = assigned.length > 0;
 
 	return (
 		<EmployeePickerModal
-			title={isReassign ? 'Buyurtma hodimini almashtirish' : 'Buyurtmani hodimga biriktirish'}
+			title={`${partName}: ${isReassign ? 'buyurtma hodimini almashtirish' : 'buyurtmani hodimga biriktirish'}`}
 			subject={
 				<>
 					<div className='text-sm font-semibold text-ca-heading'>{order.client_name}</div>
 					{formatDateTime(order.created_time)}
 				</>
 			}
-			// The endpoint only returns sklad employees, without a role.
-			employees={data?.map((e) => ({ ...e, role: 'sklad_xodim', role_name: 'Sklad xodimi' }))}
+			// Without a role from the server everyone goes under one heading.
+			employees={data?.map((e) => ({ ...e, role: e.role ?? '', role_name: e.role_name ?? `${partName} hodimlari` }))}
 			isLoading={isLoading}
 			loadError={error}
 			isReassign={isReassign}
 			unavailable={data ? assigned.filter((a) => !data.some((e) => e.id === a.id)).map((a) => a.name) : []}
 			submitLabel={() => (isReassign ? 'Saqlash' : 'Biriktirish')}
 			onSave={async (selected) => {
-				await assignMutation.mutateAsync({ id: order.id, employees: selected.map((e) => e.id) });
+				await assignMutation.mutateAsync({ id: order.id, isSklad, employees: selected.map((e) => e.id) });
 				const sentCount = selected.filter((e) => e.is_connected && !e.is_assigned).length;
 				notify({
 					title: isReassign ? 'Hodimlar saqlandi' : 'Buyurtma biriktirildi',

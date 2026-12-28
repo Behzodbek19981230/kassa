@@ -78,8 +78,7 @@ export default function OrderAccountHistoryTable({
       canEditRecord,
       canDeleteRecord,
       isSuperAdmin,
-      canMarkOrderPartReady,
-      canAssignOrderEmployees,
+      orderStaffIsSklad,
       canSendTelegramReceipts,
    } = usePermissions();
    // "Telegram" column: on "Buyurtmalar" only (not "Mijozdan qarzdorlik"). TEMP (test): is_staff only.
@@ -89,7 +88,7 @@ export default function OrderAccountHistoryTable({
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
    // Kept here rather than in the row, so a list refetch doesn't close the modal.
-   const [assignOrder, setAssignOrder] = useState<OrderAccountHistoryGroupedItem | null>(null);
+   const [assignOrder, setAssignOrder] = useState<{ item: OrderAccountHistoryGroupedItem; isSklad: boolean } | null>(null);
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
@@ -318,7 +317,7 @@ export default function OrderAccountHistoryTable({
             );
          },
       }),
-      ...(canAssignOrderEmployees
+      ...(orderStaffIsSklad !== null
          ? [
             columnHelper.display({
                id: 'employees',
@@ -326,7 +325,10 @@ export default function OrderAccountHistoryTable({
                size: 160,
                enableColumnFilter: false,
                cell: ({ row }) => {
-                  const { employees = [], status_order_parts: parts = [] } = row.original;
+                  // Each role works with one part of the order: Sklad Manager the sklad's, the others the store's.
+                  const item = row.original;
+                  const employees = (orderStaffIsSklad ? item.employees : item.shop_employees) ?? [];
+                  const canAssign = orderStaffIsSklad ? item.can_assign_employees : item.can_assign_shop_employees;
                   if (employees.length > 0) {
                      return employees.map((employee) => (
                         <div key={employee.id} title={employee.message_state_display ?? undefined}>
@@ -335,7 +337,7 @@ export default function OrderAccountHistoryTable({
                         </div>
                      ));
                   }
-                  return parts.some((p) => p.is_sklad) && <span className='text-ca-orange'>Biriktirilmagan</span>;
+                  return canAssign && <span className='text-ca-orange'>Biriktirilmagan</span>;
                },
             }),
          ]
@@ -378,42 +380,58 @@ export default function OrderAccountHistoryTable({
          header: 'Harakatlar',
          meta: { align: 'right' },
          enableColumnFilter: false,
-         size: isDebtorOnly ? (canAssignOrderEmployees ? 130 : 90) : 260,
+         size: isDebtorOnly ? (orderStaffIsSklad !== null ? 130 : 90) : 260,
          cell: ({ row }) => {
             const item = row.original;
             const parts = item.status_order_parts ?? [];
-            const hasReadyAction = parts.some(canMarkOrderPartReady);
-            const employees = item.employees ?? [];
-            const assignLabel = employees.length > 0 ? 'Hodimni almashtirish' : 'Hodimga biriktirish';
+            // What the user may do with a part is decided by the server, whatever their role.
+            const canMarkReady = parts.some((p) => p.can_mark_ready || p.needs_employee);
+            const hasPartAction = canMarkReady || parts.some((p) => p.can_reopen);
+            const partActionLabel = canMarkReady ? 'Tayyorlanganini tasdiqlash' : 'Jarayonga qaytarish';
+            const skladEmployees = item.employees ?? [];
+            const shopEmployees = item.shop_employees ?? [];
+            const assignActions = [
+               { isSklad: true, canAssign: item.can_assign_employees, isAssigned: skladEmployees.length > 0 },
+               { isSklad: false, canAssign: item.can_assign_shop_employees, isAssigned: shopEmployees.length > 0 },
+            ].filter((action) => action.canAssign);
             // Ready/update-confirm actions are hidden until the order itself is confirmed.
             const isConfirmed = Boolean(item.order_account_status);
             const canView = item.can_view !== false;
             const printSkladUrl = item.actions?.print_sklad_url;
             return (
                <div className='flex justify-end gap-1'>
-                  {canAssignOrderEmployees && item.can_assign_employees && canWrite && (
-                     <Tooltip content={assignLabel}>
-                        <Button
-                           type='button'
-                           variant='purple'
-                           size='icon'
-                           aria-label={assignLabel}
-                           onClick={() => setAssignOrder(item)}
-                        >
-                           {employees.length > 0 ? <FaExchangeAlt /> : <FaUserPlus />}
-                        </Button>
-                     </Tooltip>
-                  )}
-                  {isConfirmed && hasReadyAction && canWrite && (
-                     <Tooltip content='Tayyorlanganini tasdiqlash'>
+                  {canWrite &&
+                     assignActions.map(({ isSklad, isAssigned }) => {
+                        const label = isAssigned ? 'Hodimni almashtirish' : 'Hodimga biriktirish';
+                        return (
+                           <Tooltip key={String(isSklad)} content={label}>
+                              <Button
+                                 type='button'
+                                 variant='purple'
+                                 size='icon'
+                                 aria-label={label}
+                                 onClick={() => setAssignOrder({ item, isSklad })}
+                              >
+                                 {isAssigned ? <FaExchangeAlt /> : <FaUserPlus />}
+                              </Button>
+                           </Tooltip>
+                        );
+                     })}
+                  {isConfirmed && hasPartAction && canWrite && (
+                     <Tooltip content={partActionLabel}>
                         <OpenDialogButton
                            element={(props) => <Button {...props} />}
                            elementProps={{
                               ...buttonProps(<FaClipboardCheck />, 'success', 'icon'),
-                              'aria-label': 'Tayyorlanganini tasdiqlash',
+                              'aria-label': partActionLabel,
                            }}
                            dialog={TypeSkladReadyModal}
-                           dialogProps={{ orderId: item.id, parts, employeeNames: employees.map((e) => e.name) }}
+                           dialogProps={{
+                              orderId: item.id,
+                              parts,
+                              skladEmployees: skladEmployees.map((e) => e.name),
+                              shopEmployees: shopEmployees.map((e) => e.name),
+                           }}
                         />
                      </Tooltip>
                   )}
@@ -529,7 +547,13 @@ export default function OrderAccountHistoryTable({
             emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Ma'lumot topilmadi"}
             emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
          />
-         {assignOrder && <AssignOrderEmployeesModal order={assignOrder} onClose={() => setAssignOrder(null)} />}
+         {assignOrder && (
+            <AssignOrderEmployeesModal
+               order={assignOrder.item}
+               isSklad={assignOrder.isSklad}
+               onClose={() => setAssignOrder(null)}
+            />
+         )}
       </div>
    );
 }

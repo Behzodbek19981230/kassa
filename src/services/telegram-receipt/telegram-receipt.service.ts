@@ -16,7 +16,7 @@ import type {
   TelegramReceiptType,
 } from '@/services/telegram-receipt/telegram-receipt.types'
 
-/** Sending order / debt-payment receipts to clients through the Telegram bot (super_admin, admin, manager). */
+/** Sending order / debt-payment / vozvrat receipts to clients through the Telegram bot (super_admin, admin, manager). */
 export const telegramReceiptService = {
   /** Per-day totals ("Mijoz telegramiga yuborishlar"). Without dates: the last 31 days; at most 93 days. */
   listDates: async (params?: TelegramReceiptDatesParams) => {
@@ -28,7 +28,7 @@ export const telegramReceiptService = {
     const { data } = await apiClient.get<TelegramReceiptListResponse>('/telegram/receipts/', { params })
     return data
   },
-  /** The Telegram state of the given orders / debt payments (at most 500 ids), for the list columns. */
+  /** The Telegram state of the given orders / debt payments / vozvrats (at most 500 ids), for the list columns. */
   statuses: async (type: TelegramReceiptType, ids: number[]) => {
     const { data } = await apiClient.get<{ results: TelegramReceiptRow[] }>('/telegram/receipts/statuses/', {
       params: { type, ids: ids.join(',') },
@@ -49,7 +49,7 @@ export const telegramReceiptService = {
     const { data } = await apiClient.post<TelegramReceiptJobResponse>('/telegram/receipts/send/', payload)
     return data
   },
-  /** Removes messages from the clients' chats (202); orders and payments are not touched. */
+  /** Removes messages from the clients' chats (202); orders, payments and vozvrats are not touched. */
   remove: async (payload: TelegramReceiptDeletePayload) => {
     const { data } = await apiClient.post<TelegramReceiptJobResponse>('/telegram/receipts/delete/', payload)
     return data

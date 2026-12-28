@@ -13,6 +13,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
+import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
 import { receiptStateLabels } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import { useSendTelegramReceiptsMutation } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
@@ -27,15 +28,27 @@ interface ResendReceiptsModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	items: TelegramReceiptRow[];
+	/** Replaces "N ta chek qayta yuborilsinmi?". */
+	question?: string;
+	/** Shows what the client will receive (for a single receipt). */
+	withPreview?: boolean;
 	onSent: (response: TelegramReceiptJobResponse) => void;
 }
 
 /** "Qayta yuborish" (or the first send): the receipt is rebuilt from current data and sent. */
-export default function ResendReceiptsModal({ open, setOpen, items, onSent }: ResendReceiptsModalProps) {
+export default function ResendReceiptsModal({
+	open,
+	setOpen,
+	items,
+	question,
+	withPreview = false,
+	onSent,
+}: ResendReceiptsModalProps) {
 	const { notify } = useNotification();
 	const [replacePrevious, setReplacePrevious] = useState(true);
 	const sendMutation = useSendTelegramReceiptsMutation();
 	const hasSent = items.some((i) => i.state === 'sent');
+	const actionLabel = items.every((i) => i.state === 'not_sent') ? 'Yuborish' : 'Qayta yuborish';
 	// No answer from Telegram last time: the receipt may already be in the chat.
 	const toCheck = items.filter((i) => i.state === 'failed' && i.needs_check);
 
@@ -60,11 +73,11 @@ export default function ResendReceiptsModal({ open, setOpen, items, onSent }: Re
 			<ModalContent className='max-w-[480px]'>
 				<ModalHeader className='bg-ca-primary text-white'>
 					<ModalTitle className='flex items-center gap-2 text-white'>
-						<FaRedo /> Qayta yuborish
+						<FaRedo /> {actionLabel}
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
-					<p className='mb-2 text-sm text-ca-heading'>{items.length} ta chek qayta yuborilsinmi?</p>
+					<p className='mb-2 text-sm text-ca-heading'>{question ?? `${items.length} ta chek ${actionLabel === 'Yuborish' ? '' : 'qayta '}yuborilsinmi?`}</p>
 					<div className='mb-3 max-h-60 overflow-y-auto rounded-[3px] border border-ca-border'>
 						{items.map((item) => (
 							<div
@@ -78,6 +91,11 @@ export default function ResendReceiptsModal({ open, setOpen, items, onSent }: Re
 							</div>
 						))}
 					</div>
+					{withPreview && items.length === 1 && (
+						<div className='mb-3 max-h-[45vh] overflow-y-auto'>
+							<ReceiptPreview receipt={toReceiptRef(items[0])} />
+						</div>
+					)}
 					{toCheck.length > 0 && (
 						<div className='mb-3 rounded-[3px] border border-[#f87171]/50 bg-[#f87171]/10 p-2.5'>
 							<p className='mb-1 flex items-center gap-1.5 font-semibold text-[#f87171]'>
@@ -104,7 +122,7 @@ export default function ResendReceiptsModal({ open, setOpen, items, onSent }: Re
 						</div>
 					)}
 					<p>
-						Chek rasmi hozirgi ma'lumot bilan qaytadan tayyorlanadi. Buyurtma tahrirlangan bo'lsa, mijoz yangi
+						Chek rasmi hozirgi ma'lumot bilan qaytadan tayyorlanadi. Yozuv tahrirlangan bo'lsa, mijoz yangi
 						summani ko'radi.
 					</p>
 				</ModalBody>
@@ -113,7 +131,7 @@ export default function ResendReceiptsModal({ open, setOpen, items, onSent }: Re
 						Bekor qilish
 					</Button>
 					<Button type='button' variant='primary' loading={sendMutation.isPending} onClick={handleConfirm}>
-						<FaPaperPlane className='mr-1.5' /> Qayta yuborish
+						<FaPaperPlane className='mr-1.5' /> {actionLabel}
 					</Button>
 				</ModalFooter>
 			</ModalContent>

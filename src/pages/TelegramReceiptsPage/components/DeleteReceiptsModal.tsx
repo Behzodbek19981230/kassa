@@ -29,7 +29,7 @@ interface DeleteReceiptsModalProps {
 	onStarted: (response: TelegramReceiptJobResponse) => void;
 }
 
-/** "Telegramdan o'chirish": removes sent receipts from the clients' chats (orders and payments stay). */
+/** "Telegramdan o'chirish": removes sent receipts from the clients' chats (the records themselves stay). */
 export default function DeleteReceiptsModal({ open, setOpen, items, onStarted }: DeleteReceiptsModalProps) {
 	const { notify } = useNotification();
 	const deleteMutation = useDeleteTelegramReceiptsMutation();
@@ -71,8 +71,8 @@ export default function DeleteReceiptsModal({ open, setOpen, items, onStarted }:
 						))}
 					</div>
 					<p>
-						Xabar mijozning Telegramidan yo'qoladi. Tizimdagi buyurtma va qarz to'lovi o'zgarmaydi, chekni keyin
-						qayta yuborish mumkin.
+						Xabar mijozning Telegramidan yo'qoladi. Tizimdagi buyurtma, qarz to'lovi yoki vozvrat o'zgarmaydi,
+						chekni keyin qayta yuborish mumkin.
 					</p>
 				</ModalBody>
 				<ModalFooter>

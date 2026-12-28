@@ -1,6 +1,6 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
-import { useState } from 'react';
-import { FaCheck, FaEdit, FaExclamationTriangle, FaExpand, FaTrash } from 'react-icons/fa';
+import { useMemo, useState } from 'react';
+import { FaCheck, FaCommentSlash, FaEdit, FaExclamationTriangle, FaExpand, FaPaperPlane, FaRedo, FaTrash } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
    Button,
@@ -23,6 +23,16 @@ import { userService } from '@/services/user/user.service';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
 import ConfirmVozvratUpdateModal from '@/pages/VozvratOrderHistoryPage/components/ConfirmVozvratUpdateModal';
 import DeleteVozvratOrderModal from '@/pages/VozvratOrderHistoryPage/components/DeleteVozvratOrderModal';
+import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteReceiptsModal';
+import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
+import {
+   ReceiptStatusCell,
+   receiptStateFilterOptions,
+} from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
+import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
+import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
+import type { TelegramReceiptRow, TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 
 const columnHelper = createColumnHelper<VozvratOrderListItem>();
 
@@ -32,23 +42,41 @@ const userLabel = (u: { username: string; first_name: string; last_name: string 
 export default function VozvratOrderHistoryPage() {
    const navigate = useNavigate();
    const { canWrite } = useCurrentCompany();
-   const { canEditRecord, canDeleteRecord, isSuperAdmin } = usePermissions();
+   const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
    const [deletingItem, setDeletingItem] = useState<VozvratOrderListItem | null>(null);
+   const [sendReceipt, setSendReceipt] = useState<TelegramReceiptRow | null>(null);
+   const [deleteReceipt, setDeleteReceipt] = useState<TelegramReceiptRow | null>(null);
+   const [job, setJob] = useState<{ id: number; date: string } | null>(null);
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
+
+   const telegramFilter = columnFilters.find((f) => f.id === 'telegram')?.value as TelegramReceiptState | undefined;
 
    const { data, isLoading, isFetching, isError, error, refetch } = useVozvratOrderListQuery({
       page: pagination.pageIndex + 1,
       limit: pagination.pageSize,
       client: clientFilter ? Number(clientFilter) : undefined,
       created_by: createdByFilter ? Number(createdByFilter) : undefined,
+      telegram_status: canSendTelegramReceipts && telegramFilter ? telegramFilter : undefined,
    });
 
-   const results = data?.results ?? [];
+   const results = useMemo(() => data?.results ?? [], [data]);
    const paginationMeta = data?.pagination;
+
+   // The list response has no Telegram state: it is fetched for the vozvrats on this page. An unconfirmed vozvrat has
+   // no receipt and is missing from the answer.
+   const vozvratIds = useMemo(() => results.map((r) => r.id), [results]);
+   const { data: telegramById, isLoading: telegramLoading } = useTelegramReceiptStatusesQuery(
+      'vozvrat',
+      vozvratIds,
+      canSendTelegramReceipts,
+   );
+
+   const startJob = (jobId: number, receipt: TelegramReceiptRow) =>
+      setJob({ id: jobId, date: receipt.datetime.slice(0, 10) });
 
    const loadClientOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
       const result = await clientService.list({ search: search || undefined, page, limit: 20 });
@@ -119,14 +147,62 @@ export default function VozvratOrderHistoryPage() {
          header: 'Izoh',
          enableColumnFilter: false,
       }),
+      // TEMP (test): is_staff only.
+      ...(canSendTelegramReceipts
+         ? [
+            // An accessor (not a display column) so the column gets a filter; the filter goes to the API.
+            columnHelper.accessor((row) => row.id, {
+               id: 'telegram',
+               header: 'Telegram',
+               size: 140,
+               cell: ({ row }) => (
+                  <ReceiptStatusCell row={telegramById?.get(row.original.id)} loading={telegramLoading} />
+               ),
+               meta: {
+                  filterVariant: 'select',
+                  filterOptions: receiptStateFilterOptions,
+                  filterPlaceholder: 'Barchasi',
+               },
+            }),
+         ]
+         : []),
       columnHelper.display({
          id: 'actions',
          header: 'Harakatlar',
          meta: { align: 'right' },
          enableColumnFilter: false,
          cell: ({ row }) => {
+            const receipt = canSendTelegramReceipts ? telegramById?.get(row.original.id) : undefined;
+            const sendLabel = receipt?.state === 'sent' ? 'Telegramga qayta yuborish' : 'Telegramga yuborish';
             return (
                <div className='flex justify-end gap-1'>
+                  {receipt && canWrite && (
+                     <Tooltip content={receipt.can_send ? sendLabel : receipt.cannot_send_reason || 'Chek navbatda'}>
+                        <Button
+                           type='button'
+                           variant='primary'
+                           size='icon'
+                           aria-label={sendLabel}
+                           disabled={!receipt.can_send}
+                           onClick={() => setSendReceipt(receipt)}
+                        >
+                           {receipt.state === 'sent' ? <FaRedo /> : <FaPaperPlane />}
+                        </Button>
+                     </Tooltip>
+                  )}
+                  {receipt?.can_delete && canWrite && (
+                     <Tooltip content="Telegramdan o'chirish">
+                        <Button
+                           type='button'
+                           variant='purple'
+                           size='icon'
+                           aria-label="Telegramdan o'chirish"
+                           onClick={() => setDeleteReceipt(receipt)}
+                        >
+                           <FaCommentSlash />
+                        </Button>
+                     </Tooltip>
+                  )}
                   {row.original.update_status === 2 && canWrite && isSuperAdmin && (
                      <Tooltip content="Vozvrat o'zgartirilgan, tasdiqlash uchun bosing">
                         <OpenDialogButton
@@ -180,7 +256,12 @@ export default function VozvratOrderHistoryPage() {
    return (
       <>
 
-         <Panel title="Ro'yxat" onReload={() => refetch()}>
+         <Panel
+            title="Ro'yxat"
+            // TEMP (test): is_staff only.
+            actions={canSendTelegramReceipts && canWrite && <SendReceiptsButton defaultType='vozvrat' />}
+            onReload={() => refetch()}
+         >
             <DataTable
                columns={columns}
                data={results}
@@ -214,8 +295,27 @@ export default function VozvratOrderHistoryPage() {
                open={Boolean(deletingItem)}
                setOpen={(open) => !open && setDeletingItem(null)}
                item={deletingItem}
+               receipt={canSendTelegramReceipts ? telegramById?.get(deletingItem.id) : undefined}
             />
          )}
+         {sendReceipt && (
+            <ResendReceiptsModal
+               open
+               setOpen={(open) => !open && setSendReceipt(null)}
+               items={[sendReceipt]}
+               withPreview
+               onSent={(response) => startJob(response.job.id, sendReceipt)}
+            />
+         )}
+         {deleteReceipt && (
+            <DeleteReceiptsModal
+               open
+               setOpen={(open) => !open && setDeleteReceipt(null)}
+               items={[deleteReceipt]}
+               onStarted={(response) => startJob(response.job.id, deleteReceipt)}
+            />
+         )}
+         {job && <JobProgressModal open setOpen={(open) => !open && setJob(null)} jobId={job.id} date={job.date} />}
       </>
    );
 }

@@ -16,7 +16,7 @@ import {
 import { getApiErrorMessage } from '@/lib/errors';
 import { ROLE } from '@/lib/permissions';
 import { useRegisterTelegramBotMutation } from '@/services/user/user.queries';
-import type { User } from '@/services/user/user.types';
+import { isSystemUser, type User } from '@/services/user/user.types';
 
 interface TelegramBotRegisterModalProps {
 	open: boolean;
@@ -25,7 +25,11 @@ interface TelegramBotRegisterModalProps {
 }
 
 /** What the bot sends, by role; `is_send_bot` turns all of it off except the broken goods claims. */
-function botMessages(roleKey?: string) {
+function botMessages(user: User) {
+	const roleKey = user.roles?.key;
+	if (!isSystemUser(user)) {
+		return ["Biriktirilgan buyurtma va transferning yig'ish ro'yxati (rasm)"];
+	}
 	if (roleKey === ROLE.SUPER_ADMIN) {
 		return [
 			"Hamma hodimning buyurtma, qarz to'lovi, vozvrat, import va transferlari",
@@ -76,12 +80,14 @@ export default function TelegramBotRegisterModal({ open, setOpen, item }: Telegr
 					<ModalTitle>Hodimni Telegram Botdan ro'yxatdan o'tkazish</ModalTitle>
 				</ModalHeader>
 				<ModalBody className='space-y-3'>
-					<AlertBlock variant='danger' title='Eslatma' icon={<FaExclamationTriangle />}>
-						Admin tomonidan Telegram botga kirilib{' '}
-						<span className='font-semibold'>/connect {item.telegram_connect_code ?? 'KOD'}</span> yozilib
-						Enter bosiladi. Shunda "Telegram akkauntingiz user profilingizga ulandi" ga o'xshash xabar
-						olinadi. Shundan so'ng hodimning telegramiga xabarnoma boradi.
-					</AlertBlock>
+					{item.telegram_connect_code && (
+						<AlertBlock variant='danger' title='Eslatma' icon={<FaExclamationTriangle />}>
+							Hodim o'z Telegramidan kompaniya botiga kirib{' '}
+							<span className='font-semibold'>/connect {item.telegram_connect_code}</span> deb
+							yozadi. Shunda "Telegram akkauntingiz user profilingizga ulandi" ga o'xshash xabar
+							olinadi. Shundan so'ng hodimning telegramiga xabarnoma boradi.
+						</AlertBlock>
+					)}
 
 					<Checkbox
 						className='my-2'
@@ -93,31 +99,32 @@ export default function TelegramBotRegisterModal({ open, setOpen, item }: Telegr
 					<div>
 						<p className='mb-1 text-xs font-semibold text-ca-heading'>Bu hodimga boradigan xabarlar</p>
 						<ul className='m-0 list-disc space-y-0.5 pl-4'>
-							{botMessages(item.roles?.key).map((message) => (
+							{botMessages(item).map((message) => (
 								<li key={message}>{message}</li>
 							))}
 						</ul>
 					</div>
 
-					<div>
-						<label className='mb-1 block text-xs font-semibold text-ca-heading'>
-							Telegram ulanish kodi
-						</label>
-						<div className='flex gap-2'>
-							<Input value={item.telegram_connect_code ?? ''} disabled />
-							<Button
-								type='button'
-								variant='white'
-								size='icon'
-								aria-label='Nusxalash'
-								onClick={handleCopy}
-								disabled={!item.telegram_connect_code}
-							>
-								<FaCopy />
-							</Button>
+					{item.telegram_connect_code && (
+						<div>
+							<label className='mb-1 block text-xs font-semibold text-ca-heading'>
+								Telegram ulanish kodi
+							</label>
+							<div className='flex gap-2'>
+								<Input value={item.telegram_connect_code} disabled />
+								<Button
+									type='button'
+									variant='white'
+									size='icon'
+									aria-label='Nusxalash'
+									onClick={handleCopy}
+								>
+									<FaCopy />
+								</Button>
+							</div>
+							{copied && <p className='mt-1 text-[11px] text-ca-green'>Nusxalandi</p>}
 						</div>
-						{copied && <p className='mt-1 text-[11px] text-ca-green'>Nusxalandi</p>}
-					</div>
+					)}
 
 					<div>
 						<label className='mb-1 block text-xs font-semibold text-ca-heading'>Telegram ID</label>

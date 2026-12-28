@@ -188,7 +188,12 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 		}),
 		columnHelper.accessor('paid', {
 			header: "To'langan ($)",
-			cell: (info) => `${formatNumber(info.getValue(), 2)} $`,
+			cell: ({ row }) => (
+				<>
+					{formatNumber(row.original.paid, 2)} $
+					{row.original.type === 'vozvrat' && <div className='text-[11px]'>Qaytarilgan pul</div>}
+				</>
+			),
 		}),
 		columnHelper.accessor('remaining_debt', {
 			header: 'Qolgan qarz ($)',

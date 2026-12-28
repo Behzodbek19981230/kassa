@@ -211,7 +211,7 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 											</TableHead>
 											<TableHead>Barcha mijozlar</TableHead>
 											<TableHead>Chek</TableHead>
-											<TableHead>To'langan ($)</TableHead>
+											<TableHead>{receiptType === 'vozvrat' ? 'Qaytarilgan pul ($)' : "To'langan ($)"}</TableHead>
 											<TableHead>Qolgan qarz ($)</TableHead>
 											<TableHead>Telegram</TableHead>
 										</TableRow>

@@ -59,25 +59,35 @@ export const orderAccountHistoryService = {
 		const { data } = await apiClient.patch<OrderAccountHistoryItem>(`/order-account-history/${id}/`, payload);
 		return data;
 	},
-	/** `readyUrl` is the `ready_url` of a `status_order_parts` entry. */
-	markTypeSkladReady: async (readyUrl: string) => {
-		const { data } = await apiClient.post<MarkTypeSkladReadyResponse>(toApiPath(readyUrl), {});
+	/** `typeSklad` is the `type_sklad` of a `status_order_parts` entry. */
+	markTypeSkladReady: async (id: number, typeSklad: number) => {
+		const { data } = await apiClient.post<MarkTypeSkladReadyResponse>(
+			`/order-account-history/${id}/type-sklad/${typeSklad}/ready/`,
+		);
 		return data;
 	},
-	listEmployees: async (id: number) => {
+	reopenTypeSklad: async (id: number, typeSklad: number) => {
+		await apiClient.post(`/order-account-history/${id}/type-sklad/${typeSklad}/reopen/`);
+	},
+	/** Who one part of the order may be assigned to: the sklad part or the store part. */
+	listEmployees: async (id: number, isSklad: boolean) => {
 		const { data } = await apiClient.get<{ results: OrderAssignableEmployee[] }>(
 			`/order-account-history/${id}/employees/`,
+			{ params: { is_sklad: isSklad } },
 		);
 		return data.results;
 	},
-	// `employees` is always the full list, for the first assignment and for later changes alike.
-	assignEmployees: async (id: number, employees: number[]) => {
-		const { data } = await apiClient.post<AssignOrderEmployeesResponse>(`/order-account-history/${id}/employees/`, {
-			employees,
-		});
+	// `employees` is always the part's full list, for the first assignment and for later changes alike.
+	// `is_sklad` belongs in the URL, not in the body.
+	assignEmployees: async (id: number, isSklad: boolean, employees: number[]) => {
+		const { data } = await apiClient.post<AssignOrderEmployeesResponse>(
+			`/order-account-history/${id}/employees/`,
+			{ employees },
+			{ params: { is_sklad: isSklad } },
+		);
 		return data;
 	},
-	listBotMessages: async (params?: OrderBotMessageListParams) => {
+	listBotMessages: async (params: OrderBotMessageListParams) => {
 		const { data } = await apiClient.get<OrderBotMessageListResponse>('/order-account-history/bot-messages/', {
 			params,
 		});

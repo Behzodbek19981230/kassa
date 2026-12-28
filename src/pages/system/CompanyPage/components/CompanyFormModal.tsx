@@ -56,6 +56,9 @@ const companyFormSchema = z.object({
    address: z.string().min(1, 'Manzil kiritilishi shart'),
    active: z.boolean(),
    is_logistika: z.boolean(),
+   is_order_sent_avto_telegram: z.boolean(),
+   is_order_debt_sent_avto_telegram: z.boolean(),
+   is_vozvrat_sent_avto_telegram: z.boolean(),
    telegram_bot_username: z.string(),
    telegram_channel_url: z.string(),
    instagram_url: z.string(),
@@ -64,6 +67,13 @@ const companyFormSchema = z.object({
       .string()
       .max(MAX_RESPONSIBILITIES_LENGTH, "Matn juda uzun: formatlash bilan birga 20 000 belgidan oshmasligi kerak"),
 });
+
+/** Receipts the client may get through the Telegram bot without anyone pressing "Yuborish". */
+const AUTO_TELEGRAM_FIELDS = [
+   { name: 'is_order_sent_avto_telegram', label: 'Buyurtma chekini avtomatik yuborish' },
+   { name: 'is_order_debt_sent_avto_telegram', label: "Qarz to'lovi chekini avtomatik yuborish" },
+   { name: 'is_vozvrat_sent_avto_telegram', label: 'Vozvrat chekini avtomatik yuborish' },
+] as const;
 
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
@@ -119,6 +129,9 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                address: item.address,
                active: item.is_active,
                is_logistika: item.is_logistika ?? true,
+               is_order_sent_avto_telegram: item.is_order_sent_avto_telegram ?? false,
+               is_order_debt_sent_avto_telegram: item.is_order_debt_sent_avto_telegram ?? false,
+               is_vozvrat_sent_avto_telegram: item.is_vozvrat_sent_avto_telegram ?? false,
                telegram_bot_username: item.telegram_bot_username ?? '',
                telegram_channel_url: item.telegram_channel_url ?? '',
                instagram_url: item.instagram_url ?? '',
@@ -139,6 +152,9 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                address: '',
                active: true,
                is_logistika: true,
+               is_order_sent_avto_telegram: false,
+               is_order_debt_sent_avto_telegram: false,
+               is_vozvrat_sent_avto_telegram: false,
                telegram_bot_username: '',
                telegram_channel_url: '',
                instagram_url: '',
@@ -209,6 +225,9 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
          address: values.address.trim(),
          is_active: values.active,
          is_logistika: values.is_logistika,
+         is_order_sent_avto_telegram: values.is_order_sent_avto_telegram,
+         is_order_debt_sent_avto_telegram: values.is_order_debt_sent_avto_telegram,
+         is_vozvrat_sent_avto_telegram: values.is_vozvrat_sent_avto_telegram,
          telegram_bot_username: values.telegram_bot_username.trim(),
          telegram_channel_url: values.telegram_channel_url.trim(),
          instagram_url: values.instagram_url.trim(),
@@ -384,6 +403,24 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
                      <FormField label='YouTube' error={errors.youtube_url?.message} horizontal={false} className='mb-0'>
                         <Input placeholder='https://youtube.com/...' {...register('youtube_url')} />
                      </FormField>
+                  </div>
+
+                  <SectionTitle>Cheklarni mijozga avtomatik yuborish</SectionTitle>
+                  <div className='mb-4'>
+                     {AUTO_TELEGRAM_FIELDS.map(({ name, label }) => (
+                        <Controller
+                           key={name}
+                           name={name}
+                           control={control}
+                           render={({ field }) => (
+                              <Checkbox label={label} checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
+                           )}
+                        />
+                     ))}
+                     <p className='text-[11px] text-ca-text'>
+                        Faqat botga ulangan va tasdiqlangan mijozlarga boradi. Yoqilguncha yaratilgan yozuvlar o'zi
+                        yuborilmaydi.
+                     </p>
                   </div>
 
                   <SectionTitle>Hodim mas'uliyatlari</SectionTitle>

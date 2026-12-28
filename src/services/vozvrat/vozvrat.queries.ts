@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshReceiptStatuses } from '@/services/telegram-receipt/telegram-receipt.queries';
 import { vozvratService } from '@/services/vozvrat/vozvrat.service';
 import type {
 	VozvratCalculatePayload,
@@ -54,6 +55,7 @@ export function useVozvratConfirmMutation() {
 	return useMutation({
 		mutationFn: (payload: VozvratConfirmPayload) => vozvratService.confirm(payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: ['vozvrat'] });
 			queryClient.invalidateQueries({ queryKey: ['clients'] });
 			queryClient.invalidateQueries({ queryKey: ['order-account-history'] });
@@ -67,6 +69,7 @@ export function useUpdateVozvratOrderMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: VozvratOrderUpdatePayload }) =>
 			vozvratService.update(id, payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: ['vozvrat'] });
 		},
 	});
@@ -78,6 +81,7 @@ export function useUpdateVozvratOrderStatusMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: VozvratOrderUpdateStatusPayload }) =>
 			vozvratService.updateStatus(id, payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: ['vozvrat'] });
 		},
 	});
@@ -89,6 +93,7 @@ export function useUpdateVozvratSaleMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: VozvratUpdateVozvratPayload }) =>
 			vozvratService.updateVozvrat(id, payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: ['vozvrat'] });
 			queryClient.invalidateQueries({ queryKey: ['clients'] });
 			queryClient.invalidateQueries({ queryKey: ['order-account-history'] });
@@ -101,6 +106,7 @@ export function useDeleteVozvratOrderMutation() {
 	return useMutation({
 		mutationFn: (id: number) => vozvratService.remove(id),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: ['vozvrat'] });
 		},
 	});

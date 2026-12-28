@@ -1,7 +1,7 @@
 import {
+	EMPLOYEE_ROLE,
 	isSystemUser,
-	USER_TYPE,
-	type EmployeeType,
+	type EmployeeRoleKey,
 	type User,
 	type UserListParams,
 } from '@/services/user/user.types';
@@ -16,20 +16,20 @@ export const USER_TAB_CONFIG: Record<
 		label: string;
 		/** What the tab's list asks `GET /user/` for. */
 		params: UserListParams;
-		/** Tab 2 / Tab 3 add account-only employees of this type; the form sends it itself. */
-		employeeType?: EmployeeType;
+		/** Tab 2 / Tab 3 add account-only employees with this role; the form sends it itself. */
+		employeeRole?: EmployeeRoleKey;
 	}
 > = {
 	system: { label: 'Tizim foydalanuvchilari', params: { is_system_user: true, is_active: true } },
 	store: {
 		label: "Oddiy Do'kon Hodim",
-		params: { type: USER_TYPE.STORE_EMPLOYEE, is_active: true },
-		employeeType: USER_TYPE.STORE_EMPLOYEE,
+		params: { role_key: EMPLOYEE_ROLE.STORE, is_active: true },
+		employeeRole: EMPLOYEE_ROLE.STORE,
 	},
 	sklad: {
 		label: 'Oddiy Sklad Hodim',
-		params: { type: USER_TYPE.SKLAD_EMPLOYEE, is_active: true },
-		employeeType: USER_TYPE.SKLAD_EMPLOYEE,
+		params: { role_key: EMPLOYEE_ROLE.SKLAD, is_active: true },
+		employeeRole: EMPLOYEE_ROLE.SKLAD,
 	},
 	archive: { label: 'Arxiv hodimlar', params: { is_active: false } },
 };
@@ -39,8 +39,8 @@ export function isUserTab(value: string | null): value is UserTab {
 }
 
 /** The tab a user is listed in. */
-export function getUserTab(user: Pick<User, 'is_active' | 'is_system_user' | 'type'>): UserTab {
+export function getUserTab(user: Pick<User, 'is_active' | 'is_system_user' | 'role_key'>): UserTab {
 	if (!user.is_active) return 'archive';
 	if (isSystemUser(user)) return 'system';
-	return user.type === USER_TYPE.STORE_EMPLOYEE ? 'store' : 'sklad';
+	return user.role_key === EMPLOYEE_ROLE.STORE ? 'store' : 'sklad';
 }

@@ -9,9 +9,11 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
-import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
-import { useMarkTypeSkladReadyMutation } from '@/services/order-account-history/order-account-history.queries';
+import {
+	useMarkTypeSkladReadyMutation,
+	useReopenTypeSkladMutation,
+} from '@/services/order-account-history/order-account-history.queries';
 import type { OrderTypeSkladStatusPart } from '@/services/order-account-history/order-account-history.types';
 
 interface TypeSkladReadyModalProps {
@@ -19,19 +21,27 @@ interface TypeSkladReadyModalProps {
 	setOpen: (open: boolean) => void;
 	orderId: number;
 	parts: OrderTypeSkladStatusPart[];
-	/** Names of the sklad employees the order is assigned to. */
-	employeeNames?: string[];
+	/** Names of the employees each part is assigned to. */
+	skladEmployees?: string[];
+	shopEmployees?: string[];
 }
 
-/** Marks the order ready per TypeSklad ("Sklad", "Do'kon", ...), each one separately. */
-export default function TypeSkladReadyModal({ open, setOpen, orderId, parts, employeeNames = [] }: TypeSkladReadyModalProps) {
+/** Marks the order ready per TypeSklad ("Sklad", "Do'kon", ...), each one separately, or moves a ready one back. */
+export default function TypeSkladReadyModal({
+	open,
+	setOpen,
+	orderId,
+	parts,
+	skladEmployees = [],
+	shopEmployees = [],
+}: TypeSkladReadyModalProps) {
 	const { notify } = useNotification();
 	const readyMutation = useMarkTypeSkladReadyMutation();
-	const { canMarkOrderPartReady } = usePermissions();
+	const reopenMutation = useReopenTypeSkladMutation();
 
-	async function handleReady(part: OrderTypeSkladStatusPart) {
+	async function handleAction(mutation: typeof readyMutation | typeof reopenMutation, part: OrderTypeSkladStatusPart) {
 		try {
-			await readyMutation.mutateAsync({ orderId, part });
+			await mutation.mutateAsync({ orderId, part });
 		} catch (err) {
 			notify({ title: getApiErrorMessage(err, 'Xatolik yuz berdi') });
 		}
@@ -46,10 +56,13 @@ export default function TypeSkladReadyModal({ open, setOpen, orderId, parts, emp
 				<ModalBody>
 					<div className='flex flex-col gap-2'>
 						{parts.map((part) => {
-							const isPending =
-								readyMutation.isPending &&
-								readyMutation.variables?.orderId === orderId &&
-								readyMutation.variables?.part.type_sklad === part.type_sklad;
+							const isPending = [readyMutation, reopenMutation].some(
+								(m) =>
+									m.isPending &&
+									m.variables?.orderId === orderId &&
+									m.variables?.part.type_sklad === part.type_sklad,
+							);
+							const employeeNames = part.is_sklad ? skladEmployees : shopEmployees;
 							return (
 								<div
 									key={part.type_sklad}
@@ -60,22 +73,33 @@ export default function TypeSkladReadyModal({ open, setOpen, orderId, parts, emp
 										<span className={cn('font-semibold', part.color === 'green' ? 'text-ca-green' : 'text-ca-red')}>
 											{part.text}
 										</span>
-										{part.is_sklad && employeeNames.length > 0 && (
+										{employeeNames.length > 0 && (
 											<div className='mt-0.5'>Hodim: {employeeNames.join(', ')}</div>
 										)}
-										{part.needs_employee && part.status_key === 'in_progress' && (
-											<div className='mt-0.5 text-ca-orange'>Avval sklad xodimiga biriktiring</div>
-										)}
 									</div>
-									{canMarkOrderPartReady(part) && (
+									{part.can_mark_ready && (
 										<Button
 											type='button'
 											variant='success'
 											size='sm'
 											disabled={isPending}
-											onClick={() => handleReady(part)}
+											onClick={() => handleAction(readyMutation, part)}
 										>
 											{isPending ? 'Saqlanmoqda...' : 'Tayyorlandi'}
+										</Button>
+									)}
+									{part.needs_employee && !part.can_mark_ready && (
+										<span className='text-xs font-semibold text-ca-orange'>Avval hodim biriktiring</span>
+									)}
+									{part.can_reopen && (
+										<Button
+											type='button'
+											variant='warning'
+											size='sm'
+											disabled={isPending}
+											onClick={() => handleAction(reopenMutation, part)}
+										>
+											{isPending ? 'Saqlanmoqda...' : 'Jarayonga qaytarish'}
 										</Button>
 									)}
 								</div>

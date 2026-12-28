@@ -30,9 +30,11 @@ type Employee = PickerEmployee;
 const ROLE_GROUPS: Record<string, string> = {
 	sklad_manager: 'Sklad managerlar',
 	sklad_xodim: 'Sklad xodimlari',
+	oddiy_sklad_hodim: 'Oddiy sklad hodimlari',
 	sotuvchi: 'Sotuvchilar',
 	manager: 'Managerlar',
 	admin: 'Adminlar',
+	oddiy_dokon_hodim: "Oddiy do'kon hodimlari",
 };
 
 /** Letters and digits only, so apostrophe variants (o' / oʻ / o‘) and spaces don't matter. */

@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshReceiptStatuses } from '@/services/telegram-receipt/telegram-receipt.queries';
 import { orderAccountHistoryService } from '@/services/order-account-history/order-account-history.service';
 import type {
 	OrderTypeSkladStatusPart,
@@ -24,7 +25,7 @@ const orderAccountHistoryKeys = {
 	detailProducts: (id?: number) => ['order-account-history', 'detail-products', id] as const,
 	changeLogs: (id?: number) => ['order-account-history', 'change-logs', id] as const,
 	orderAndDebt: (params?: OrderAndDebtListParams) => ['order-account-history', 'order-and-debt', params] as const,
-	employees: (id: number) => ['order-account-history', 'employees', id] as const,
+	employees: (id: number, isSklad: boolean) => ['order-account-history', 'employees', id, isSklad] as const,
 	botMessages: (params?: OrderBotMessageListParams) => ['order-account-history', 'bot-messages', params] as const,
 };
 
@@ -109,6 +110,7 @@ export function useUpdateOrderAccountHistoryMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: OrderAccountHistoryUpdatePayload }) =>
 			orderAccountHistoryService.update(id, payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});
@@ -120,6 +122,7 @@ export function useUpdateOrderAccountHistoryStatusMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: OrderAccountHistoryUpdateStatusPayload }) =>
 			orderAccountHistoryService.updateStatus(id, payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});
@@ -128,18 +131,29 @@ export function useUpdateOrderAccountHistoryStatusMutation() {
 export function useMarkTypeSkladReadyMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ part }: { orderId: number; part: OrderTypeSkladStatusPart }) =>
-			orderAccountHistoryService.markTypeSkladReady(part.ready_url),
+		mutationFn: ({ orderId, part }: { orderId: number; part: OrderTypeSkladStatusPart }) =>
+			orderAccountHistoryService.markTypeSkladReady(orderId, part.type_sklad),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});
 }
 
-export function useOrderEmployeesQuery(id: number) {
+export function useReopenTypeSkladMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ orderId, part }: { orderId: number; part: OrderTypeSkladStatusPart }) =>
+			orderAccountHistoryService.reopenTypeSklad(orderId, part.type_sklad),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
+		},
+	});
+}
+
+export function useOrderEmployeesQuery(id: number, isSklad: boolean) {
 	return useQuery({
-		queryKey: orderAccountHistoryKeys.employees(id),
-		queryFn: () => orderAccountHistoryService.listEmployees(id),
+		queryKey: orderAccountHistoryKeys.employees(id, isSklad),
+		queryFn: () => orderAccountHistoryService.listEmployees(id, isSklad),
 		// The selection starts from who is assigned now, so an old list must never be shown first.
 		gcTime: 0,
 	});
@@ -148,8 +162,8 @@ export function useOrderEmployeesQuery(id: number) {
 export function useAssignOrderEmployeesMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, employees }: { id: number; employees: number[] }) =>
-			orderAccountHistoryService.assignEmployees(id, employees),
+		mutationFn: ({ id, isSklad, employees }: { id: number; isSklad: boolean; employees: number[] }) =>
+			orderAccountHistoryService.assignEmployees(id, isSklad, employees),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
@@ -186,6 +200,7 @@ export function useUpdateSaleOrderAccountHistoryMutation() {
 		mutationFn: ({ id, payload }: { id: number; payload: OrderAccountHistoryUpdateSalePayload }) =>
 			orderAccountHistoryService.updateSale(id, payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});
@@ -196,6 +211,7 @@ export function usePayDebtMutation() {
 	return useMutation({
 		mutationFn: (payload: PayDebtPayload) => orderAccountHistoryService.payDebt(payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 			queryClient.invalidateQueries({ queryKey: ['clients'] });
 			queryClient.invalidateQueries({ queryKey: ['debt-repayments'] });
@@ -204,6 +220,7 @@ export function usePayDebtMutation() {
 }
 
 function invalidateAfterDraftAction(queryClient: ReturnType<typeof useQueryClient>) {
+	refreshReceiptStatuses(queryClient);
 	queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 	queryClient.invalidateQueries({ queryKey: ['clients'] });
 	queryClient.invalidateQueries({ queryKey: ['warehouse'] });

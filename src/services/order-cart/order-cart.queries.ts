@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshReceiptStatuses } from '@/services/telegram-receipt/telegram-receipt.queries';
 import { orderCartService } from '@/services/order-cart/order-cart.service';
 import type {
 	ClearOrderCartPayload,
@@ -93,6 +94,7 @@ export function useConfirmSaleMutation() {
 	return useMutation({
 		mutationFn: (payload: ConfirmSalePayload) => orderCartService.confirmSale(payload),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			invalidateCartAndStock(queryClient);
 			queryClient.invalidateQueries({ queryKey: ['clients'] });
 		},

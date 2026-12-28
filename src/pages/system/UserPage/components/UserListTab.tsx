@@ -145,8 +145,8 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
             <Tooltip content="Ko'rish">
                <Link
                   to={`/system/users/${user.id}`}
-                  // The type lets the page ask for the documents without waiting for the user.
-                  state={{ userType: user.type }}
+                  // The role lets the page ask for the documents without waiting for the user.
+                  state={{ userRoleKey: user.role_key }}
                   aria-label="Ko'rish"
                   className={buttonVariants({ variant: 'theme', size: 'icon' })}
                >
@@ -182,8 +182,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
                      canManage &&
                      canWrite &&
                      iconButton('Blokdan chiqarish', <FaLock />, 'danger', () => setUnblockTarget(user))}
-                  {isSystemTab &&
-                     canManage &&
+                  {canManage &&
                      canWrite &&
                      iconButton("Telegram Botdan ro'yxatdan o'tkazish", <FaTelegramPlane />, 'info', () =>
                         setTelegramTarget(user),
@@ -265,7 +264,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
       meta: { align: 'right' },
       enableSorting: false,
       enableColumnFilter: false,
-      size: isSystemTab ? 250 : 180,
+      size: isArchiveTab ? 180 : 250,
       cell: ({ row }) => renderActions(row.original),
    });
 
@@ -339,7 +338,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
    ];
    // The archive mixes system users and employees, so it says which one each row was.
    const archiveKindColumn = columnHelper.accessor(
-      (row) => (isSystemUser(row) ? (row.roles?.name ?? 'Tizim foydalanuvchisi') : (row.type_name ?? USER_TYPE_LABELS[row.type ?? 0] ?? '')),
+      (row) => row.roles?.name ?? row.type_name ?? (isSystemUser(row) ? 'Tizim foydalanuvchisi' : ''),
       {
          id: 'type',
          header: 'Turi / Rol',
@@ -371,7 +370,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
                         element={(props) => <Button {...props} />}
                         elementProps={buttonProps("Qo'shish +", 'info', 'sm')}
                         dialog={UserFormModal}
-                        dialogProps={{ mode: 'create' as const, employeeType: config.employeeType }}
+                        dialogProps={{ mode: 'create' as const, employeeRole: config.employeeRole }}
                      />
                   )}
                </div>

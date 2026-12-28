@@ -57,8 +57,8 @@ function groupByDay(rows: OrderBotMessage[]) {
 	return groups;
 }
 
-/** Order pictures sent to sklad employees through the Telegram bot, with resend and delete. */
-export default function EmployeeBotTab() {
+/** Order pictures sent to the sklad or the store employees through the Telegram bot, with resend and delete. */
+export default function EmployeeBotTab({ isSklad }: { isSklad: boolean }) {
 	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
 	const pdf = usePdfOpener();
@@ -83,6 +83,7 @@ export default function EmployeeBotTab() {
 	}, [searchText, filters.search]);
 
 	const { data, isLoading, isError, error, isPlaceholderData, refetch } = useOrderBotMessagesQuery({
+		is_sklad: isSklad,
 		page,
 		limit: PAGE_SIZE,
 		date_from: filters.dateFrom || undefined,

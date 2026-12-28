@@ -22,19 +22,19 @@ export default function CustomerOrderHistoryPage() {
 		isSuperAdmin,
 		canManageOrderCart,
 		canSendTelegramReceipts,
-		canAssignOrderEmployees,
+		orderStaffIsSklad,
 		canViewBrokenClaims,
 	} = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get('tab');
 	// "Mijoz telegramiga yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
-	// "Hodim Telegram Yuborish" is Sklad Manager only; "Singan tovarlar" is Super Admin, Admin and Manager only.
+	// "Hodim Telegram Yuborish" is for the roles that assign orders; "Singan tovarlar" is Super Admin, Admin and Manager only.
 	const activeTab =
 		TABS.find(
 			(tab) =>
 				tab === tabParam &&
 				(tab !== 'telegram' || canSendTelegramReceipts) &&
-				(tab !== 'employee-bot' || canAssignOrderEmployees) &&
+				(tab !== 'employee-bot' || orderStaffIsSklad !== null) &&
 				(tab !== 'broken-claims' || canViewBrokenClaims),
 		) ?? 'all';
 	const [refetchActive, setRefetchActive] = useState<() => void>(() => () => undefined);
@@ -122,8 +122,8 @@ export default function CustomerOrderHistoryPage() {
 				...(canSendTelegramReceipts
 					? [{ value: 'telegram', label: 'Mijoz telegramiga yuborishlar', content: <TelegramReceiptsTab /> }]
 					: []),
-				...(canAssignOrderEmployees
-					? [{ value: 'employee-bot', label: 'Hodim Telegram Yuborish', content: <EmployeeBotTab /> }]
+				...(orderStaffIsSklad !== null
+					? [{ value: 'employee-bot', label: 'Hodim Telegram Yuborish', content: <EmployeeBotTab isSklad={orderStaffIsSklad} /> }]
 					: []),
 			]}
 		/>
