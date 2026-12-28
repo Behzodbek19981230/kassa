@@ -99,6 +99,43 @@ export interface OrderAccountHistoryItem {
 	employees?: OrderEmployee[];
 }
 
+/** Sent as null on an order the user may not open (`can_view: false`): hidden, which is not the same as 0. */
+type HiddenOrderField =
+	| 'exchange_rate'
+	| 'discount_amount'
+	| 'all_summ_dollar'
+	| 'all_profit_dollar'
+	| 'total_debt'
+	| 'client_total_debt'
+	| 'sum_som'
+	| 'sum_dollar'
+	| 'sum_cart'
+	| 'sum_transfers'
+	| 'all_product_sum'
+	| 'total_debt_old'
+	| 'total_debt_today'
+	| 'large_price'
+	| 'zdacha_sum'
+	| 'zdacha_dollar'
+	| 'is_price_diff';
+
+/** A row of the `grouped/` lists. */
+export type OrderAccountHistoryGroupedItem = Omit<OrderAccountHistoryItem, HiddenOrderField> & {
+	[Field in HiddenOrderField]: OrderAccountHistoryItem[Field] | null;
+} & {
+	/**
+	 * false → Sklad Manager looking at someone else's order: no prices, it can't be opened, and only
+	 * `actions.print_sklad_url` (a list without prices) can be printed.
+	 */
+	can_view?: boolean;
+	created_by_name?: string;
+	actions?: {
+		print_sklad_url?: string | null;
+		print_worker_url?: string | null;
+		print_client_url?: string | null;
+	};
+};
+
 export type OrderBotMessageState =
 	| 'queued'
 	| 'sent'
@@ -291,7 +328,7 @@ export interface OrderAccountHistoryGroup {
 	date_label: string;
 	count: number;
 	totals: Record<string, unknown>;
-	items: OrderAccountHistoryItem[];
+	items: OrderAccountHistoryGroupedItem[];
 }
 
 export interface OrderAccountHistoryGroupedResults {
@@ -340,6 +377,7 @@ export interface OrderAccountHistoryProductsOrder {
 	created_by_name: string;
 	date: string;
 	date_label: string;
+	created_time?: string;
 	cr_date_time: string;
 	created_time_label: string;
 	title: string;

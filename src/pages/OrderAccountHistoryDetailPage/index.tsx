@@ -56,7 +56,7 @@ export default function OrderAccountHistoryDetailPage() {
    const { data, isLoading, isError } = useOrderAccountHistoryProductsQuery(orderId);
    const { notify } = useNotification();
    const { canWrite } = useCurrentCompany();
-   const { canEditGivenCount, canViewChangeLogs, isSuperAdmin } = usePermissions();
+   const { canEditRecord, canViewChangeLogs, isSuperAdmin } = usePermissions();
    const cols = useColumnVisibility('order-account-history-detail', COLUMNS);
    const labelSpan = LABEL_COLUMNS.filter((c) => cols.isVisible(c)).length;
    const [printingRole, setPrintingRole] = useState<PrintRole | null>(null);
@@ -183,6 +183,9 @@ export default function OrderAccountHistoryDetailPage() {
    }
 
    const { order, report, products } = data;
+   // Changing "Berilgan soni" counts as editing the order.
+   const canEditGivenCount =
+      canWrite && canEditRecord({ created_by: order.created_by, created_time: order.created_time ?? order.cr_date_time });
 
    return (
       <>
@@ -356,7 +359,7 @@ export default function OrderAccountHistoryDetailPage() {
                                     )}
                                     {cols.isVisible('given_count') && (
                                        <TableCell>
-                                          {canWrite && canEditGivenCount(order) ? (
+                                          {canEditGivenCount ? (
                                              <button
                                                 type='button'
                                                 className='inline-flex items-center gap-1.5 font-semibold text-ca-green hover:underline'

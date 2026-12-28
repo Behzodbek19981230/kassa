@@ -61,7 +61,7 @@ export default function VozvratOrderHistoryEditPage() {
 	const vozvratId = id ? Number(id) : undefined;
 	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
-	const { canEditVozvratOrder, isSuperAdmin } = usePermissions();
+	const { canEditRecord, isSuperAdmin } = usePermissions();
 	const [formError, setFormError] = useState('');
 
 	useEffect(() => {
@@ -72,8 +72,8 @@ export default function VozvratOrderHistoryEditPage() {
 	const { data: productsData } = useVozvratOrderProductsQuery(vozvratId);
 
 	useEffect(() => {
-		if (item && !canEditVozvratOrder(item)) navigate('/vozvrat-order-history', { replace: true });
-	}, [item, canEditVozvratOrder, navigate]);
+		if (item && !canEditRecord(item)) navigate('/vozvrat-order-history', { replace: true });
+	}, [item, canEditRecord, navigate]);
 
 	const [rows, setRows] = useState<EditableVozvratRow[]>([]);
 	const [rowErrors, setRowErrors] = useState<Record<number, string>>({});

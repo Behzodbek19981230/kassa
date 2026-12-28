@@ -43,7 +43,7 @@ const emptyFilters: FilterState = { client: '', startDate: '', endDate: '', sear
 
 export default function DebtRepaymentDraftPage() {
 	const { canWrite } = useCurrentCompany();
-	const { canEditOwned, isSuperAdmin } = usePermissions();
+	const { canDeleteRecord, isSuperAdmin } = usePermissions();
 	const navigate = useNavigate();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [draftFilters, setDraftFilters] = useState<FilterState>(emptyFilters);
@@ -142,10 +142,11 @@ export default function DebtRepaymentDraftPage() {
 			size: 110,
 			cell: ({ row }) => {
 				const item = row.original;
-				const canEdit = canEditOwned(item);
+				// Restoring follows the same rule as deleting.
+				const canDelete = canWrite && canDeleteRecord({ created_time: item.created_time ?? item.datetime });
 				return (
 					<div className='flex justify-end gap-1'>
-						{canWrite && canEdit && (
+						{canDelete && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
 								elementProps={{
@@ -156,7 +157,7 @@ export default function DebtRepaymentDraftPage() {
 								dialogProps={{ id: item.id, clientName: item.client_name }}
 							/>
 						)}
-						{canWrite && canEdit && (
+						{canDelete && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
 								elementProps={{

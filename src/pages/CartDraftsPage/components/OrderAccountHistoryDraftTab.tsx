@@ -18,14 +18,14 @@ import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { clientService } from '@/services/client/client.service';
 import { useOrderAccountHistoryDraftGroupedListQuery } from '@/services/order-account-history/order-account-history.queries';
-import type { OrderAccountHistoryItem } from '@/services/order-account-history/order-account-history.types';
+import type { OrderAccountHistoryGroupedItem } from '@/services/order-account-history/order-account-history.types';
 import { useUserListQuery } from '@/services/user/user.queries';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
 import { userService } from '@/services/user/user.service';
 import OrderHardDeleteModal from '@/pages/CustomerOrderHistoryPage/components/OrderHardDeleteModal';
 import OrderReturnModal from '@/pages/CustomerOrderHistoryPage/components/OrderReturnModal';
 
-type GroupedDraftOrderItem = OrderAccountHistoryItem & {
+type GroupedDraftOrderItem = OrderAccountHistoryGroupedItem & {
 	_no: number;
 	_dateLabel: string;
 	_groupId: number;
@@ -51,7 +51,7 @@ interface OrderAccountHistoryDraftTabProps {
 export default function OrderAccountHistoryDraftTab({ onRefetchReady }: OrderAccountHistoryDraftTabProps) {
 	const navigate = useNavigate();
 	const { canWrite } = useCurrentCompany();
-	const { canEditOwned, canDeleteOrders, isSuperAdmin } = usePermissions();
+	const { canDeleteRecord, isSuperAdmin } = usePermissions();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
@@ -261,7 +261,8 @@ export default function OrderAccountHistoryDraftTab({ onRefetchReady }: OrderAcc
 			size: 190,
 			cell: ({ row }) => {
 				const item = row.original;
-				const canEdit = canEditOwned(item);
+				// Restoring follows the same rule as deleting.
+				const canDelete = canWrite && canDeleteRecord(item);
 				return (
 					<div className='flex justify-end gap-1'>
 						<Button
@@ -273,7 +274,7 @@ export default function OrderAccountHistoryDraftTab({ onRefetchReady }: OrderAcc
 						>
 							<FaExpand />
 						</Button>
-						{canWrite && canEdit && (
+						{canDelete && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
 								elementProps={{
@@ -284,7 +285,7 @@ export default function OrderAccountHistoryDraftTab({ onRefetchReady }: OrderAcc
 								dialogProps={{ id: item.id, clientName: item.client_name }}
 							/>
 						)}
-						{canWrite && (canEdit || canDeleteOrders) && (
+						{canDelete && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
 								elementProps={{

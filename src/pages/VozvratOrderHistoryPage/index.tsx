@@ -32,7 +32,7 @@ const userLabel = (u: { username: string; first_name: string; last_name: string 
 export default function VozvratOrderHistoryPage() {
    const navigate = useNavigate();
    const { canWrite } = useCurrentCompany();
-   const { canEditVozvratOrder, canDeleteOrders, isSuperAdmin } = usePermissions();
+   const { canEditRecord, canDeleteRecord, isSuperAdmin } = usePermissions();
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
    const [deletingItem, setDeletingItem] = useState<VozvratOrderListItem | null>(null);
@@ -140,7 +140,7 @@ export default function VozvratOrderHistoryPage() {
                         />
                      </Tooltip>
                   )}
-                  {canWrite && canEditVozvratOrder(row.original) && (
+                  {canWrite && canEditRecord(row.original) && (
                      <Button
                         type='button'
                         variant='warning'
@@ -160,7 +160,7 @@ export default function VozvratOrderHistoryPage() {
                   >
                      <FaExpand />
                   </Button>
-                  {canWrite && canDeleteOrders && (
+                  {canWrite && canDeleteRecord(row.original) && (
                      <Button
                         type='button'
                         variant='danger'

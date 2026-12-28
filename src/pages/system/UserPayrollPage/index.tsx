@@ -302,15 +302,9 @@ export default function UserPayrollPage() {
 						<span className='rounded-md bg-ca-silver px-3 py-1 text-sm font-bold text-ca-heading'>
 							{fmtSom(user?.oylik_som ?? userDetail?.oylik_som)}
 						</span>
-						<button
-							type='button'
-							aria-label="Oylik tarifini o'zgartirish"
-							title="Oylik tarifini o'zgartirish"
-							onClick={() => setRateOpen(true)}
-							className='flex h-8 w-8 items-center justify-center rounded-md border border-ca-border text-xs text-ca-text hover:bg-ca-silver hover:text-ca-heading'
-						>
-							<FaPen />
-						</button>
+						<Button type='button' variant='warning' size='sm' onClick={() => setRateOpen(true)}>
+							<FaPen className='mr-1.5' /> Oylikni yangilash
+						</Button>
 						<div className='ml-auto flex items-center gap-3'>
 							<div className='w-32'>
 								<Select value={String(year)} onValueChange={(v) => {

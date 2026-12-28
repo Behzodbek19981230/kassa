@@ -103,6 +103,8 @@ export interface DebtRepaymentListParams extends ListParams {
 export interface DebtRepaymentGroupedItem {
   id: number
   row_type: string
+  created_time?: string
+  /** When the payment was accepted. */
   datetime: string
   datetime_label: string
   date: string

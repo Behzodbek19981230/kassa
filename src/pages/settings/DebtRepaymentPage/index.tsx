@@ -87,9 +87,8 @@ function toDebtRepayment(item: DebtRepaymentGroupedItem): DebtRepayment {
 
 export default function DebtRepaymentPage() {
 	const { canWrite } = useCurrentCompany();
-	const { canEditOwned, canEditDebtRepayment, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
-	// Everyone can view the list; add/delete/confirm are Super Admin only.
-	// Edit: Super Admin always, everyone else only their own payments dated today.
+	const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
+	// Everyone can view the list (the server sends each role its own payments); add / confirm are Super Admin only.
 	const canManage = canWrite && isSuperAdmin;
 	const { notify } = useNotification();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -245,8 +244,9 @@ export default function DebtRepaymentPage() {
 			size: 220,
 			cell: ({ row }) => {
 				const item = row.original;
-				const canEdit = canEditOwned(item);
-				const canEditPayment = canWrite && canEditDebtRepayment(item);
+				const record = { created_by: item.created_by, created_time: item.created_time ?? item.datetime };
+				const canEditPayment = canWrite && canEditRecord(record);
+				const canDeletePayment = canWrite && canDeleteRecord(record);
 				return (
 					<div className='flex items-center justify-end gap-1'>
 						{canManage && !item.is_read && (
@@ -282,7 +282,7 @@ export default function DebtRepaymentPage() {
 								dialogProps={{ mode: 'edit' as const, item: toDebtRepayment(item) }}
 							/>
 						)}
-						{canManage && canEdit && (
+						{canDeletePayment && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
 								elementProps={{

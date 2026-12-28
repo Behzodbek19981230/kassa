@@ -91,7 +91,7 @@ export default function OrderAccountHistoryEditPage() {
    const orderId = id ? Number(id) : undefined;
    const { notify } = useNotification();
    const { canWrite } = useCurrentCompany();
-   const { canEditCustomerOrder, isSuperAdmin } = usePermissions();
+   const { canEditRecord, isSuperAdmin } = usePermissions();
    const [formError, setFormError] = useState('');
 
    useEffect(() => {
@@ -105,8 +105,8 @@ export default function OrderAccountHistoryEditPage() {
    );
 
    useEffect(() => {
-      if (item && !canEditCustomerOrder(item)) navigate('/customer-order-history', { replace: true });
-   }, [item, canEditCustomerOrder, navigate]);
+      if (item && !canEditRecord(item)) navigate('/customer-order-history', { replace: true });
+   }, [item, canEditRecord, navigate]);
 
    const [rows, setRows] = useState<EditableProductRow[]>([]);
    const [rowErrors, setRowErrors] = useState<Record<number, string>>({});

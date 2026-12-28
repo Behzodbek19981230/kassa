@@ -1,6 +1,6 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
-import { useEffect, useMemo, useState } from 'react';
-import { FaCheck, FaClipboardCheck, FaEdit, FaExchangeAlt, FaExclamationTriangle, FaExpand, FaTimesCircle, FaTrash, FaUserPlus } from 'react-icons/fa';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { FaCheck, FaClipboardCheck, FaEdit, FaExchangeAlt, FaExclamationTriangle, FaExpand, FaPrint, FaTimesCircle, FaTrash, FaUserPlus } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
    Button,
@@ -9,14 +9,17 @@ import {
    type ComboboxLoadResult,
    DataTable,
    Tooltip,
+   useNotification,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
-import { getApiErrorMessage } from '@/lib/errors';
+import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
+import { getApiErrorMessage, getApiErrorMessageAsync } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { clientService } from '@/services/client/client.service';
 import { useOrderAccountHistoryGroupedListQuery } from '@/services/order-account-history/order-account-history.queries';
-import type { OrderAccountHistoryItem } from '@/services/order-account-history/order-account-history.types';
+import { orderAccountHistoryService } from '@/services/order-account-history/order-account-history.service';
+import type { OrderAccountHistoryGroupedItem } from '@/services/order-account-history/order-account-history.types';
 import { useUserListQuery } from '@/services/user/user.queries';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
 import { userService } from '@/services/user/user.service';
@@ -33,7 +36,7 @@ import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/tel
 import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 import { cn } from '@/lib/utils';
 
-type GroupedOrderAccountHistoryItem = OrderAccountHistoryItem & {
+type GroupedOrderAccountHistoryItem = OrderAccountHistoryGroupedItem & {
    _no: number;
    _dateLabel: string;
    _groupId: number;
@@ -52,6 +55,11 @@ function formatDateTime(value: string) {
    return `${date} ${time}`;
 }
 
+/** A price cell: null is a hidden amount (someone else's order), never 0. */
+function money(value: string | number | null | undefined, format: (value: string | number) => ReactNode) {
+   return value == null ? '—' : format(value);
+}
+
 interface OrderAccountHistoryTableProps {
    isDebtorOnly: boolean;
    canWrite: boolean;
@@ -64,9 +72,11 @@ export default function OrderAccountHistoryTable({
    onRefetchReady,
 }: OrderAccountHistoryTableProps) {
    const navigate = useNavigate();
+   const { notify } = useNotification();
+   const [printingId, setPrintingId] = useState<number | null>(null);
    const {
-      canEditCustomerOrder,
-      canDeleteOrders,
+      canEditRecord,
+      canDeleteRecord,
       isSuperAdmin,
       canMarkOrderPartReady,
       canAssignOrderEmployees,
@@ -79,7 +89,7 @@ export default function OrderAccountHistoryTable({
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
    // Kept here rather than in the row, so a list refetch doesn't close the modal.
-   const [assignOrder, setAssignOrder] = useState<OrderAccountHistoryItem | null>(null);
+   const [assignOrder, setAssignOrder] = useState<OrderAccountHistoryGroupedItem | null>(null);
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
@@ -141,6 +151,20 @@ export default function OrderAccountHistoryTable({
       };
    };
 
+   /** Someone else's order: the list to collect it by, without prices. */
+   async function handlePrintSklad(orderId: number, url: string) {
+      const tab = openPendingTab();
+      setPrintingId(orderId);
+      try {
+         loadBlobIntoTab(await orderAccountHistoryService.printByUrl(url), tab);
+      } catch (err) {
+         tab?.close();
+         notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "PDF yuklab bo'lmadi") });
+      } finally {
+         setPrintingId(null);
+      }
+   }
+
    const columns = [
       columnHelper.display({
          id: 'no',
@@ -198,7 +222,7 @@ export default function OrderAccountHistoryTable({
          header: 'Kim buyurtma oldi',
          cell: (info) => {
             const detail = info.row.original.created_by_detail;
-            return detail ? userLabel(detail) : (userLabelById.get(info.getValue()) ?? '');
+            return detail ? userLabel(detail) : (info.row.original.created_by_name ?? userLabelById.get(info.getValue()) ?? '');
          },
          meta: {
             filterVariant: 'select',
@@ -210,20 +234,20 @@ export default function OrderAccountHistoryTable({
          header: "To'lanadigan summa ($)",
          size: 150,
          enableColumnFilter: false,
-         cell: (info) => formatNumber(info.getValue(), 2),
+         cell: (info) => money(info.getValue(), (v) => formatNumber(v, 2)),
       }),
       columnHelper.accessor('all_summ_dollar', {
          id: 'paid_summa',
          header: "To'langan summa ($)",
          size: 150,
          enableColumnFilter: false,
-         cell: (info) => `${formatNumber(info.getValue(), 2)} $`,
+         cell: (info) => money(info.getValue(), (v) => `${formatNumber(v, 2)} $`),
       }),
       columnHelper.accessor('discount_amount', {
          header: 'Chegirma ($)',
          size: 120,
          enableColumnFilter: false,
-         cell: (info) => `${formatNumber(info.getValue(), 2)} $`,
+         cell: (info) => money(info.getValue(), (v) => `${formatNumber(v, 2)} $`),
       }),
       columnHelper.display({
          id: 'zdacha',
@@ -231,19 +255,23 @@ export default function OrderAccountHistoryTable({
          size: 150,
          enableColumnFilter: false,
          cell: ({ row }) =>
-            `${formatNumber(row.original.zdacha_sum)} so'm / ${formatNumber(row.original.zdacha_dollar, 2)} $`,
+            money(
+               row.original.zdacha_sum ?? row.original.zdacha_dollar,
+               () => `${formatNumber(row.original.zdacha_sum)} so'm / ${formatNumber(row.original.zdacha_dollar, 2)} $`,
+            ),
       }),
       columnHelper.accessor('total_debt_today', {
          header: 'Bugungi qarz ($)',
          size: 130,
          enableColumnFilter: false,
-         cell: (info) => formatNumber(info.getValue(), 2),
+         cell: (info) => money(info.getValue(), (v) => formatNumber(v, 2)),
       }),
       columnHelper.accessor('client_total_debt', {
          header: 'Umumiy qolgan qarz ($)',
          size: 160,
          enableColumnFilter: false,
          cell: (info) => {
+            if (info.getValue() == null) return '—';
             const value = Number(info.getValue()) || 0;
             return (
                <span className={value > 0 ? 'font-bold text-ca-red' : 'font-bold text-ca-green'}>
@@ -258,7 +286,7 @@ export default function OrderAccountHistoryTable({
                header: 'Jami foyda ($)',
                size: 130,
                enableColumnFilter: false,
-               cell: (info) => formatNumber(info.getValue(), 2),
+               cell: (info) => money(info.getValue(), (v) => formatNumber(v, 2)),
             }),
          ]
          : []),
@@ -359,6 +387,8 @@ export default function OrderAccountHistoryTable({
             const assignLabel = employees.length > 0 ? 'Hodimni almashtirish' : 'Hodimga biriktirish';
             // Ready/update-confirm actions are hidden until the order itself is confirmed.
             const isConfirmed = Boolean(item.order_account_status);
+            const canView = item.can_view !== false;
+            const printSkladUrl = item.actions?.print_sklad_url;
             return (
                <div className='flex justify-end gap-1'>
                   {canAssignOrderEmployees && item.can_assign_employees && canWrite && (
@@ -400,7 +430,7 @@ export default function OrderAccountHistoryTable({
                         />
                      </Tooltip>
                   )}
-                  {!isDebtorOnly && canWrite && canEditCustomerOrder(item) && (
+                  {!isDebtorOnly && canWrite && canEditRecord(item) && (
                      <Button
                         type='button'
                         variant='info'
@@ -411,16 +441,33 @@ export default function OrderAccountHistoryTable({
                         <FaEdit />
                      </Button>
                   )}
-                  <Button
-                     type='button'
-                     variant='default'
-                     size='icon'
-                     aria-label='Batafsil'
-                     onClick={() => navigate(`/customer-order-history/${item.id}`)}
-                  >
-                     <FaExpand />
-                  </Button>
-                  {!isDebtorOnly && canWrite && canDeleteOrders && (
+                  {canView ? (
+                     <Button
+                        type='button'
+                        variant='default'
+                        size='icon'
+                        aria-label='Batafsil'
+                        onClick={() => navigate(`/customer-order-history/${item.id}`)}
+                     >
+                        <FaExpand />
+                     </Button>
+                  ) : (
+                     printSkladUrl && (
+                        <Tooltip content="Yig'ish ro'yxati (narxsiz)">
+                           <Button
+                              type='button'
+                              variant='primary'
+                              size='icon'
+                              aria-label="Yig'ish ro'yxati"
+                              disabled={printingId === item.id}
+                              onClick={() => handlePrintSklad(item.id, printSkladUrl)}
+                           >
+                              <FaPrint />
+                           </Button>
+                        </Tooltip>
+                     )
+                  )}
+                  {!isDebtorOnly && canWrite && canDeleteRecord(item) && (
                      <>
                         <OpenDialogButton
                            element={(props) => <Button {...props} />}

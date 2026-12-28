@@ -13,10 +13,6 @@ export const ROLE = {
 	SKLAD_XODIM: 'sklad_xodim',
 } as const;
 
-// Roles that bypass ownership checks entirely. An allowlist (rather than a
-// blocklist of restricted roles) so an unrecognized/future role key
-// defaults to the safer own-records-only behavior instead of silently
-// getting unrestricted access.
 /** Roles that start on (and fall back to) the order page instead of the warehouse products list. */
 const PLACE_ORDER_HOME_ROLES: string[] = [ROLE.SOTUVCHI, ROLE.SKLAD_XODIM];
 
@@ -24,8 +20,6 @@ const PLACE_ORDER_HOME_ROLES: string[] = [ROLE.SOTUVCHI, ROLE.SKLAD_XODIM];
 export function getHomePath(roleKey: string | null | undefined) {
 	return roleKey && PLACE_ORDER_HOME_ROLES.includes(roleKey) ? '/place-order' : '/warehouse-products';
 }
-
-const UNRESTRICTED_ROLES: string[] = [ROLE.SUPER_ADMIN, ROLE.MANAGER];
 
 /** "06.11.2026" or "2026-11-06..." -> "2026-11-06" (the sklad list sends the first form). */
 function toIsoDay(value: string | null | undefined) {
@@ -81,11 +75,9 @@ export function usePermissions() {
 	// "Tizim boshqaruvi", Admin under "Sozlamalar". Admin may only add; edit / delete stay Super Admin only.
 	const canViewProductCategories = isSuperAdmin || isAdmin;
 	const canEditProductCategories = isSuperAdmin;
-	// "Qarz to'lov karzinka" (/settings/debt-repayments-drafts): Super Admin + Admin; restore / delete only own
-	// records (canEditOwned), the deleted-repayments history stays Super Admin only.
+	// "Qarz to'lov karzinka" (/settings/debt-repayments-drafts): Super Admin + Admin; restore / delete by
+	// canDeleteRecord, the deleted-repayments history stays Super Admin only.
 	const canViewDebtRepaymentDrafts = isSuperAdmin || isAdmin;
-	// Delete in "Mijoz buyurtmalar tarixi" (Draftga olish) and "Vozvrat buyurtmalar tarixi": Super Admin + Admin
-	const canDeleteOrders = isSuperAdmin || isAdmin;
 
 	// "Qarzdorlar ro'yxati" (/settings/debtors, read-only): Super Admin + Admin under "Sozlamalar", Manager as its own menu item.
 	const canViewClientDebtors = isSuperAdmin || isManager || isAdmin;
@@ -130,42 +122,21 @@ export function usePermissions() {
 		return currentUserId != null && item.created_by === currentUserId && toIsoDay(item.cr_date) === todayTashkent();
 	}
 
-	// order-account-history / debt-repayment / vozvrat-order / product-account-history:
-	// Super Admin + Manager unrestricted; every other role only their own records.
-	function canEditOwned(item: { created_by?: number | string | null }) {
-		if (!roleKey) return false;
-		if (UNRESTRICTED_ROLES.includes(roleKey)) return true;
-		return item.created_by === currentUserId;
-	}
-
-	// "Berilgan soni" on an order's detail page: whoever may edit the order (canEditOwned), plus Sklad Manager on any order.
-	function canEditGivenCount(item: { created_by?: number | string | null }) {
-		return isSkladManager || canEditOwned(item);
-	}
-
-	// "Mijoz buyurtmalar tarixi" / "Vozvrat buyurtmalar tarixi" edit (Tahrirlash): Super Admin, or whoever created the order.
-	function canEditOrder(item: { created_by?: number | null }) {
+	// Orders, debt repayments and vozvrats (the server applies the same two rules). "Today" is the Tashkent day the
+	// record was created (`created_time`), not the date written on it.
+	// Edit, an order's product lines and "Berilgan soni" included: Super Admin any record; everyone else only the ones
+	// they created themselves today.
+	function canEditRecord(item: { created_by?: number | string | null; created_time?: string | null }) {
 		if (isSuperAdmin) return true;
-		return currentUserId != null && item.created_by === currentUserId;
+		if (currentUserId == null || item.created_by == null || Number(item.created_by) !== currentUserId) return false;
+		return tashkentDay(item.created_time) === todayTashkent();
 	}
 
-	// "Mijoz buyurtmalar tarixi" edit (Tahrirlash): Super Admin any order; everyone else only
-	// their own orders dated today.
-	function canEditCustomerOrder(item: { created_by?: number | null; date?: string | null }) {
+	// Delete (to the draft or for good) and restore from the draft: Super Admin any record; Admin the ones created
+	// today, whoever created them; nobody else.
+	function canDeleteRecord(item: { created_time?: string | null }) {
 		if (isSuperAdmin) return true;
-		return canEditOrder(item) && item.date?.slice(0, 10) === todayTashkent();
-	}
-
-	// "Vozvrat buyurtmalar tarixi" edit (Tahrirlash): Super Admin any vozvrat; everyone else only
-	// their own vozvrats dated today.
-	function canEditVozvratOrder(item: { created_by?: number | null; date?: string | null }) {
-		return canEditCustomerOrder(item);
-	}
-
-	// "To'langan qarzlar" (debt-repayment) edit: Super Admin any payment; everyone else only
-	// the payments they accepted themselves, dated today.
-	function canEditDebtRepayment(item: { created_by?: number | null; date?: string | null }) {
-		return canEditCustomerOrder(item);
+		return isAdmin && tashkentDay(item.created_time) === todayTashkent();
 	}
 
 	// "Xarajatlar" (/system/expenses): Super Admin sees every expense; every other role (Admin, Manager,
@@ -293,7 +264,6 @@ export function usePermissions() {
 		canViewProductCategories,
 		canEditProductCategories,
 		isAdmin,
-		canDeleteOrders,
 		canManageConsignor,
 		canEditConsignor,
 		hasTopLevelConsignorMenu,
@@ -317,12 +287,8 @@ export function usePermissions() {
 		canViewClients,
 		canEditSklad,
 		canEditSkladImport,
-		canEditOwned,
-		canEditGivenCount,
-		canEditOrder,
-		canEditCustomerOrder,
-		canEditDebtRepayment,
-		canEditVozvratOrder,
+		canEditRecord,
+		canDeleteRecord,
 		canViewChangeLogs,
 		canViewBrokenClaims,
 		canViewWarehouseTransfer,

@@ -67,7 +67,6 @@ export interface User {
 	is_login_blocked: boolean;
 	login_blocked_at?: string | null;
 	failed_login_attempts?: number;
-	send_bot_type: string | null;
 	is_send_bot: boolean;
 	telegram_connect_code: string | null;
 	telegram_id: string | number | null;
@@ -101,7 +100,6 @@ export interface UserPayrollSummary {
 }
 
 export interface UserTelegramBotRegisterPayload {
-	send_bot_type: string;
 	is_send_bot: boolean;
 }
 
