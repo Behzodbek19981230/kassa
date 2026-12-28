@@ -27,7 +27,7 @@ export default function CustomerOrderHistoryPage() {
 	} = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get('tab');
-	// "Mijoz telegramiga yuborishlar" is TEMP (test) is_staff only; anyone else asking for it gets the first tab.
+	// "Mijoz telegramiga yuborishlar" is for Super Admin, Admin and Manager; anyone else asking for it gets the first tab.
 	// "Hodim Telegram Yuborish" is for the roles that assign orders; "Singan tovarlar" is Super Admin, Admin and Manager only.
 	const activeTab =
 		TABS.find(
@@ -55,7 +55,6 @@ export default function CustomerOrderHistoryPage() {
 				// The "Mijozdan qarzdorlik" tab has no cart or Telegram button.
 				!isDebtorOnly && (
 					<>
-						{/* TEMP (test): is_staff only. */}
 						{canSendTelegramReceipts && <SendReceiptsButton defaultType='order' />}
 						{canManageOrderCart && (
 							<Button type='button' variant='danger' size='sm' onClick={() => navigate('/order-cart')}>

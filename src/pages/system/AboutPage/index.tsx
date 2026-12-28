@@ -9,13 +9,24 @@ import {
    FaUser,
    FaYoutube,
 } from 'react-icons/fa';
-import { Badge, Button, buttonProps, Panel, Skeleton, Tooltip } from '@/components/ui';
-import OpenDialogButton from '@/components/OpenDialogButton';
+import { useNavigate } from 'react-router-dom';
+import { Badge, Button, Panel, Skeleton, Tooltip } from '@/components/ui';
+import RichTextView from '@/components/RichTextView';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { resolveMediaUrl } from '@/lib/media';
-import CompanyFormModal from '@/pages/system/CompanyPage/components/CompanyFormModal';
 import { useCompanyQuery } from '@/services/company/company.queries';
+
+/** Receipts the Telegram bot may send to the client by itself. */
+const AUTO_RECEIPTS = [
+   { key: 'is_order_sent_avto_telegram', label: 'Buyurtma cheki' },
+   { key: 'is_order_debt_sent_avto_telegram', label: "Qarz to'lovi cheki" },
+   { key: 'is_vozvrat_sent_avto_telegram', label: 'Vozvrat cheki' },
+] as const;
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+   return <div className='mb-3 text-[11px] font-semibold tracking-wide text-ca-theme uppercase'>{children}</div>;
+}
 
 /** One labelled fact with a round icon; an empty value hides the whole item. */
 function InfoItem({ icon, label, value }: { icon: React.ReactNode; label: string; value?: string | null }) {
@@ -78,6 +89,7 @@ function SocialLink({
 }
 
 export default function AboutPage() {
+   const navigate = useNavigate();
    const { companyId, isSuperAdmin } = useCurrentCompany();
    const { data: company, isLoading, isFetching, isError, error, refetch } = useCompanyQuery(companyId);
 
@@ -101,12 +113,14 @@ export default function AboutPage() {
             actions={
                isSuperAdmin &&
                company && (
-                  <OpenDialogButton
-                     element={(props) => <Button {...props} />}
-                     elementProps={{ ...buttonProps(<FaEdit />, 'warning', 'icon'), 'aria-label': 'Tahrirlash' }}
-                     dialog={CompanyFormModal}
-                     dialogProps={{ mode: 'edit' as const, item: company }}
-                  />
+                  <Button
+                     variant='warning'
+                     size='icon'
+                     aria-label='Tahrirlash'
+                     onClick={() => navigate('/system/about/edit')}
+                  >
+                     <FaEdit />
+                  </Button>
                )
             }
             onReload={() => {
@@ -132,7 +146,7 @@ export default function AboutPage() {
             ) : !company ? (
                <div className='py-10 text-center text-ca-text'>Tashkilot topilmadi</div>
             ) : (
-               <div className='max-w-5xl'>
+               <div>
                   <div className='flex flex-col gap-5 sm:flex-row sm:items-start'>
                      {company.logo ? (
                         <img
@@ -202,6 +216,30 @@ export default function AboutPage() {
                   {company.address?.trim() && (
                      <div className='mt-5'>
                         <InfoItem icon={<FaBuilding />} label='Manzil' value={company.address} />
+                     </div>
+                  )}
+
+                  <div className='mt-6 border-t border-ca-border pt-5'>
+                     <SectionTitle>Cheklarni mijozga avtomatik yuborish</SectionTitle>
+                     <div className='flex flex-wrap gap-x-8 gap-y-3'>
+                        {AUTO_RECEIPTS.map(({ key, label }) => (
+                           <div key={key} className='flex items-center gap-2 text-sm text-ca-heading'>
+                              {label}
+                              <Badge variant={company[key] ? 'success' : 'danger'}>
+                                 {company[key] ? 'Yoqilgan' : "O'chirilgan"}
+                              </Badge>
+                           </div>
+                        ))}
+                     </div>
+                  </div>
+
+                  {company.employee_responsibilities?.trim() && (
+                     <div className='mt-6 border-t border-ca-border pt-5'>
+                        <SectionTitle>Hodim mas'uliyatlari</SectionTitle>
+                        <RichTextView
+                           html={company.employee_responsibilities}
+                           className='max-w-5xl text-sm text-ca-heading'
+                        />
                      </div>
                   )}
                </div>

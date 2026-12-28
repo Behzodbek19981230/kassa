@@ -10,12 +10,6 @@ import {
    type ComboboxLoadResult,
    FormField,
    Input,
-   Modal,
-   ModalBody,
-   ModalContent,
-   ModalFooter,
-   ModalHeader,
-   ModalTitle,
    Skeleton,
    Textarea,
    useNotification,
@@ -77,11 +71,12 @@ const AUTO_TELEGRAM_FIELDS = [
 
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
-interface CompanyFormModalProps {
-   open: boolean;
-   setOpen: (open: boolean) => void;
+interface CompanyFormProps {
    mode: 'create' | 'edit';
+   /** The company being edited; its values are read once, when the form mounts. */
    item?: Company;
+   /** Called after a successful save and on cancel. */
+   onClose: () => void;
 }
 
 /** An optional phone field: stays empty until a digit is typed, and goes back to empty when all digits are erased. */
@@ -98,7 +93,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
    );
 }
 
-export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyFormModalProps) {
+export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
    const { notify } = useNotification();
    const [formError, setFormError] = useState('');
    const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -246,7 +241,7 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
             await createMutation.mutateAsync({ payload, logo: logoFile });
             notify({ title: "Tashkilot qo'shildi" });
          }
-         setOpen(false);
+         onClose();
       } catch (err) {
          setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
       }
@@ -258,7 +253,7 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
          <div className='mt-7 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ca-theme/15 text-[11px] font-semibold text-ca-theme'>
             {index}
          </div>
-         <div className='grid flex-1 grid-cols-2 gap-3'>
+         <div className='grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2'>
             <FormField label='Ism' error={errors[nameKey]?.message} horizontal={false} className='mb-0'>
                <Input placeholder='Ism familiya' {...register(nameKey)} />
             </FormField>
@@ -282,200 +277,192 @@ export default function CompanyFormModal({ open, setOpen, mode, item }: CompanyF
    );
 
    return (
-      <Modal open={open} onOpenChange={setOpen}>
-         <ModalContent className='max-w-2xl'>
-            <ModalHeader>
-               <ModalTitle>{mode === 'edit' ? 'Tashkilotni tahrirlash' : "Tashkilot qo'shish"}</ModalTitle>
-            </ModalHeader>
-            <form onSubmit={onSubmit} noValidate>
-               <ModalBody>
-                  {formError && (
-                     <div className='mb-3 rounded border border-ca-danger-border bg-ca-danger-bg px-3 py-2 text-xs text-ca-red'>
-                        {formError}
-                     </div>
+      <form onSubmit={onSubmit} noValidate className='max-w-5xl'>
+         {formError && (
+            <div className='mb-3 rounded border border-ca-danger-border bg-ca-danger-bg px-3 py-2 text-xs text-ca-red'>
+               {formError}
+            </div>
+         )}
+
+         <SectionTitle>Asosiy ma'lumotlar</SectionTitle>
+         <FormField label='Logo' horizontal={false} className='mb-3'>
+            <div className='flex items-center gap-3'>
+               {logoPreview ? (
+                  <img
+                     src={logoPreview}
+                     alt='Logo'
+                     className='h-14 w-14 rounded-lg border border-ca-border object-contain'
+                  />
+               ) : (
+                  <div className='flex h-14 w-14 items-center justify-center rounded-lg border border-ca-border bg-ca-silver text-[11px] text-ca-text'>
+                     Logo
+                  </div>
+               )}
+               <input type='file' accept='image/*' onChange={handleLogoChange} className='text-xs' />
+            </div>
+         </FormField>
+         <div className='mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <FormField label='Nomi' error={errors.name?.message} required horizontal={false} className='mb-0'>
+               <Input {...register('name')} />
+            </FormField>
+            <FormField label='Firma nomi' error={errors.firma_name?.message} horizontal={false} className='mb-0'>
+               <Input placeholder='Masalan: Elegant Chinni MChJ' {...register('firma_name')} />
+            </FormField>
+         </div>
+         <div className='mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <FormField label='Kodi' error={errors.code?.message} required horizontal={false} className='mb-0'>
+               <Input {...register('code')} />
+            </FormField>
+            <FormField label='Telefon' error={errors.phone?.message} required horizontal={false} className='mb-0'>
+               <Controller
+                  name='phone'
+                  control={control}
+                  render={({ field }) => (
+                     <Input
+                        inputMode='numeric'
+                        placeholder='+998 XX XXX XX XX'
+                        value={field.value}
+                        onChange={(e) => field.onChange(formatUzPhone(e.target.value))}
+                        onBlur={field.onBlur}
+                     />
                   )}
+               />
+            </FormField>
+         </div>
 
-                  <SectionTitle>Asosiy ma'lumotlar</SectionTitle>
-                  <FormField label='Logo' horizontal={false} className='mb-3'>
-                     <div className='flex items-center gap-3'>
-                        {logoPreview ? (
-                           <img
-                              src={logoPreview}
-                              alt='Logo'
-                              className='h-14 w-14 rounded-lg border border-ca-border object-contain'
-                           />
-                        ) : (
-                           <div className='flex h-14 w-14 items-center justify-center rounded-lg border border-ca-border bg-ca-silver text-[11px] text-ca-text'>
-                              Logo
-                           </div>
-                        )}
-                        <input type='file' accept='image/*' onChange={handleLogoChange} className='text-xs' />
-                     </div>
-                  </FormField>
-                  <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField label='Nomi' error={errors.name?.message} required horizontal={false} className='mb-0'>
-                        <Input {...register('name')} />
-                     </FormField>
-                     <FormField label='Firma nomi' error={errors.firma_name?.message} horizontal={false} className='mb-0'>
-                        <Input placeholder='Masalan: Elegant Chinni MChJ' {...register('firma_name')} />
-                     </FormField>
-                  </div>
-                  <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField label='Kodi' error={errors.code?.message} required horizontal={false} className='mb-0'>
-                        <Input {...register('code')} />
-                     </FormField>
-                     <FormField label='Telefon' error={errors.phone?.message} required horizontal={false} className='mb-0'>
-                        <Controller
-                           name='phone'
-                           control={control}
-                           render={({ field }) => (
-                              <Input
-                                 inputMode='numeric'
-                                 placeholder='+998 XX XXX XX XX'
-                                 value={field.value}
-                                 onChange={(e) => field.onChange(formatUzPhone(e.target.value))}
-                                 onBlur={field.onBlur}
-                              />
-                           )}
-                        />
-                     </FormField>
-                  </div>
+         <SectionTitle>Mas'ul shaxslar</SectionTitle>
+         {responsiblePerson(1, 'super_admin_name', 'super_admin_phone')}
+         {responsiblePerson(2, 'admin_name', 'admin_phone')}
 
-                  <SectionTitle>Mas'ul shaxslar</SectionTitle>
-                  {responsiblePerson(1, 'super_admin_name', 'super_admin_phone')}
-                  {responsiblePerson(2, 'admin_name', 'admin_phone')}
-
-                  <SectionTitle>Manzil</SectionTitle>
-                  <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField label='Viloyat' error={errors.region?.message} required horizontal={false} className='mb-0'>
-                        <Controller
-                           name='region'
-                           control={control}
-                           render={({ field }) => (
-                              <Combobox
-                                 value={field.value}
-                                 onChange={handleRegionChange}
-                                 loadOptions={loadRegionOptions}
-                                 selectedLabel={item?.region_detail?.name}
-                                 placeholder='Tanlang...'
-                                 searchPlaceholder='Viloyat qidirish...'
-                                 clearable
-                              />
-                           )}
-                        />
-                     </FormField>
-                     <FormField label='Tuman' error={errors.district?.message} required horizontal={false} className='mb-0'>
-                        <Controller
-                           name='district'
-                           control={control}
-                           render={({ field }) => (
-                              <Combobox
-                                 value={field.value}
-                                 onChange={field.onChange}
-                                 loadOptions={loadDistrictOptions}
-                                 selectedLabel={item?.district_detail?.name}
-                                 placeholder='Tanlang...'
-                                 searchPlaceholder='Tuman qidirish...'
-                                 disabled={!regionValue}
-                                 clearable
-                              />
-                           )}
-                        />
-                     </FormField>
-                  </div>
-                  <FormField label='Manzil' error={errors.address?.message} required horizontal={false} className='mb-3'>
-                     <Textarea rows={2} {...register('address')} />
-                  </FormField>
-
-                  <SectionTitle>Ijtimoiy tarmoqlar</SectionTitle>
-                  <div className='mb-3 grid grid-cols-2 gap-3'>
-                     <FormField label='Telegram bot' error={errors.telegram_bot_username?.message} horizontal={false} className='mb-0'>
-                        <Input placeholder='@username' {...register('telegram_bot_username')} />
-                     </FormField>
-                     <FormField label='Telegram kanal' error={errors.telegram_channel_url?.message} horizontal={false} className='mb-0'>
-                        <Input placeholder='https://t.me/...' {...register('telegram_channel_url')} />
-                     </FormField>
-                  </div>
-                  <div className='mb-4 grid grid-cols-2 gap-3'>
-                     <FormField label='Instagram' error={errors.instagram_url?.message} horizontal={false} className='mb-0'>
-                        <Input placeholder='https://instagram.com/...' {...register('instagram_url')} />
-                     </FormField>
-                     <FormField label='YouTube' error={errors.youtube_url?.message} horizontal={false} className='mb-0'>
-                        <Input placeholder='https://youtube.com/...' {...register('youtube_url')} />
-                     </FormField>
-                  </div>
-
-                  <SectionTitle>Cheklarni mijozga avtomatik yuborish</SectionTitle>
-                  <div className='mb-4'>
-                     {AUTO_TELEGRAM_FIELDS.map(({ name, label }) => (
-                        <Controller
-                           key={name}
-                           name={name}
-                           control={control}
-                           render={({ field }) => (
-                              <Checkbox label={label} checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
-                           )}
-                        />
-                     ))}
-                     <p className='text-[11px] text-ca-text'>
-                        Faqat botga ulangan va tasdiqlangan mijozlarga boradi. Yoqilguncha yaratilgan yozuvlar o'zi
-                        yuborilmaydi.
-                     </p>
-                  </div>
-
-                  <SectionTitle>Hodim mas'uliyatlari</SectionTitle>
-                  <FormField
-                     label="Hodim ma'lumotnomasi (PDF) uchun matn"
-                     error={errors.employee_responsibilities?.message}
-                     horizontal={false}
-                     className='mb-4'
-                  >
-                     <Controller
-                        name='employee_responsibilities'
-                        control={control}
-                        render={({ field }) => (
-                           <Suspense fallback={<Skeleton className='h-52' />}>
-                              <RichTextEditor value={field.value} onChange={field.onChange} ariaLabel="Hodim mas'uliyatlari" />
-                           </Suspense>
-                        )}
+         <SectionTitle>Manzil</SectionTitle>
+         <div className='mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <FormField label='Viloyat' error={errors.region?.message} required horizontal={false} className='mb-0'>
+               <Controller
+                  name='region'
+                  control={control}
+                  render={({ field }) => (
+                     <Combobox
+                        value={field.value}
+                        onChange={handleRegionChange}
+                        loadOptions={loadRegionOptions}
+                        selectedLabel={item?.region_detail?.name}
+                        placeholder='Tanlang...'
+                        searchPlaceholder='Viloyat qidirish...'
+                        clearable
                      />
-                     {mode === 'create' && (
-                        <p className='mt-1 text-[11px] text-ca-text'>Bo'sh qoldirilsa, tayyor boshlang'ich matn qo'yiladi.</p>
-                     )}
-                  </FormField>
+                  )}
+               />
+            </FormField>
+            <FormField label='Tuman' error={errors.district?.message} required horizontal={false} className='mb-0'>
+               <Controller
+                  name='district'
+                  control={control}
+                  render={({ field }) => (
+                     <Combobox
+                        value={field.value}
+                        onChange={field.onChange}
+                        loadOptions={loadDistrictOptions}
+                        selectedLabel={item?.district_detail?.name}
+                        placeholder='Tanlang...'
+                        searchPlaceholder='Tuman qidirish...'
+                        disabled={!regionValue}
+                        clearable
+                     />
+                  )}
+               />
+            </FormField>
+         </div>
+         <FormField label='Manzil' error={errors.address?.message} required horizontal={false} className='mb-3'>
+            <Textarea rows={2} {...register('address')} />
+         </FormField>
 
-                  <div className='flex items-center gap-6'>
-                     <Controller
-                        name='active'
-                        control={control}
-                        render={({ field }) => (
-                           <Checkbox inline label='Faol' checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
-                        )}
-                     />
-                     <Controller
-                        name='is_logistika'
-                        control={control}
-                        render={({ field }) => (
-                           <Checkbox
-                              inline
-                              label='Logistika'
-                              checked={field.value}
-                              onCheckedChange={(v) => field.onChange(!!v)}
-                           />
-                        )}
-                     />
-                  </div>
-               </ModalBody>
-               <ModalFooter>
-                  <Button type='button' variant='white' onClick={() => setOpen(false)}>
-                     Bekor qilish
-                  </Button>
-                  <Button type='submit' variant='success' loading={isSaving}>
-                     Saqlash
-                  </Button>
-               </ModalFooter>
-            </form>
-         </ModalContent>
-      </Modal>
+         <SectionTitle>Ijtimoiy tarmoqlar</SectionTitle>
+         <div className='mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <FormField label='Telegram bot' error={errors.telegram_bot_username?.message} horizontal={false} className='mb-0'>
+               <Input placeholder='@username' {...register('telegram_bot_username')} />
+            </FormField>
+            <FormField label='Telegram kanal' error={errors.telegram_channel_url?.message} horizontal={false} className='mb-0'>
+               <Input placeholder='https://t.me/...' {...register('telegram_channel_url')} />
+            </FormField>
+         </div>
+         <div className='mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <FormField label='Instagram' error={errors.instagram_url?.message} horizontal={false} className='mb-0'>
+               <Input placeholder='https://instagram.com/...' {...register('instagram_url')} />
+            </FormField>
+            <FormField label='YouTube' error={errors.youtube_url?.message} horizontal={false} className='mb-0'>
+               <Input placeholder='https://youtube.com/...' {...register('youtube_url')} />
+            </FormField>
+         </div>
+
+         <SectionTitle>Cheklarni mijozga avtomatik yuborish</SectionTitle>
+         <div className='mb-4'>
+            {AUTO_TELEGRAM_FIELDS.map(({ name, label }) => (
+               <Controller
+                  key={name}
+                  name={name}
+                  control={control}
+                  render={({ field }) => (
+                     <Checkbox label={label} checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
+                  )}
+               />
+            ))}
+            <p className='text-[11px] text-ca-text'>
+               Faqat botga ulangan va tasdiqlangan mijozlarga boradi. Yoqilguncha yaratilgan yozuvlar o'zi
+               yuborilmaydi.
+            </p>
+         </div>
+
+         <SectionTitle>Hodim mas'uliyatlari</SectionTitle>
+         <FormField
+            label="Hodim ma'lumotnomasi (PDF) uchun matn"
+            error={errors.employee_responsibilities?.message}
+            horizontal={false}
+            className='mb-4'
+         >
+            <Controller
+               name='employee_responsibilities'
+               control={control}
+               render={({ field }) => (
+                  <Suspense fallback={<Skeleton className='h-52' />}>
+                     <RichTextEditor value={field.value} onChange={field.onChange} ariaLabel="Hodim mas'uliyatlari" />
+                  </Suspense>
+               )}
+            />
+            {mode === 'create' && (
+               <p className='mt-1 text-[11px] text-ca-text'>Bo'sh qoldirilsa, tayyor boshlang'ich matn qo'yiladi.</p>
+            )}
+         </FormField>
+
+         <div className='flex items-center gap-6'>
+            <Controller
+               name='active'
+               control={control}
+               render={({ field }) => (
+                  <Checkbox inline label='Faol' checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
+               )}
+            />
+            <Controller
+               name='is_logistika'
+               control={control}
+               render={({ field }) => (
+                  <Checkbox
+                     inline
+                     label='Logistika'
+                     checked={field.value}
+                     onCheckedChange={(v) => field.onChange(!!v)}
+                  />
+               )}
+            />
+         </div>
+
+         <div className='mt-5 flex justify-end gap-2 border-t border-ca-border pt-4'>
+            <Button type='button' variant='white' onClick={onClose}>
+               Bekor qilish
+            </Button>
+            <Button type='submit' variant='success' loading={isSaving}>
+               Saqlash
+            </Button>
+         </div>
+      </form>
    );
 }

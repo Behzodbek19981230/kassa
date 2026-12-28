@@ -81,7 +81,7 @@ export default function OrderAccountHistoryTable({
       orderStaffIsSklad,
       canSendTelegramReceipts,
    } = usePermissions();
-   // "Telegram" column: on "Buyurtmalar" only (not "Mijozdan qarzdorlik"). TEMP (test): is_staff only.
+   // "Telegram" column: on "Buyurtmalar" only (not "Mijozdan qarzdorlik").
    const showTelegram = canSendTelegramReceipts && !isDebtorOnly;
 
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });

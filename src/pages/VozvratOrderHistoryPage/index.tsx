@@ -147,7 +147,6 @@ export default function VozvratOrderHistoryPage() {
          header: 'Izoh',
          enableColumnFilter: false,
       }),
-      // TEMP (test): is_staff only.
       ...(canSendTelegramReceipts
          ? [
             // An accessor (not a display column) so the column gets a filter; the filter goes to the API.
@@ -258,7 +257,6 @@ export default function VozvratOrderHistoryPage() {
 
          <Panel
             title="Ro'yxat"
-            // TEMP (test): is_staff only.
             actions={canSendTelegramReceipts && canWrite && <SendReceiptsButton defaultType='vozvrat' />}
             onReload={() => refetch()}
          >

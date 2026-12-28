@@ -28,6 +28,7 @@ import ProductCategoriesPage from '@/pages/system/ProductCategoriesPage';
 import ConsignorPage from '@/pages/system/ConsignorPage';
 import UserPage from '@/pages/system/UserPage';
 import CompanyPage from '@/pages/system/CompanyPage';
+import CompanyFormPage from '@/pages/system/CompanyPage/CompanyFormPage';
 import LocationPage from '@/pages/system/LocationPage';
 import SkladTypePage from '@/pages/system/SkladTypePage';
 import CountryPage from '@/pages/system/CountryPage';
@@ -234,6 +235,9 @@ export default function App() {
 							<Route path='system/payment-cards/:id/payments' element={<PaymentCardPaymentsPage />} />
 						</Route>
 						<Route path='system/companies' element={<CompanyPage />} />
+						<Route path='system/companies/create' element={<CompanyFormPage mode='create' />} />
+						<Route path='system/companies/:id/edit' element={<CompanyFormPage mode='edit' />} />
+						<Route path='system/about/edit' element={<CompanyFormPage mode='about' />} />
 						<Route path='system/locations' element={<LocationPage />} />
 						<Route path='system/sklad-types' element={<SkladTypePage />} />
 						<Route path='system/countries' element={<CountryPage />} />

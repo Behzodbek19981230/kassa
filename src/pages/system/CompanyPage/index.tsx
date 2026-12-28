@@ -6,11 +6,11 @@ import {
 } from '@tanstack/react-table';
 import { useState } from 'react';
 import { FaEdit, FaExclamationTriangle, FaTrash } from 'react-icons/fa';
+import { useNavigate } from 'react-router-dom';
 import { Badge, Button, buttonProps, DataTable, Panel } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
-import CompanyFormModal from '@/pages/system/CompanyPage/components/CompanyFormModal';
 import DeleteCompanyModal from '@/pages/system/CompanyPage/components/DeleteCompanyModal';
 import { useCompanyListQuery } from '@/services/company/company.queries';
 import type { Company } from '@/services/company/company.types';
@@ -18,6 +18,7 @@ import type { Company } from '@/services/company/company.types';
 const columnHelper = createColumnHelper<Company>();
 
 export default function CompanyPage() {
+	const navigate = useNavigate();
 	const { canWrite } = useCurrentCompany();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [sorting, setSorting] = useState<SortingState>([]);
@@ -70,15 +71,14 @@ export default function CompanyPage() {
 			cell: ({ row }) => (
 				<div className='flex justify-end gap-1'>
 					{canWrite && (
-						<OpenDialogButton
-							element={(props) => <Button {...props} />}
-							elementProps={{
-								...buttonProps(<FaEdit />, 'warning', 'icon'),
-								'aria-label': 'Tahrirlash',
-							}}
-							dialog={CompanyFormModal}
-							dialogProps={{ mode: 'edit' as const, item: row.original }}
-						/>
+						<Button
+							variant='warning'
+							size='icon'
+							aria-label='Tahrirlash'
+							onClick={() => navigate(`/system/companies/${row.original.id}/edit`)}
+						>
+							<FaEdit />
+						</Button>
 					)}
 					{canWrite && (
 						<OpenDialogButton
@@ -103,12 +103,9 @@ export default function CompanyPage() {
 				title="Ro'yxat"
 				actions={
 					canWrite && (
-						<OpenDialogButton
-							element={(props) => <Button {...props} />}
-							elementProps={buttonProps("Qo'shish +", 'info', 'sm')}
-							dialog={CompanyFormModal}
-							dialogProps={{ mode: 'create' as const }}
-						/>
+						<Button variant='info' size='sm' onClick={() => navigate('/system/companies/create')}>
+							Qo'shish +
+						</Button>
 					)
 				}
 				onReload={() => {

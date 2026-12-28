@@ -224,7 +224,6 @@ export default function DebtRepaymentPage() {
 		}),
 		columnHelper.accessor('created_by_name', { header: 'Kim qabul qildi', size: 150 }),
 		columnHelper.accessor('text', { header: 'Izoh' }),
-		// TEMP (test): is_staff only.
 		...(canSendTelegramReceipts
 			? [
 					columnHelper.display({
@@ -306,7 +305,6 @@ export default function DebtRepaymentPage() {
 				title="Ro'yxat"
 				actions={
 					<>
-						{/* TEMP (test): is_staff only. */}
 						{canSendTelegramReceipts && <SendReceiptsButton defaultType='debt' />}
 						{canManage && (
 							<OpenDialogButton

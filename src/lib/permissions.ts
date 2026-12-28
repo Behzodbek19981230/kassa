@@ -169,8 +169,7 @@ export function usePermissions() {
 	// Sending order / debt-payment / vozvrat receipts to clients through the Telegram bot ("Mijoz buyurtmalar tarixi":
 	// "Telegramga yuborish" + "Telegram" column on "Buyurtmalar" and "To'langan qarzlar", and the "Telegram
 	// yuborishlar" tab; the same on "Vozvrat buyurtmalar tarixi"): Super Admin + Admin + Manager (the API answers 403 to anyone else).
-	// TEMP (test): is_staff only, on top of the roles.
-	const canSendTelegramReceipts = isStaff && (isSuperAdmin || isAdmin || isManager);
+	const canSendTelegramReceipts = isSuperAdmin || isAdmin || isManager;
 
 	// "Kassa" (joriy kassa, harakatlar, topshirish, tarix): Super Admin + Admin. Cancelling a closing: Super Admin only.
 	// Only users with `is_kassa`.
