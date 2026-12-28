@@ -56,6 +56,7 @@ const clientFormSchema = z.object({
 	district: z.string().min(1, 'Tuman tanlanishi shart'),
 	is_profit_loss: z.boolean(),
 	is_blocked: z.boolean(),
+	is_product_count_view: z.boolean(),
 });
 
 type ClientFormValues = z.infer<typeof clientFormSchema>;
@@ -86,6 +87,7 @@ function clientToFormValues(client: Client): ClientFormValues {
 		district: client.district ? String(client.district) : '',
 		is_profit_loss: Boolean(client.is_profit_loss),
 		is_blocked: Boolean(client.is_blocked),
+		is_product_count_view: Boolean(client.is_product_count_view),
 	};
 }
 
@@ -110,6 +112,8 @@ export default function ClientFormModal({
 	// Qarz limit and Keshbek are Super Admin only, on create as well.
 	const showLimitFields = showDebtField && isSuperAdmin;
 	const showStatusFlags = !hideStatusFlags && !isRestrictedEdit;
+	// Super Admin only, on create as well.
+	const showProductCountFlag = showStatusFlags && isSuperAdmin;
 
 	const {
 		control,
@@ -138,6 +142,7 @@ export default function ClientFormModal({
 						district: '',
 						is_profit_loss: false,
 						is_blocked: false,
+						is_product_count_view: false,
 					},
 	});
 
@@ -202,6 +207,9 @@ export default function ClientFormModal({
 		if (showStatusFlags) {
 			payload.is_profit_loss = values.is_profit_loss ? 1 : 0;
 			payload.is_blocked = values.is_blocked;
+		}
+		if (showProductCountFlag) {
+			payload.is_product_count_view = values.is_product_count_view;
 		}
 		if (mode === 'create') {
 			if (!companyId) {
@@ -433,6 +441,20 @@ export default function ClientFormModal({
 										/>
 									)}
 								/>
+								{showProductCountFlag && (
+									<Controller
+										name='is_product_count_view'
+										control={control}
+										render={({ field }) => (
+											<Checkbox
+												inline
+												label="Telegram katalogda qoldiq sonini ko'radi"
+												checked={field.value}
+												onCheckedChange={(v) => field.onChange(!!v)}
+											/>
+										)}
+									/>
+								)}
 							</div>
 						)}
 					</ModalBody>

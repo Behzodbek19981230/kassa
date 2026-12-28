@@ -27,7 +27,12 @@ import ClientFormModal from '@/pages/settings/ClientPage/components/ClientFormMo
 import DeleteClientModal from '@/pages/settings/ClientPage/components/DeleteClientModal';
 import { useClientListQuery } from '@/services/client/client.queries';
 import { clientService } from '@/services/client/client.service';
-import { CLIENT_BLOCKED_OPTIONS, CLIENT_PROFIT_LOSS_OPTIONS, CLIENT_TYPE_OPTIONS } from '@/services/client/client.types';
+import {
+	CLIENT_BLOCKED_OPTIONS,
+	CLIENT_PRODUCT_COUNT_VIEW_OPTIONS,
+	CLIENT_PROFIT_LOSS_OPTIONS,
+	CLIENT_TYPE_OPTIONS,
+} from '@/services/client/client.types';
 import type { Client, ClientExportParams, ClientType } from '@/services/client/client.types';
 import { districtService } from '@/services/district/district.service';
 import { useRegionListQuery } from '@/services/region/region.queries';
@@ -61,6 +66,7 @@ export default function ClientPage() {
 	const typeFilter = columnFilters.find((f) => f.id === 'type')?.value as string | undefined;
 	const profitLossFilter = columnFilters.find((f) => f.id === 'is_profit_loss')?.value as string | undefined;
 	const blockedFilter = columnFilters.find((f) => f.id === 'is_blocked')?.value as string | undefined;
+	const productCountFilter = columnFilters.find((f) => f.id === 'is_product_count_view')?.value as string | undefined;
 	const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
 
 	// The subset of the table's filters that the server-side export understands.
@@ -78,6 +84,7 @@ export default function ClientPage() {
 		search: nameFilter || undefined,
 		type: (typeFilter as ClientType) || undefined,
 		is_profit_loss: isSuperAdmin && profitLossFilter ? (Number(profitLossFilter) as 0 | 1) : undefined,
+		is_product_count_view: productCountFilter ? productCountFilter === 'true' : undefined,
 		created_by: createdByFilter ? Number(createdByFilter) : undefined,
 		ordering,
 	});
@@ -215,7 +222,7 @@ export default function ClientPage() {
 					}),
 				]
 			: []),
-		// "Bloklangan" is hidden for Manager.
+		// "Bloklangan" and "Katalogda qoldiq" are hidden for Manager.
 		...(!isManager
 			? [
 					columnHelper.accessor('is_blocked', {
@@ -230,6 +237,24 @@ export default function ClientPage() {
 							filterVariant: 'select',
 							filterOptions: CLIENT_BLOCKED_OPTIONS,
 							filterSelectedLabel: (value) => CLIENT_BLOCKED_OPTIONS.find((o) => o.value === value)?.label,
+							filterPlaceholder: 'Barchasi',
+						},
+					}),
+					// Whether the client sees product counts in the Telegram catalog.
+					columnHelper.accessor('is_product_count_view', {
+						header: 'Katalogda qoldiq',
+						size: 140,
+						enableSorting: false,
+						cell: (info) => (
+							<span className={info.getValue() ? 'font-semibold text-ca-green' : undefined}>
+								{info.getValue() ? "Ko'rinadi" : "Ko'rinmaydi"}
+							</span>
+						),
+						meta: {
+							filterVariant: 'select',
+							filterOptions: CLIENT_PRODUCT_COUNT_VIEW_OPTIONS,
+							filterSelectedLabel: (value) =>
+								CLIENT_PRODUCT_COUNT_VIEW_OPTIONS.find((o) => o.value === value)?.label,
 							filterPlaceholder: 'Barchasi',
 						},
 					}),

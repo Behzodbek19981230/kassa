@@ -21,6 +21,11 @@ export const CLIENT_BLOCKED_OPTIONS = [
   { value: 'false', label: 'Bloklanmagan' },
 ]
 
+export const CLIENT_PRODUCT_COUNT_VIEW_OPTIONS = [
+  { value: 'true', label: "Ko'rinadi" },
+  { value: 'false', label: "Ko'rinmaydi" },
+]
+
 export interface ClientCompanyDetail {
   id: number
   name: string
@@ -62,6 +67,8 @@ export interface Client {
   is_profit_loss: number
   is_blocked?: boolean
   is_blocked_date?: string | null
+  /** Whether the client sees how many of each product are left in the Telegram catalog. */
+  is_product_count_view?: boolean
   type: ClientType
   company: number
   company_detail?: ClientCompanyDetail | null
@@ -97,6 +104,8 @@ export interface ClientPayload {
   keshbek?: number
   is_profit_loss?: 0 | 1
   is_blocked?: boolean
+  /** Super Admin only: the API answers 403 to anyone else who sends it. */
+  is_product_count_view?: boolean
   /** Sent on create only. */
   company?: number
 }
@@ -110,6 +119,7 @@ export interface ClientListParams extends ListParams {
   is_profit_loss?: 0 | 1
   is_telegram_started?: 0 | 1
   is_blocked?: boolean
+  is_product_count_view?: boolean
   status?: string
 }
 
