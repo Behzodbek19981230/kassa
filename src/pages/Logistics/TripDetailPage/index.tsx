@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, Panel, Table, TableBody, TableHeader, TableRow, useNotification } from '@/components/ui';
+import { Badge, Button, Panel, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { usePermissions } from '@/lib/permissions';
@@ -10,7 +10,6 @@ import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import ExpenseModal from '@/pages/Logistics/components/ExpenseModal';
 import ExpensesTable from '@/pages/Logistics/components/ExpensesTable';
 import {
-	ConfirmModal,
 	hasField,
 	InfoGrid,
 	Pair,
@@ -20,23 +19,20 @@ import {
 	Th,
 	TOTAL_ROW_CLASS,
 } from '@/pages/Logistics/components/shared';
-import { formatCount, toDollarPerYuan } from '@/pages/Logistics/money';
+import { formatCount, formatYuanRate, toDollarPerYuan } from '@/pages/Logistics/money';
 import { TRIP_STATES } from '@/pages/Logistics/options';
 import { unitCostColumns } from '@/pages/Logistics/unitCosts';
-import { ENTRIES_PATH, openedFrom, TRIP_LIST_PATH, useGoBack } from '@/pages/Logistics/useGoBack';
-import { useDeleteTripMutation, useTripQuery } from '@/services/logistics/logistics.queries';
+import { ENTRIES_PATH, openedFrom, TRIP_LIST_PATH } from '@/pages/Logistics/useGoBack';
+import { useTripQuery } from '@/services/logistics/logistics.queries';
 
 export default function TripDetailPage() {
 	const id = Number(useParams().id);
 	const navigate = useNavigate();
-	const goBack = useGoBack(TRIP_LIST_PATH);
-	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
 	const { canManageLogistics, canResolveLogisticsShortage } = usePermissions();
 	const canManage = canManageLogistics && canWrite;
 	const query = useTripQuery(id);
-	const deleteMutation = useDeleteTripMutation();
-	const [modal, setModal] = useState<'expense' | 'delete' | null>(null);
+	const [isAddingExpense, setIsAddingExpense] = useState(false);
 
 	const trip = query.data;
 	if (!trip) return <PageStatus query={query} backTo={TRIP_LIST_PATH} />;
@@ -61,25 +57,6 @@ export default function TripDetailPage() {
 				actions={
 					<div className='flex flex-wrap justify-end gap-2'>
 						<ExportButtons path={`trip/${id}`} name={`reys-${trip.number}`} />
-						{canManage && !isCounted && (
-							<Button
-								variant='warning'
-								size='sm'
-								onClick={() =>
-									navigate(
-										trip.cargo ? `/logistics/history/cargos/${trip.cargo}/edit` : `/logistics/history/trips/${id}/edit`,
-										openedFrom(`/logistics/history/trips/${id}`),
-									)
-								}
-							>
-								Tahrirlash
-							</Button>
-						)}
-						{canManage && !isCounted && !trip.cargo && (
-							<Button variant='danger' size='sm' onClick={() => setModal('delete')}>
-								O'chirish
-							</Button>
-						)}
 						{trip.cargo && (
 							<Button variant='white' size='sm' onClick={() => navigate(`/logistics/history/cargos/${trip.cargo}`)}>
 								Yukni ko'rish
@@ -108,7 +85,7 @@ export default function TripDetailPage() {
 						["Jo'natilgan sana", formatDate(trip.date)],
 						...(trip.driver_phone ? ([['Haydovchi telefoni', trip.driver_phone]] as [string, string][]) : []),
 						...(trip.counted_at ? ([['Sanalgan', formatDateTime(trip.counted_at)]] as [string, string][]) : []),
-						...(trip.rate ? ([['Kurs', `1 ¥ = ${toDollarPerYuan(trip.rate).toFixed(4)} $`]] as [string, string][]) : []),
+						...(trip.rate ? ([['Kurs', formatYuanRate(trip.rate)]] as [string, string][]) : []),
 						...(trip.note ? ([['Izoh', trip.note]] as [string, string][]) : []),
 					]}
 				/>
@@ -190,13 +167,13 @@ export default function TripDetailPage() {
 									)}
 									{unitColumns.map((column) => (
 										<Td key={column.key} num>
-											<Pair sum={item.unit_costs?.[column.key]} digits={4} />
+											<Pair sum={item.unit_costs?.[column.key]} />
 										</Td>
 									))}
 									{showMoney && (
 										<>
 											<Td num strong>
-												<Pair sum={item.unit_total} digits={4} />
+												<Pair sum={item.unit_total} />
 											</Td>
 											<Td num>
 												<Pair sum={item.total_sum} />
@@ -233,36 +210,17 @@ export default function TripDetailPage() {
 			</Panel>
 
 			{showMoney && trip.expenses && (
-				<ExpensesTable expenses={trip.expenses} onAdd={canManage ? () => setModal('expense') : undefined} />
+				<ExpensesTable expenses={trip.expenses} onAdd={canManage && !isCounted ? () => setIsAddingExpense(true) : undefined} />
 			)}
 
-			{modal === 'expense' && (
+			{isAddingExpense && (
 				<ExpenseModal
 					kind='trip'
 					id={id}
 					number={trip.number}
 					rate={toDollarPerYuan(trip.rate)}
-					onClose={() => setModal(null)}
+					onClose={() => setIsAddingExpense(false)}
 				/>
-			)}
-			{modal === 'delete' && (
-				<ConfirmModal
-					title="Reysni o'chirish"
-					confirmLabel="O'chirish"
-					loading={deleteMutation.isPending}
-					error={deleteMutation.error}
-					onClose={() => setModal(null)}
-					onConfirm={() =>
-						deleteMutation.mutate(id, {
-							onSuccess: () => {
-								notify({ title: "Reys o'chirildi" });
-								goBack();
-							},
-						})
-					}
-				>
-					{trip.number} reysini o'chirmoqchimisiz?
-				</ConfirmModal>
 			)}
 		</>
 	);

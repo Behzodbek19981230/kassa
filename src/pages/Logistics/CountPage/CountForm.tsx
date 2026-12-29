@@ -6,7 +6,7 @@ import {
 	Combobox,
 	Panel,
 	PriceInput,
-	Table,
+	FixedTable,
 	TableBody,
 	TableHeader,
 	TableRow,
@@ -27,6 +27,9 @@ import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { useLeaveTo } from '@/pages/Logistics/useGoBack';
 import { type LogisticsDocumentKind, useCountMutation } from '@/services/logistics/logistics.queries';
 import type { ShortagePayer } from '@/services/logistics/logistics.types';
+
+/** Tovar kodi, nomi, bizdagi tovar, jo'natilgan, sanaldi, farq */
+const COLUMN_WIDTHS = [110, 200, 220, 100, 140, 90];
 
 interface CountItem {
 	id: number;
@@ -147,7 +150,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 
 			<Panel title='Tovarlar'>
 				<div className='overflow-x-auto'>
-					<Table>
+					<FixedTable widths={COLUMN_WIDTHS}>
 						<TableHeader>
 							<TableRow>
 								<Th>Tovar kodi</Th>
@@ -175,7 +178,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 										)}
 									</Td>
 									<Td num>{formatCount(item.quantity)}</Td>
-									<Td num className='w-[140px]'>
+									<Td num>
 										<PriceInput
 											aria-label={`${item.code}: sanaldi`}
 											aria-invalid={overLimit(item)}
@@ -202,7 +205,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 								</Td>
 							</TableRow>
 						</TableBody>
-					</Table>
+					</FixedTable>
 				</div>
 
 				{showPayer && (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FaFileExcel, FaFilePdf } from 'react-icons/fa';
 import { Button, useNotification } from '@/components/ui';
-import { downloadBlob } from '@/lib/blob';
+import { downloadBlob, loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { getApiErrorMessageAsync } from '@/lib/errors';
 import { type ExportFormat, logisticsService } from '@/services/logistics/logistics.service';
 
@@ -15,21 +15,26 @@ interface ExportButtonsProps {
 	path: string;
 	/** The list's filters, without page and limit: the file has every matching row. */
 	params?: object;
-	/** File name without the extension. */
+	/** Name of the Excel file, without the extension. */
 	name: string;
 	/** Loads the file; the Logistika endpoints by default. */
 	load?: (path: string, format: ExportFormat, params?: object) => Promise<Blob>;
 }
 
+/** PDF opens in a new tab, Excel is downloaded. */
 export default function ExportButtons({ path, params, name, load = logisticsService.exportFile }: ExportButtonsProps) {
 	const { notify } = useNotification();
 	const [loading, setLoading] = useState<ExportFormat | null>(null);
 
 	async function handleExport(format: ExportFormat) {
+		const tab = format === 'pdf' ? openPendingTab() : null;
 		setLoading(format);
 		try {
-			downloadBlob(await load(path, format, params), `${name}.${format}`);
+			const blob = await load(path, format, params);
+			if (format === 'pdf') loadBlobIntoTab(blob, tab);
+			else downloadBlob(blob, `${name}.${format}`);
 		} catch (err) {
+			tab?.close();
 			notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "Faylni yuklab bo'lmadi") });
 		} finally {
 			setLoading(null);

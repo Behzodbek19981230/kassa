@@ -41,10 +41,10 @@ export default function CostPreview({ tripId, items, stale }: CostPreviewProps) 
 							<TableRow key={product.warehouse}>
 								<Td strong>{product.warehouse_name}</Td>
 								<Td num>{formatCount(product.old_quantity)}</Td>
-								<Td num>{product.old_cost_dollar === null ? '—' : formatDollar(product.old_cost_dollar, 4)}</Td>
+								<Td num>{product.old_cost_dollar === null ? '—' : formatDollar(product.old_cost_dollar)}</Td>
 								<Td num>{formatCount(product.quantity)}</Td>
 								<Td num>
-									<Pair sum={product.unit_price} digits={4} />
+									<Pair sum={product.unit_price} />
 								</Td>
 								<Td num>
 									<Pair sum={product.amount_sum} />
@@ -52,7 +52,7 @@ export default function CostPreview({ tripId, items, stale }: CostPreviewProps) 
 								<Td num>{formatCount(product.new_quantity)}</Td>
 								<Td num>{formatDollar(product.new_total_dollar)}</Td>
 								<Td num strong className='text-base'>
-									{product.new_cost_dollar === null ? '—' : formatDollar(product.new_cost_dollar, 4)}
+									{product.new_cost_dollar === null ? '—' : formatDollar(product.new_cost_dollar)}
 								</Td>
 							</TableRow>
 						))}

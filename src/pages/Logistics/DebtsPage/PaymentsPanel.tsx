@@ -28,7 +28,7 @@ import {
 	Th,
 	TOTAL_ROW_CLASS,
 } from '@/pages/Logistics/components/shared';
-import { formatDollar, formatYuan, toDollarPerYuan } from '@/pages/Logistics/money';
+import { formatDollar, formatYuan, formatYuanRate } from '@/pages/Logistics/money';
 import {
 	DEBT_GROUP_LABELS,
 	DEBT_GROUP_OPTIONS,
@@ -163,7 +163,7 @@ export default function PaymentsPanel() {
 								<Td>{kassaName(payment)}</Td>
 								<Td>{payment.note}</Td>
 								<Td>{payment.created_by_name}</Td>
-								<Td num>1 ¥ = {Number(toDollarPerYuan(payment.rate).toFixed(6))} $</Td>
+								<Td num>{formatYuanRate(payment.rate)}</Td>
 								<Td num strong>
 									<Money yuan={payment.amount_yuan} dollar={payment.amount_dollar} />
 								</Td>

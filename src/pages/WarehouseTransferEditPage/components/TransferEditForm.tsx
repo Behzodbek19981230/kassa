@@ -11,7 +11,7 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-	Table,
+	FixedTable,
 	TableBody,
 	TableCell,
 	TableHead,
@@ -55,6 +55,9 @@ import {
 	toItemPayload,
 	withMode,
 } from '@/pages/WarehouseTransferEditPage/editRows';
+
+/** Tovar, usul, mavjud, yuboriladi, qabul qilinadi, amal */
+const COLUMN_WIDTHS = [150, 128, 70, 155, 290, 46];
 
 interface ServerError {
 	side: 'source' | 'target';
@@ -287,7 +290,7 @@ export default function TransferEditForm({ transfer }: { transfer: WarehouseTran
 			<div className='grid grid-cols-1 items-start gap-5 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]'>
 				<Panel title='Tovarlar' className='mb-0'>
 					<div className='overflow-x-auto'>
-						<Table className='[&_td]:px-2 [&_th]:px-2'>
+						<FixedTable widths={COLUMN_WIDTHS} className='[&_td]:px-2 [&_th]:px-2'>
 							<TableHeader>
 								<TableRow>
 									<TableHead>Tovar</TableHead>
@@ -316,7 +319,7 @@ export default function TransferEditForm({ transfer }: { transfer: WarehouseTran
 									const targets = row.mode === 'spread' ? spreadTargets(row, ctx) : [];
 									return (
 										<TableRow key={row.key}>
-											<TableCell className={cn('min-w-36', cell)}>
+											<TableCell className={cell}>
 												<span
 													className={cn(
 														'font-semibold',
@@ -440,7 +443,7 @@ export default function TransferEditForm({ transfer }: { transfer: WarehouseTran
 									);
 								})}
 							</TableBody>
-						</Table>
+						</FixedTable>
 					</div>
 					{stocksQuery.isError && (
 						<p className='mt-3 text-xs text-ca-red'>

@@ -10,7 +10,7 @@ import {
 	ModalFooter,
 	ModalHeader,
 	ModalTitle,
-	Table,
+	FixedTable,
 	TableBody,
 	TableHeader,
 	TableRow,
@@ -22,6 +22,9 @@ import { FormError, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components
 import { FIRM_LABEL, formatSum } from '@/pages/StockCheck/options';
 import { useCheckEmployeesQuery, useSaveCheckItemMutation } from '@/services/stock-check/stock-check.queries';
 import type { CheckItem } from '@/services/stock-check/stock-check.types';
+
+/** Tanlangan, soni, asl narxda, olib tashlash */
+const COLUMN_WIDTHS = [150, 110, 110, 46];
 
 interface Person {
 	/** null: the firm. */
@@ -147,8 +150,8 @@ export default function SharesModal({ checkId, brand, item, onClose }: SharesMod
 				<ModalBody>
 					<FormError message={formError} />
 					{picked.length > 0 && (
-						<div className='mb-3'>
-							<Table>
+						<div className='mb-3 overflow-x-auto'>
+							<FixedTable widths={COLUMN_WIDTHS}>
 								<TableHeader>
 									<TableRow>
 										<Th>Tanlangan</Th>
@@ -163,7 +166,7 @@ export default function SharesModal({ checkId, brand, item, onClose }: SharesMod
 											<Td strong>
 												{person.name} <span className='font-normal text-ca-text'>{person.role}</span>
 											</Td>
-											<Td num className='w-32 py-1.5'>
+											<Td num className='py-1.5'>
 												<Input
 													inputMode='numeric'
 													autoComplete='off'
@@ -174,7 +177,7 @@ export default function SharesModal({ checkId, brand, item, onClose }: SharesMod
 												/>
 											</Td>
 											<Td num>{formatSum(Number(person.count) * item.price)}</Td>
-											<Td num className='w-12 py-1.5'>
+											<Td num className='py-1.5'>
 												<Button
 													type='button'
 													variant='white'
@@ -196,7 +199,7 @@ export default function SharesModal({ checkId, brand, item, onClose }: SharesMod
 										<Td />
 									</TableRow>
 								</TableBody>
-							</Table>
+							</FixedTable>
 							{picked.length > 1 && (
 								<div className='mt-2 text-right'>
 									<Button type='button' variant='white' onClick={divideEqually}>

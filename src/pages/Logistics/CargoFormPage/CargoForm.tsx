@@ -8,7 +8,7 @@ import {
 	Input,
 	Panel,
 	PriceInput,
-	Table,
+	FixedTable,
 	TableBody,
 	TableHeader,
 	TableRow,
@@ -37,6 +37,7 @@ import {
 	EMPTY_AMOUNT,
 	formatCount,
 	formatSize,
+	formatYuanRate,
 	savedAmount,
 	toDollarPerYuan,
 	volumeM3,
@@ -56,6 +57,9 @@ import { CARGO_LIST_PATH, useLeaveTo } from '@/pages/Logistics/useGoBack';
 import { useConsignorCountQuery } from '@/services/consignor/consignor.queries';
 import { useCargoCalculateQuery, useConsignorProductsQuery, useSaveCargoMutation } from '@/services/logistics/logistics.queries';
 import type { CargoDetail, CargoItemPayload } from '@/services/logistics/logistics.types';
+
+/** #, tovar, soni, narxi ¥, narxi $, o'lchami, kg, hajm, summa, bizdagi tovar, amal */
+const COLUMN_WIDTHS = [34, 200, 110, 115, 110, 140, 85, 85, 115, 120, 84];
 
 interface Row {
 	key: string;
@@ -136,6 +140,12 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 	const setRow = (key: string, patch: Partial<Row>) =>
 		setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
+	const addRowAfter = (key: string) =>
+		setRows((prev) => prev.flatMap((row) => (row.key === key ? [row, emptyRow()] : [row])));
+	/** The last row is emptied, not removed: rows are added from a row's own button. */
+	const removeRow = (key: string) =>
+		setRows((prev) => (prev.length > 1 ? prev.filter((row) => row.key !== key) : [emptyRow()]));
+
 	const consignorId = values.consignor ? Number(values.consignor) : undefined;
 	const { data: products, isLoading: isProductsLoading } = useConsignorProductsQuery(consignorId);
 	const productById = useMemo(() => new Map((products ?? []).map((p) => [String(p.id), p])), [products]);
@@ -210,7 +220,6 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 		if (isDirect && !values.typeSklad) return 'Bizning skladni tanlang';
 		if (!isDirect && !values.warehouse) return 'Logistikaning qaysi skladiga tushirilishini tanlang';
 		if (!values.truckNumber.trim()) return 'Fura raqamini kiriting';
-		if (rows.length === 0) return "Kamida bitta kod qo'shing";
 		const incomplete = rows.findIndex((row) => !isComplete(row));
 		if (incomplete >= 0) return `${incomplete + 1}-qator to'liq emas: tovar, soni va narx kerak`;
 		if (new Set(rows.map((row) => row.product)).size < rows.length) return 'Bitta kod ikki marta kiritilgan';
@@ -248,7 +257,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 		<>
 			<Panel
 				title={<BackTitle fallback={CARGO_LIST_PATH}>{cargo ? `Yukni tahrirlash: ${cargo.number}` : 'Yangi yuk'}</BackTitle>}
-				actions={<span className='text-xs'>{rate ? `1 ¥ = ${rate.toFixed(4)} $` : 'Yuan kursi belgilanmagan'}</span>}
+				actions={<span className='text-xs'>{formatYuanRate(rate) || 'Yuan kursi belgilanmagan'}</span>}
 			>
 				<div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
 					<FormField label='Davlat' required horizontal={false} className='mb-0'>
@@ -332,24 +341,19 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 			<Panel
 				title='Tovarlar'
 				actions={
-					<>
-						<Button
-							type='button'
-							variant='white'
-							size='sm'
-							disabled={!values.consignor}
-							onClick={() => setAddingProduct(true)}
-						>
-							<FaPlus className='mr-1.5' /> Yangi tovar
-						</Button>
-						<Button type='button' variant='success' size='sm' onClick={() => setRows((prev) => [...prev, emptyRow()])}>
-							<FaPlus className='mr-1.5' /> Kod qo'shish
-						</Button>
-					</>
+					<Button
+						type='button'
+						variant='white'
+						size='sm'
+						disabled={!values.consignor}
+						onClick={() => setAddingProduct(true)}
+					>
+						<FaPlus className='mr-1.5' /> Yangi tovar
+					</Button>
 				}
 			>
 				<div className='overflow-x-auto'>
-					<Table>
+					<FixedTable widths={COLUMN_WIDTHS}>
 						<TableHeader>
 							<TableRow>
 								<Th>#</Th>
@@ -372,7 +376,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 								return (
 									<TableRow key={row.key}>
 										<Td>{index + 1}</Td>
-										<Td className='min-w-[240px]'>
+										<Td>
 											<Combobox
 												value={row.product}
 												selectedLabel={product ? `${product.code}, ${product.name}` : row.label}
@@ -383,7 +387,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 												disabled={!values.consignor}
 											/>
 										</Td>
-										<Td className='min-w-[100px]'>
+										<Td>
 											<PriceInput
 												aria-label={`Soni, ${position}`}
 												className='text-right'
@@ -393,7 +397,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 											/>
 										</Td>
 										{(['yuan', 'dollar'] as const).map((currency) => (
-											<Td key={currency} className='min-w-[110px]'>
+											<Td key={currency}>
 												<AmountInput
 													currency={currency}
 													label={`Narxi ${currency === 'yuan' ? 'yuanda' : 'dollarda'}, ${position}`}
@@ -412,15 +416,28 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 										</Td>
 										<Td>{product && (product.warehouse_name || "Bog'lanmagan")}</Td>
 										<Td>
-											<Button
-												type='button'
-												variant='danger'
-												size='icon'
-												aria-label={`${position}ni o'chirish`}
-												onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))}
-											>
-												<FaTimes />
-											</Button>
+											<div className='flex justify-end gap-1.5'>
+												<Button
+													type='button'
+													variant='success'
+													size='icon'
+													title="Kod qo'shish"
+													aria-label={`${position}dan keyin kod qo'shish`}
+													onClick={() => addRowAfter(row.key)}
+												>
+													<FaPlus />
+												</Button>
+												<Button
+													type='button'
+													variant='danger'
+													size='icon'
+													title="O'chirish"
+													aria-label={`${position}ni o'chirish`}
+													onClick={() => removeRow(row.key)}
+												>
+													<FaTimes />
+												</Button>
+											</div>
 										</Td>
 									</TableRow>
 								);
@@ -437,7 +454,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 								<Td colSpan={2} />
 							</TableRow>
 						</TableBody>
-					</Table>
+					</FixedTable>
 				</div>
 			</Panel>
 

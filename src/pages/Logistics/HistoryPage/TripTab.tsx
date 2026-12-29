@@ -1,3 +1,4 @@
+import { FaClipboardCheck, FaEye } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { Button, Combobox, DatePicker, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
@@ -89,7 +90,7 @@ export default function TripTab() {
 								</>
 							)}
 							<Th>Holati</Th>
-							<Th>Amal</Th>
+							<Th className='w-px'>Amal</Th>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -125,17 +126,26 @@ export default function TripTab() {
 								</Td>
 								<Td>
 									<div className='flex gap-1.5'>
-										<Button type='button' variant='primary' onClick={() => navigate(`/logistics/history/trips/${trip.id}`)}>
-											Ko'rish
+										<Button
+											type='button'
+											variant='primary'
+											size='icon'
+											title="Ko'rish"
+											aria-label={`${trip.number}: ko'rish`}
+											onClick={() => navigate(`/logistics/history/trips/${trip.id}`)}
+										>
+											<FaEye />
 										</Button>
 										{canWrite && trip.state === 'road' && (
 											<Button
 												type='button'
 												variant='success'
-												className='whitespace-nowrap'
+												size='icon'
+												title='Sanab qabul qilish'
+												aria-label={`${trip.number}: sanab qabul qilish`}
 												onClick={() => navigate(`/logistics/history/trips/${trip.id}/count`)}
 											>
-												Sanab qabul
+												<FaClipboardCheck />
 											</Button>
 										)}
 									</div>

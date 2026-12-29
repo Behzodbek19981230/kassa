@@ -8,7 +8,7 @@ import {
 	Input,
 	Panel,
 	PriceInput,
-	Table,
+	FixedTable,
 	TableBody,
 	TableHeader,
 	TableRow,
@@ -28,13 +28,16 @@ import ExpenseFields, {
 	savedExpenses,
 } from '@/pages/Logistics/components/ExpenseFields';
 import { Pair, TableStatus, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
-import { formatCount, formatSize, toDollarPerYuan, volumeM3 } from '@/pages/Logistics/money';
+import { formatCount, formatSize, formatYuanRate, toDollarPerYuan, volumeM3 } from '@/pages/Logistics/money';
 import { createActiveWarehouseLoader, loadCompanyWithWarehouseOptions, loadTypeSkladOptions } from '@/pages/Logistics/options';
 import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { TRIP_LIST_PATH, useLeaveTo } from '@/pages/Logistics/useGoBack';
 import { useLogisticsWarehouseQuery } from '@/services/logistics-warehouse/logistics-warehouse.queries';
 import { useSaveTripMutation, useTripCalculateQuery, useWarehouseStockQuery } from '@/services/logistics/logistics.queries';
 import type { LogisticsStockItem, TripDetail } from '@/services/logistics/logistics.types';
+
+/** #, tovar, yuk, qoldiq, jo'natiladi, qoladi, o'lchami, kg, hajm, narxi, summa, bizdagi tovar */
+const COLUMN_WIDTHS = [34, 180, 75, 75, 110, 75, 140, 80, 80, 100, 115, 150];
 
 /** One code of one cargo that can go on the trip. */
 interface Row {
@@ -189,7 +192,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 		<>
 			<Panel
 				title={<BackTitle fallback={TRIP_LIST_PATH}>{trip ? `Reysni tahrirlash: ${trip.number}` : "O'zbekistonga yuk chiqarish"}</BackTitle>}
-				actions={<span className='text-xs'>{rate ? `1 ¥ = ${rate.toFixed(4)} $` : 'Yuan kursi belgilanmagan'}</span>}
+				actions={<span className='text-xs'>{formatYuanRate(rate) || 'Yuan kursi belgilanmagan'}</span>}
 			>
 				<div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
 					<FormField label='Qaysi logistikadan' required horizontal={false} className='mb-0'>
@@ -275,7 +278,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 				}
 			>
 				<div className='overflow-x-auto'>
-					<Table>
+					<FixedTable widths={COLUMN_WIDTHS}>
 						<TableHeader>
 							<TableRow>
 								<Th>#</Th>
@@ -314,7 +317,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 										<Td num strong>
 											{formatCount(row.max)}
 										</Td>
-										<Td className='min-w-[110px]'>
+										<Td>
 											<PriceInput
 												aria-label={`${row.code}: jo'natiladi`}
 												aria-invalid={quantity > row.max}
@@ -333,7 +336,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 										<Td num>{row.stock && formatNumber(Number(row.stock.weight_kg))}</Td>
 										<Td num>{row.stock && formatNumber(volumeM3(row.stock, quantity), 2)}</Td>
 										<Td num>
-											<Pair sum={row.unitPrice} digits={4} />
+											<Pair sum={row.unitPrice} />
 										</Td>
 										<Td num strong>
 											{quantity > 0 && <Pair sum={sumByItem.get(row.id)?.goods_sum} />}
@@ -359,7 +362,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 								</TableRow>
 							)}
 						</TableBody>
-					</Table>
+					</FixedTable>
 				</div>
 			</Panel>
 

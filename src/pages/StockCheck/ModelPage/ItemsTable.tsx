@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, Combobox, PanelHeaderAction, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
+import { type ReactNode, useState } from 'react';
+import { Button, Combobox, FixedTable, PanelHeaderAction, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { formatNumber } from '@/lib/number';
 import { Difference } from '@/pages/Logistics/components/Difference';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
@@ -15,6 +15,9 @@ import { useCheckItemListQuery } from '@/services/stock-check/stock-check.querie
 import { stockCheckService } from '@/services/stock-check/stock-check.service';
 import type { CheckItem, CheckItemListResponse, CheckItemTab } from '@/services/stock-check/stock-check.types';
 
+/** #, nomi, o'lchami, tip, bazada, band, bo'lishi kerak, sanaldi, farq, farq $, sababi, kim zimmasida, izoh */
+const EDIT_COLUMN_WIDTHS = [36, 85, 68, 75, 62, 50, 108, 125, 58, 85, 170, 140, 118];
+
 /** "all" stands in the URL only where another tab is the default. */
 type Tab = 'all' | CheckItemTab;
 
@@ -24,6 +27,10 @@ function hasLeftTab(item: CheckItem, tab: Tab) {
 	if (tab === 'diff') return item.counted === null || !item.diff;
 	return false;
 }
+
+/** Only an editable table changes under the user's hands; a finished one fits its columns to the content. */
+const ItemsLayout = ({ widths, children }: { widths?: number[]; children: ReactNode }) =>
+	widths ? <FixedTable widths={widths}>{children}</FixedTable> : <Table>{children}</Table>;
 
 interface ItemsTableProps {
 	checkId: number;
@@ -123,7 +130,7 @@ export default function ItemsTable({ checkId, brand, fileName, totals, canEdit, 
 			</Filters>
 
 			<div className='overflow-x-auto'>
-				<Table>
+				<ItemsLayout widths={canEdit && !isFinished ? EDIT_COLUMN_WIDTHS : undefined}>
 					<TableHeader>
 						<TableRow>
 							<Th>#</Th>
@@ -166,7 +173,7 @@ export default function ItemsTable({ checkId, brand, fileName, totals, canEdit, 
 							<Td colSpan={isFinished ? 4 : 3} />
 						</TableRow>
 					</TableBody>
-				</Table>
+				</ItemsLayout>
 			</div>
 			<Pager
 				meta={query.data?.pagination}

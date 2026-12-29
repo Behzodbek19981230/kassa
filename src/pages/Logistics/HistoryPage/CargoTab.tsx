@@ -1,3 +1,4 @@
+import { FaClipboardCheck, FaEye } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Combobox, DatePicker, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
@@ -86,7 +87,7 @@ export default function CargoTab() {
 								</>
 							)}
 							<Th>Holati</Th>
-							<Th>Amal</Th>
+							<Th className='w-px'>Amal</Th>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -127,17 +128,26 @@ export default function CargoTab() {
 								</Td>
 								<Td>
 									<div className='flex gap-1.5'>
-										<Button type='button' variant='primary' onClick={() => navigate(`/logistics/history/cargos/${cargo.id}`)}>
-											Ko'rish
+										<Button
+											type='button'
+											variant='primary'
+											size='icon'
+											title="Ko'rish"
+											aria-label={`${cargo.number}: ko'rish`}
+											onClick={() => navigate(`/logistics/history/cargos/${cargo.id}`)}
+										>
+											<FaEye />
 										</Button>
 										{canWrite && !cargo.counted_at && cargo.logistics_warehouse && (
 											<Button
 												type='button'
 												variant='success'
-												className='whitespace-nowrap'
+												size='icon'
+												title='Qabul qilish'
+												aria-label={`${cargo.number}: qabul qilish`}
 												onClick={() => navigate(`/logistics/history/cargos/${cargo.id}/count`)}
 											>
-												Qabul qilish
+												<FaClipboardCheck />
 											</Button>
 										)}
 									</div>

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { FaArrowLeft, FaEdit, FaExclamationTriangle, FaFilePdf } from 'react-icons/fa';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Badge, Button, Panel, Skeleton, useNotification } from '@/components/ui';
-import { downloadBlob } from '@/lib/blob';
+import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { useCurrentCompany } from '@/lib/company';
 import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -110,10 +110,12 @@ export default function UserDetailPage() {
 	};
 
 	async function handleExportPdf() {
+		const tab = openPendingTab();
 		setExporting(true);
 		try {
-			downloadBlob(await userService.exportPdf(userId), `hodim-${userId}.pdf`);
+			loadBlobIntoTab(await userService.exportPdf(userId), tab);
 		} catch (err) {
+			tab?.close();
 			notify({ title: 'Xatolik', text: await downloadErrorMessage(err) });
 		} finally {
 			setExporting(false);

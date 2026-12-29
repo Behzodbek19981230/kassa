@@ -33,7 +33,10 @@ import { DEBT_GROUP_LABELS, NO_KASSA_LABEL, PAYMENT_KASSA_OPTIONS } from '@/page
 import { useAllLogisticsAccountsQuery, useCreateLogisticsPaymentMutation } from '@/services/logistics/logistics.queries';
 import type { DebtPartyGroup, LogisticsDebtAccount, PaymentKassaType } from '@/services/logistics/logistics.types';
 
+/** Of the rate sent to the backend, dollars per 1 yuan. */
 const RATE_DECIMALS = 8;
+/** Of the rate shown and typed, yuan per 1 dollar. */
+const SHOWN_RATE_DECIMALS = 4;
 const NO_KASSA = 'none';
 const KASSA_OPTIONS = [{ value: NO_KASSA, label: NO_KASSA_LABEL }, ...PAYMENT_KASSA_OPTIONS];
 
@@ -61,7 +64,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 	const [account, setAccount] = useState(initialAccount);
 	const [typed, setTyped] = useState<Typed>(() => wholeDebt(initialAccount));
 	const [date, setDate] = useState(todayTashkent);
-	/** Rate typed over the system's current one; null: not touched. */
+	/** Yuan per 1 dollar, typed over the system's current rate; null: not touched. */
 	const [typedRate, setTypedRate] = useState<string | null>(null);
 	const [kassa, setKassa] = useState(NO_KASSA);
 	const [note, setNote] = useState('');
@@ -76,8 +79,9 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 
 	// The system's yuan rate comes with the debt list; it doesn't depend on the payment date.
 	const systemRate = toDollarPerYuan(accountsQuery.data?.rate);
-	const rateText = typedRate ?? (systemRate ? String(Number(systemRate.toFixed(RATE_DECIMALS))) : '');
-	const rate = Number(rateText) || 0;
+	const rateText = typedRate ?? (systemRate ? String(Number((1 / systemRate).toFixed(SHOWN_RATE_DECIMALS))) : '');
+	/** Dollars per 1 yuan. The untouched one is used as it came, not as rounded for the screen. */
+	const rate = typedRate === null ? systemRate : toDollarPerYuan(typedRate);
 	const amount = typed.source === 'yuan' ? typeYuan(typed.value, rate) : typeDollar(typed.value, rate);
 
 	const debt = Number(account?.balance_sum.yuan ?? 0);
@@ -109,7 +113,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 				account: account.id,
 				date,
 				...amountPayload('amount', amount),
-				rate: rateText,
+				rate: String(Number(rate.toFixed(RATE_DECIMALS))),
 				kassa_type: kassa === NO_KASSA ? null : (Number(kassa) as PaymentKassaType),
 				note: note.trim(),
 				request_key: requestKey,
@@ -181,7 +185,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 								/>
 							</div>
 							<FormField
-								label='Kurs: 1 ¥ = $'
+								label='Kurs: 1 $ = ¥'
 								required
 								htmlFor='payment-rate'
 								error={
@@ -194,7 +198,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 							>
 								<PriceInput
 									id='payment-rate'
-									decimals={RATE_DECIMALS}
+									decimals={SHOWN_RATE_DECIMALS}
 									value={rateText}
 									onChange={setTypedRate}
 									placeholder={accountsQuery.isLoading ? 'Yuklanmoqda...' : undefined}

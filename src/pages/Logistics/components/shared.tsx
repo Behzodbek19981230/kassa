@@ -124,30 +124,28 @@ export function PageStatus({ query, backTo }: { query: ListQuery; backTo: string
 export function Money({
 	yuan,
 	dollar,
-	digits = 2,
 	negative = false,
 }: {
 	yuan: string | number | null | undefined;
 	dollar: string | number | null | undefined;
-	digits?: number;
 	negative?: boolean;
 }) {
 	const sign = negative ? '−' : '';
 	return (
 		<>
 			{sign}
-			{formatYuan(yuan, digits)}
+			{formatYuan(yuan)}
 			<small className='block text-[11px] font-normal text-ca-text'>
 				{sign}
-				{formatDollar(dollar, digits)}
+				{formatDollar(dollar)}
 			</small>
 		</>
 	);
 }
 
 /** A `{ yuan, dollar }` sum; nothing for null (a price of 0 pieces). */
-export function Pair({ sum, digits, negative }: { sum?: MoneyPair | null; digits?: number; negative?: boolean }) {
-	return sum ? <Money yuan={sum.yuan} dollar={sum.dollar} digits={digits} negative={negative} /> : null;
+export function Pair({ sum, negative }: { sum?: MoneyPair | null; negative?: boolean }) {
+	return sum ? <Money yuan={sum.yuan} dollar={sum.dollar} negative={negative} /> : null;
 }
 
 /** Whether to draw a money column: the backend leaves the field out for roles that may not see prices. */

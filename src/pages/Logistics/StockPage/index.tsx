@@ -95,7 +95,7 @@ export default function LogisticsStockPage() {
 								{showMoney && (
 									<>
 										<Td num>
-											<Pair sum={row.unit_price} digits={4} />
+											<Pair sum={row.unit_price} />
 										</Td>
 										<Td num>
 											<Pair sum={row.total_sum} />

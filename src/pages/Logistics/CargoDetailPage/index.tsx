@@ -11,7 +11,6 @@ import ExpenseModal from '@/pages/Logistics/components/ExpenseModal';
 import ExpensesTable from '@/pages/Logistics/components/ExpensesTable';
 import { Difference } from '@/pages/Logistics/components/Difference';
 import {
-	ConfirmModal,
 	Filter,
 	hasField,
 	InfoGrid,
@@ -24,24 +23,22 @@ import {
 	TOTAL_ROW_CLASS,
 } from '@/pages/Logistics/components/shared';
 import { unitCostColumns } from '@/pages/Logistics/unitCosts';
-import { formatCount, toDollarPerYuan } from '@/pages/Logistics/money';
+import { formatCount, formatYuanRate, toDollarPerYuan } from '@/pages/Logistics/money';
 import { CARGO_STATES, PAYER_OPTIONS } from '@/pages/Logistics/options';
-import { CARGO_LIST_PATH, openedFrom, useGoBack } from '@/pages/Logistics/useGoBack';
-import { useCargoQuery, useDeleteCargoMutation, useSetShortagePayerMutation } from '@/services/logistics/logistics.queries';
+import { CARGO_LIST_PATH, openedFrom } from '@/pages/Logistics/useGoBack';
+import { useCargoQuery, useSetShortagePayerMutation } from '@/services/logistics/logistics.queries';
 import type { CargoItem, ShortagePayer } from '@/services/logistics/logistics.types';
 
 export default function CargoDetailPage() {
 	const id = Number(useParams().id);
 	const navigate = useNavigate();
-	const goBack = useGoBack(CARGO_LIST_PATH);
 	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
 	const { canManageLogistics } = usePermissions();
 	const canManage = canManageLogistics && canWrite;
 	const query = useCargoQuery(id);
 	const payerMutation = useSetShortagePayerMutation();
-	const deleteMutation = useDeleteCargoMutation();
-	const [modal, setModal] = useState<'expense' | 'delete' | null>(null);
+	const [isAddingExpense, setIsAddingExpense] = useState(false);
 
 	const cargo = query.data;
 	if (!cargo) return <PageStatus query={query} backTo={CARGO_LIST_PATH} />;
@@ -50,6 +47,8 @@ export default function CargoDetailPage() {
 	const total = (key: 'quantity' | 'stock_quantity' | 'sent_quantity' | 'lost_quantity') =>
 		items.reduce((sum, item) => sum + Number(item[key]), 0);
 	const isCounted = cargo.counted_at !== null;
+	// A cargo sent straight to Uzbekistan is counted on its trip, so its state is what tells.
+	const isAccepted = isCounted || ['partial', 'waiting', 'done'].includes(cargo.state);
 	const hasDifference = items.some((item) => item.shortage_quantity > 0 || item.surplus_quantity > 0);
 	const hasLost = total('lost_quantity') > 0;
 	const showMoney = hasField(items, 'price_yuan', false);
@@ -78,16 +77,6 @@ export default function CargoDetailPage() {
 				actions={
 					<div className='flex flex-wrap justify-end gap-2'>
 						<ExportButtons path={`cargo/${id}`} name={`yuk-${cargo.number}`} />
-						{canManage && !isCounted && (
-							<>
-								<Button variant='warning' size='sm' onClick={() => navigate(`/logistics/history/cargos/${id}/edit`, openedFrom(`/logistics/history/cargos/${id}`))}>
-									Tahrirlash
-								</Button>
-								<Button variant='danger' size='sm' onClick={() => setModal('delete')}>
-									O'chirish
-								</Button>
-							</>
-						)}
 						{canWrite && !isCounted && cargo.logistics_warehouse && (
 							<Button variant='success' size='sm' onClick={() => navigate(`/logistics/history/cargos/${id}/count`, openedFrom(`/logistics/history/cargos/${id}`))}>
 								Qabul qilish
@@ -118,7 +107,7 @@ export default function CargoDetailPage() {
 						['Qaysi skladiga', cargo.logistics_warehouse_name || "To'g'ri O'zbekistonga"],
 						['Transport logistika', cargo.transport_company_name],
 						['Fura', cargo.truck_number],
-						...(cargo.rate ? ([['Kurs', `1 ¥ = ${toDollarPerYuan(cargo.rate).toFixed(4)} $`]] as [string, string][]) : []),
+						...(cargo.rate ? ([['Kurs', formatYuanRate(cargo.rate)]] as [string, string][]) : []),
 						...(cargo.note ? ([['Izoh', cargo.note]] as [string, string][]) : []),
 					]}
 				/>
@@ -248,38 +237,17 @@ export default function CargoDetailPage() {
 			</Panel>
 
 			{showMoney && cargo.expenses && (
-				<ExpensesTable expenses={cargo.expenses} onAdd={canManage ? () => setModal('expense') : undefined} />
+				<ExpensesTable expenses={cargo.expenses} onAdd={canManage && !isAccepted ? () => setIsAddingExpense(true) : undefined} />
 			)}
 
-			{modal === 'expense' && (
+			{isAddingExpense && (
 				<ExpenseModal
 					kind='cargo'
 					id={id}
 					number={cargo.number}
 					rate={toDollarPerYuan(cargo.rate)}
-					onClose={() => setModal(null)}
+					onClose={() => setIsAddingExpense(false)}
 				/>
-			)}
-			{modal === 'delete' && (
-				<ConfirmModal
-					title="Yukni o'chirish"
-					confirmLabel="O'chirish"
-					loading={deleteMutation.isPending}
-					error={deleteMutation.error}
-					onClose={() => setModal(null)}
-					onConfirm={() =>
-						deleteMutation.mutate(id, {
-							onSuccess: () => {
-								notify({ title: "Yuk o'chirildi" });
-								// The previous page may be this cargo's own trip, which is deleted with it.
-								if (cargo.trip) navigate(CARGO_LIST_PATH, { replace: true });
-								else goBack();
-							},
-						})
-					}
-				>
-					{cargo.number} yukini o'chirmoqchimisiz?
-				</ConfirmModal>
 			)}
 		</>
 	);

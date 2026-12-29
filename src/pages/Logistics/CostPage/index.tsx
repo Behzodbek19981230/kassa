@@ -97,7 +97,7 @@ function BreakdownLines({ step, goodsLabel, extraPercent }: { step: CostBreakdow
 }
 
 const times = (quantity: number, unit: MoneyPair | null) =>
-	`${formatCount(quantity)}${unit ? ` × ${formatYuan(unit.yuan, 4)}` : ' ta'}`;
+	`${formatCount(quantity)}${unit ? ` × ${formatYuan(unit.yuan)}` : ' ta'}`;
 
 /** "Qanday chiqdi?": the four steps from the factory price to the cost in our sklad. */
 export default function LogisticsCostPage() {
@@ -119,7 +119,7 @@ export default function LogisticsCostPage() {
 				<div className='flex flex-wrap gap-x-8 gap-y-2 text-sm'>
 					<div>
 						Hozirgi asl narx:{' '}
-						<b className='text-ca-heading'>{data.cost_dollar ? formatDollar(data.cost_dollar, 4) : '—'}</b>
+						<b className='text-ca-heading'>{data.cost_dollar ? formatDollar(data.cost_dollar) : '—'}</b>
 					</div>
 					<div>
 						Hozirgi qoldiq: <b className='text-ca-heading'>{formatCount(data.quantity)} ta</b>
@@ -140,7 +140,7 @@ export default function LogisticsCostPage() {
 							key={step.cargo_number}
 							title={`${step.cargo_number}: ${formatCount(step.quantity)} ta`}
 							resultLabel='1 tasi'
-							result={<Pair sum={step.unit_total} digits={4} />}
+							result={<Pair sum={step.unit_total} />}
 						>
 							<BreakdownLines step={step} goodsLabel='Zavod narxi' extraPercent={step.extra_percent} />
 						</Card>
@@ -152,7 +152,7 @@ export default function LogisticsCostPage() {
 						<Card
 							title={logistics.logistics_warehouse_name ?? "O'rtacha narx"}
 							resultLabel="O'rtacha"
-							result={<Pair sum={logistics.new_unit} digits={4} />}
+							result={<Pair sum={logistics.new_unit} />}
 						>
 							{Number(logistics.old_quantity) > 0 && (
 								<Line label={`Bor edi: ${times(logistics.old_quantity, logistics.old_unit)}`}>
@@ -176,7 +176,7 @@ export default function LogisticsCostPage() {
 						<Card
 							title={`${trip.trip_number ?? 'Oxirgi reys'}: ${formatCount(trip.quantity)} ta ${trip.counted ? 'kirdi' : "yo'lda"}`}
 							resultLabel='1 tasi'
-							result={<Pair sum={trip.unit_total} digits={4} />}
+							result={<Pair sum={trip.unit_total} />}
 						>
 							<BreakdownLines step={trip} goodsLabel='Skladdan narxi' />
 						</Card>
@@ -191,16 +191,16 @@ export default function LogisticsCostPage() {
 							title={['Oxirgi kirim', home.trip_number, home.date && formatDate(home.date)].filter(Boolean).join(', ')}
 							final
 							resultLabel='Asl narx'
-							result={home.new_cost_dollar ? formatDollar(home.new_cost_dollar, 4) : '—'}
+							result={home.new_cost_dollar ? formatDollar(home.new_cost_dollar) : '—'}
 						>
 							{Number(home.old_quantity) > 0 && (
 								<Line label='Skladda bor edi'>
-									{formatCount(home.old_quantity)} × {formatDollar(home.old_cost_dollar, 4)}
+									{formatCount(home.old_quantity)} × {formatDollar(home.old_cost_dollar)}
 								</Line>
 							)}
 							<Line label='Yangi'>
 								{formatCount(home.quantity)}
-								{homeUnit && ` × ${formatDollar(homeUnit, 4)}`}
+								{homeUnit && ` × ${formatDollar(homeUnit)}`}
 								<small className='block font-normal text-ca-text'>{formatDollar(home.amount_dollar)}</small>
 							</Line>
 							<Line label='Jami soni'>{formatCount(home.new_quantity)} ta</Line>

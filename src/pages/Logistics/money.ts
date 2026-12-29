@@ -11,6 +11,12 @@ export function toDollarPerYuan(value: string | number | null | undefined): numb
 	return rate > 1 ? 1 / rate : rate;
 }
 
+/** "1 $ = 6,63 ¥", the way the header shows it, from a rate kept either way round. */
+export function formatYuanRate(value: string | number | null | undefined): string {
+	const rate = toDollarPerYuan(value);
+	return rate ? `1 $ = ${(1 / rate).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ¥` : '';
+}
+
 /**
  * One price in two linked inputs. `value` in `source` currency is what goes to the backend: exactly what the user typed
  * (or what the backend sent, when untouched). `yuan` and `dollar` are the texts shown.
@@ -26,9 +32,13 @@ export const EMPTY_AMOUNT: DualAmount = { yuan: '', dollar: '', source: 'yuan', 
 
 /** Digits kept in the inputs. The API stores prices with 6. */
 export const PRICE_DECIMALS = 6;
-const SHOWN_DECIMALS = 4;
+const SHOWN_DECIMALS = 2;
 
-const trim = (value: number) => (Number.isFinite(value) && value ? String(Number(value.toFixed(SHOWN_DECIMALS))) : '');
+/** Text of a converted or saved amount. One that would round to 0 keeps its digits, so it doesn't look empty. */
+function trim(value: number) {
+	if (!Number.isFinite(value) || !value) return '';
+	return String(Number(value.toFixed(SHOWN_DECIMALS)) || Number(value.toFixed(PRICE_DECIMALS)));
+}
 
 export function typeYuan(yuan: string, rate: number): DualAmount {
 	return { yuan, dollar: yuan && rate ? trim(Number(yuan) * rate) : '', source: 'yuan', value: yuan };
@@ -53,9 +63,9 @@ export function amountPayload<P extends string>(prefix: P, amount: DualAmount) {
 	>;
 }
 
-export const formatYuan = (value: string | number | null | undefined, digits = 2) => `${formatNumber(value ?? 0, digits)} ¥`;
-export const formatDollar = (value: string | number | null | undefined, digits = 2) =>
-	`${formatNumber(value ?? 0, digits)} $`;
+export const formatYuan = (value: string | number | null | undefined) => `${formatNumber(value ?? 0, SHOWN_DECIMALS)} ¥`;
+export const formatDollar = (value: string | number | null | undefined) =>
+	`${formatNumber(value ?? 0, SHOWN_DECIMALS)} $`;
 /** Quantities may arrive as "995.00"; they are always whole. */
 export const formatCount = (value: string | number | null | undefined) =>
 	value === null || value === undefined ? '' : formatNumber(Number(value));

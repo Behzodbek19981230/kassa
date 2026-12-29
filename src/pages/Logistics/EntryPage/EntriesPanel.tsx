@@ -12,7 +12,7 @@ import { useEntryListQuery } from '@/services/logistics/logistics.queries';
 import type { EntryBasis } from '@/services/logistics/logistics.types';
 
 /** Nothing for a cost that didn't exist yet. */
-const cost = (value: string | null | undefined) => (value ? formatDollar(value, 4) : '—');
+const cost = (value: string | null | undefined) => (value ? formatDollar(value) : '—');
 
 export default function EntriesPanel() {
 	const navigate = useNavigate();
@@ -110,7 +110,7 @@ export default function EntriesPanel() {
 								{showMoney && (
 									<>
 										<Td num>
-											<Pair sum={row.unit_price} digits={4} />
+											<Pair sum={row.unit_price} />
 										</Td>
 										<Td num>
 											<Money yuan={row.amount_yuan} dollar={row.amount_dollar} />

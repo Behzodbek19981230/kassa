@@ -71,7 +71,7 @@ export default function CalculationPanel({
 					<Pair sum={data?.total_sum} />
 				</Row>
 				<Row label='1 tasi' big>
-					<Pair sum={data?.unit_total} digits={4} />
+					<Pair sum={data?.unit_total} />
 				</Row>
 			</div>
 			<div className='mt-3'>

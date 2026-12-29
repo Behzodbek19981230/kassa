@@ -69,6 +69,7 @@ import {
 	FaSortDown,
 	FaSortUp,
 } from 'react-icons/fa';
+import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { formatIfIsoDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -498,11 +499,12 @@ export function DataTable<TData>({
 	}
 
 	async function handleExportPdf() {
+		const tab = openPendingTab();
 		const { headers, rows } = getExportData();
 		const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
 		const doc = new jsPDF();
 		autoTable(doc, { head: [headers], body: rows });
-		doc.save(`${baseFileName()}.pdf`);
+		loadBlobIntoTab(doc.output('blob'), tab);
 	}
 
 	async function handleExportExcel() {

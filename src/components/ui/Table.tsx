@@ -12,6 +12,29 @@ function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) 
   )
 }
 
+interface FixedTableProps extends React.HTMLAttributes<HTMLTableElement> {
+  /** Column widths in px; on a wider screen they grow in proportion. */
+  widths: number[]
+}
+
+/** For tables with inputs: columns keep their widths whatever is typed or calculated in the cells. */
+function FixedTable({ widths, className, style, children, ...props }: FixedTableProps) {
+  return (
+    <Table
+      className={cn('table-fixed [&_td]:wrap-break-word', className)}
+      style={{ minWidth: widths.reduce((sum, width) => sum + width, 0), ...style }}
+      {...props}
+    >
+      <colgroup>
+        {widths.map((width, index) => (
+          <col key={index} style={{ width }} />
+        ))}
+      </colgroup>
+      {children}
+    </Table>
+  )
+}
+
 function TableHeader({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return <thead className={cn(className)} {...props} />
 }
@@ -48,4 +71,4 @@ function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCell
   )
 }
 
-export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }
+export { Table, FixedTable, TableHeader, TableBody, TableRow, TableHead, TableCell }

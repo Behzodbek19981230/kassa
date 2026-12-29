@@ -34,7 +34,7 @@ export {
   DropdownMediaItem,
   DropdownMenuLinkItem,
 } from '@/components/ui/DropdownMenu'
-export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
+export { Table, FixedTable, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
 export { DataTable, createSelectColumn, createExpandColumn } from '@/components/ui/DataTable'
 export { Skeleton } from '@/components/ui/Skeleton'
 export { Pagination } from '@/components/ui/Pagination'
