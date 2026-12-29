@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Combobox, Input } from '@/components/ui';
 import type { ComboboxProps } from '@/components/ui/Combobox';
-import { FILTER_SOURCES } from '@/pages/Logistics/options';
+import { FILTER_FIELD_CLASS, FILTER_SOURCES } from '@/pages/Logistics/options';
 import { toId } from '@/pages/Logistics/useListParams';
 
 interface FilterComboboxProps extends Pick<ComboboxProps, 'loadOptions' | 'wrapOptions'> {
@@ -35,6 +35,7 @@ export function FilterCombobox({ source, value, onChange, loadOptions, wrapOptio
 			}}
 			loadOptions={loadOptions ?? load}
 			placeholder='Barchasi'
+			className={FILTER_FIELD_CLASS}
 			wrapOptions={wrapOptions}
 			clearable
 		/>
@@ -82,5 +83,13 @@ export function SearchInput({
 		return () => window.clearTimeout(timer);
 	}, [text, sent]);
 
-	return <Input aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />;
+	return (
+		<Input
+			aria-label={label}
+			placeholder={placeholder}
+			className={FILTER_FIELD_CLASS}
+			value={text}
+			onChange={(e) => setText(e.target.value)}
+		/>
+	);
 }

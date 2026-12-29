@@ -99,6 +99,9 @@ import LogisticsEntryPage from '@/pages/Logistics/EntryPage';
 import LogisticsCostPage from '@/pages/Logistics/CostPage';
 import LogisticsProductsPage from '@/pages/Logistics/ProductsPage';
 import LogisticsDebtsPage from '@/pages/Logistics/DebtsPage';
+import StockCheckPage from '@/pages/StockCheck';
+import StockCheckDetailPage from '@/pages/StockCheck/CheckPage';
+import StockCheckModelPage from '@/pages/StockCheck/ModelPage';
 import KassaOverviewPage from '@/pages/kassa/KassaOverviewPage';
 import KassaCurrentPage from '@/pages/kassa/KassaCurrentPage';
 import KassaMovementsPage from '@/pages/kassa/KassaMovementsPage';
@@ -168,6 +171,12 @@ export default function App() {
 						<Route path='warehouse-report' element={<WarehouseAccountPage />} />
 						<Route path='warehouse-report/:id' element={<WarehouseAccountDetailPage />} />
 						<Route path='warehouse-report/:id/edit' element={<WarehouseAccountEditPage />} />
+					</Route>
+					{/* "Sklad tekshiruvi": Super Admin only. */}
+					<Route element={<SuperAdminRoute />}>
+						<Route path='stock-check' element={<StockCheckPage />} />
+						<Route path='stock-check/:id' element={<StockCheckDetailPage />} />
+						<Route path='stock-check/:id/models/:brand' element={<StockCheckModelPage />} />
 					</Route>
 					<Route element={<ProductCategoriesRoute />}>
 						<Route path='system/product-categories' element={<ProductCategoriesPage />} />

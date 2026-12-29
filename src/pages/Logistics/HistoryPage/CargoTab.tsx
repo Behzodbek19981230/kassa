@@ -8,7 +8,7 @@ import RouteFilters from '@/pages/Logistics/components/RouteFilters';
 import { Filter, Filters, hasField, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
 import HeaderActions from '@/pages/Logistics/HistoryPage/HeaderActions';
 import { formatCount } from '@/pages/Logistics/money';
-import { CARGO_STATE_OPTIONS, CARGO_STATES } from '@/pages/Logistics/options';
+import { CARGO_STATES, CARGO_STATE_OPTIONS, FILTER_FIELD_CLASS } from '@/pages/Logistics/options';
 import { toId, useListParams } from '@/pages/Logistics/useListParams';
 import { useCargoListQuery } from '@/services/logistics/logistics.queries';
 import type { CargoState } from '@/services/logistics/logistics.types';
@@ -52,14 +52,15 @@ export default function CargoTab() {
 						onChange={(value) => list.set({ state: value })}
 						options={CARGO_STATE_OPTIONS}
 						placeholder='Barchasi'
+						className={FILTER_FIELD_CLASS}
 						clearable
 					/>
 				</Filter>
 				<Filter label='Sanadan'>
-					<DatePicker value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
+					<DatePicker className={FILTER_FIELD_CLASS} value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
 				</Filter>
 				<Filter label='Sanagacha'>
-					<DatePicker value={dateTo} onChange={(value) => list.set({ date_to: value })} />
+					<DatePicker className={FILTER_FIELD_CLASS} value={dateTo} onChange={(value) => list.set({ date_to: value })} />
 				</Filter>
 				<Filter label='Qidirish'>
 					<SearchInput label='Yuk raqami, zavod kodi, nomi yoki fura' placeholder='Yuk, zavod kodi, nomi, fura' value={search} onChange={(value) => list.set({ search: value })} />

@@ -190,8 +190,9 @@ export function InfoGrid({ items }: { items: [label: string, value: ReactNode][]
 	);
 }
 
+/** Filters share the whole width of the panel, however many there are. */
 export function Filters({ children }: { children: ReactNode }) {
-	return <div className='mb-4 grid grid-cols-[repeat(auto-fill,minmax(155px,1fr))] gap-3'>{children}</div>;
+	return <div className='mb-4 grid grid-cols-[repeat(auto-fit,minmax(155px,1fr))] gap-3'>{children}</div>;
 }
 
 export function Filter({ label, children }: { label: string; children: ReactNode }) {

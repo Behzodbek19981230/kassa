@@ -14,10 +14,34 @@ export interface DashboardMonthlyItem {
 	debt_repayment_all_summ_dollar: string;
 }
 
+export interface DashboardFirmLossMonth {
+	month: number;
+	month_label: string;
+	count: number;
+	/** Written on the firm right away. */
+	firm: string;
+	/** Employees' penalties that were deleted later. */
+	cancelled: string;
+	total: string;
+}
+
+/** Shortages found by stock checks that the firm bears. Not part of the profit. */
+export interface DashboardFirmLoss {
+	year: number;
+	count: number;
+	firm: string;
+	cancelled: string;
+	total: string;
+	this_month: string;
+	months: DashboardFirmLossMonth[];
+}
+
 export interface DashboardStatisticsResponse {
 	year: number;
 	cards: DashboardCards;
 	monthly: DashboardMonthlyItem[];
+	/** Super Admin only. */
+	firm_loss?: DashboardFirmLoss;
 }
 
 export interface DashboardStatisticsParams {

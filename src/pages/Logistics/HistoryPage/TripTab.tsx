@@ -9,7 +9,7 @@ import { Difference } from '@/pages/Logistics/components/Difference';
 import { Filter, Filters, hasField, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
 import HeaderActions from '@/pages/Logistics/HistoryPage/HeaderActions';
 import { formatCount } from '@/pages/Logistics/money';
-import { TRIP_STATE_OPTIONS, TRIP_STATES } from '@/pages/Logistics/options';
+import { FILTER_FIELD_CLASS, TRIP_STATES, TRIP_STATE_OPTIONS } from '@/pages/Logistics/options';
 import { toId, useListParams } from '@/pages/Logistics/useListParams';
 import { useTripListQuery } from '@/services/logistics/logistics.queries';
 import type { TripState } from '@/services/logistics/logistics.types';
@@ -53,14 +53,15 @@ export default function TripTab() {
 						onChange={(value) => list.set({ state: value })}
 						options={TRIP_STATE_OPTIONS}
 						placeholder='Barchasi'
+						className={FILTER_FIELD_CLASS}
 						clearable
 					/>
 				</Filter>
 				<Filter label='Sanadan'>
-					<DatePicker value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
+					<DatePicker className={FILTER_FIELD_CLASS} value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
 				</Filter>
 				<Filter label='Sanagacha'>
-					<DatePicker value={dateTo} onChange={(value) => list.set({ date_to: value })} />
+					<DatePicker className={FILTER_FIELD_CLASS} value={dateTo} onChange={(value) => list.set({ date_to: value })} />
 				</Filter>
 				<Filter label='Qidirish'>
 					<SearchInput label='Reys raqami, zavod kodi, nomi yoki fura' placeholder='Reys, zavod kodi, nomi, fura' value={search} onChange={(value) => list.set({ search: value })} />

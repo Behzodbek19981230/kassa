@@ -84,6 +84,13 @@ export const sidebarMenu: SidebarMenuItem[] = [
 		requiredPermission: 'canViewWarehouseReport',
 	},
 	{
+		id: 'stock-check',
+		icon: 'check-circle',
+		label: 'Sklad tekshiruvi',
+		path: '/stock-check',
+		requiredPermission: 'isSuperAdmin',
+	},
+	{
 		id: 'my-debts',
 		icon: 'bookmark',
 		label: 'Mening qarzlarim',

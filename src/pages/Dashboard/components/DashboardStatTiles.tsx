@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { FaBoxes, FaUserClock, FaUsers, FaUserShield, FaWarehouse } from 'react-icons/fa';
+import { FaBoxes, FaExclamationCircle, FaUserClock, FaUsers, FaUserShield, FaWarehouse } from 'react-icons/fa';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
-import type { DashboardCards } from '@/services/dashboard/dashboard.types';
+import type { DashboardCards, DashboardFirmLoss } from '@/services/dashboard/dashboard.types';
 
 interface Tile {
 	key: keyof DashboardCards;
@@ -20,6 +20,8 @@ const TILES: Tile[] = [
 	{ key: 'users_count', label: 'Foydalanuvchilar soni', icon: <FaUserShield />, accent: 'theme', path: '/system/users' },
 ];
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 const accentClasses = {
 	theme: { badge: 'bg-ca-theme/10 text-ca-theme', value: 'text-ca-heading' },
 	red: { badge: 'bg-ca-red/10 text-ca-red', value: 'text-ca-red' },
@@ -27,10 +29,12 @@ const accentClasses = {
 
 interface DashboardStatTilesProps {
 	cards?: DashboardCards;
+	/** Left out by the backend for anyone but Super Admin. */
+	firmLoss?: DashboardFirmLoss;
 	isLoading: boolean;
 }
 
-export default function DashboardStatTiles({ cards, isLoading }: DashboardStatTilesProps) {
+export default function DashboardStatTiles({ cards, firmLoss, isLoading }: DashboardStatTilesProps) {
 	return (
 		<div className='-mx-2.5 flex flex-wrap'>
 			{TILES.map((tile) => {
@@ -63,7 +67,7 @@ export default function DashboardStatTiles({ cards, isLoading }: DashboardStatTi
 					</>
 				);
 				return (
-					<div key={tile.key} className='w-full px-2.5 pb-5 sm:w-1/2 lg:w-1/4'>
+					<div key={tile.key} className={cn('w-full px-2.5 pb-5 sm:w-1/2', firmLoss ? 'lg:w-1/3 xl:w-1/5' : 'lg:w-1/4')}>
 						{tile.path ? (
 							<Link to={tile.path} className={boxClass}>
 								{content}
@@ -74,6 +78,29 @@ export default function DashboardStatTiles({ cards, isLoading }: DashboardStatTi
 					</div>
 				);
 			})}
+			{firmLoss && (
+				<div className='w-full px-2.5 pb-5 sm:w-1/2 lg:w-1/3 xl:w-1/5'>
+					<div className='flex h-full items-center gap-3 rounded-[3px] border border-ca-red/60 bg-ca-silver-light p-4'>
+						<div
+							className={cn(
+								'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base',
+								accentClasses.red.badge,
+							)}
+						>
+							<FaExclamationCircle />
+						</div>
+						<div className='min-w-0'>
+							<div className='truncate text-[11px] font-medium text-ca-text'>Firma zarari, {firmLoss.year}</div>
+							<div className={cn('text-2xl font-semibold whitespace-nowrap', accentClasses.red.value)}>
+								{formatNumber(firmLoss.total, 2)} $
+							</div>
+							{firmLoss.year === CURRENT_YEAR && (
+								<div className='text-[11px] text-ca-text'>Shu oy {formatNumber(firmLoss.this_month, 2)} $</div>
+							)}
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }

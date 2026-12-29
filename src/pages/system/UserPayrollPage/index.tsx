@@ -1,7 +1,7 @@
 import { createColumnHelper, type PaginationState, type SortingState } from '@tanstack/react-table';
 import { useState, type ReactNode } from 'react';
 import { FaArrowLeft, FaArrowRight, FaCalculator, FaDatabase, FaExclamationTriangle, FaFilePdf, FaGift, FaMinusCircle, FaPen, FaPlus, FaTrash, FaUser } from 'react-icons/fa';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import {
 	Button,
@@ -19,7 +19,9 @@ import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { getApiErrorMessage, getApiErrorMessageAsync } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
+import { modelPath } from '@/pages/StockCheck/options';
 import { getUserTab } from '@/pages/system/UserPage/userTabs';
+import CancelledPenalties from '@/pages/system/UserPayrollPage/CancelledPenalties';
 import DeletePayrollTransactionModal from '@/pages/system/UserPayrollPage/DeletePayrollTransactionModal';
 import PayrollActionModal from '@/pages/system/UserPayrollPage/PayrollActionModal';
 import SalaryRateModal from '@/pages/system/UserPayrollPage/SalaryRateModal';
@@ -128,7 +130,7 @@ export default function UserPayrollPage() {
 	const location = useLocation();
 	const userId = Number(id) || 0;
 	const { year, month, set } = useYearMonth();
-	const { canDeletePayrollTransaction } = usePermissions();
+	const { canDeletePayrollTransaction, isSuperAdmin } = usePermissions();
 	const [typeFilter, setTypeFilter] = useState<PayrollTransactionType | typeof ALL_TYPES>(ALL_TYPES);
 	const [sorting, setSorting] = useState<SortingState>([{ id: 'transaction_time', desc: true }]);
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -230,7 +232,22 @@ export default function UserPayrollPage() {
 		columnHelper.accessor('note', {
 			header: 'Izoh',
 			meta: { align: 'left' },
-			cell: ({ getValue }) => getValue() || '—',
+			cell: ({ row, getValue }) => {
+				const check = row.original.stock_check;
+				const note = getValue();
+				if (!check) return note || '—';
+				const label = `Sklad tekshiruvi № ${check.number}, ${check.model}`;
+				// The checks are open to Super Admin only.
+				if (!isSuperAdmin) return note || label;
+				return (
+					<>
+						<Link to={modelPath(check.id, check.brand)} className='text-ca-theme underline'>
+							{label}
+						</Link>
+						{note && <small className='block text-ca-text'>{note}</small>}
+					</>
+				);
+			},
 		}),
 		columnHelper.accessor('created_by', {
 			header: 'Kim amalga oshirdi',
@@ -491,6 +508,7 @@ export default function UserPayrollPage() {
 							transactionsQuery.isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined
 						}
 					/>
+					{isSuperAdmin && userId > 0 && <CancelledPenalties userId={userId} year={year} month={month} />}
 				</div>
 			</Panel>
 

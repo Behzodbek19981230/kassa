@@ -8,6 +8,7 @@ import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
 import ProductFormModal from '@/pages/Logistics/components/ProductFormModal';
 import { ConfirmModal, Filter, Filters, Pager, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
+import { FILTER_FIELD_CLASS } from '@/pages/Logistics/options';
 import { toId, useListParams } from '@/pages/Logistics/useListParams';
 import { useDeleteLogisticsProductMutation, useLogisticsProductListQuery } from '@/services/logistics/logistics.queries';
 import type { LogisticsProduct } from '@/services/logistics/logistics.types';
@@ -64,6 +65,7 @@ export default function LogisticsProductsPage() {
 						onChange={(value) => list.set({ linked: value })}
 						options={LINKED_OPTIONS}
 						placeholder='Barchasi'
+						className={FILTER_FIELD_CLASS}
 						clearable
 					/>
 				</Filter>

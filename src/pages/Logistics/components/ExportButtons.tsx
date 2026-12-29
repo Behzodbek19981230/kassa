@@ -11,22 +11,24 @@ const FORMATS = [
 ] as const;
 
 interface ExportButtonsProps {
-	/** Path of the list or document under `/logistics/`. */
+	/** Path of the list or document under `/logistics/` (or what `load` expects). */
 	path: string;
 	/** The list's filters, without page and limit: the file has every matching row. */
 	params?: object;
 	/** File name without the extension. */
 	name: string;
+	/** Loads the file; the Logistika endpoints by default. */
+	load?: (path: string, format: ExportFormat, params?: object) => Promise<Blob>;
 }
 
-export default function ExportButtons({ path, params, name }: ExportButtonsProps) {
+export default function ExportButtons({ path, params, name, load = logisticsService.exportFile }: ExportButtonsProps) {
 	const { notify } = useNotification();
 	const [loading, setLoading] = useState<ExportFormat | null>(null);
 
 	async function handleExport(format: ExportFormat) {
 		setLoading(format);
 		try {
-			downloadBlob(await logisticsService.exportFile(path, format, params), `${name}.${format}`);
+			downloadBlob(await load(path, format, params), `${name}.${format}`);
 		} catch (err) {
 			notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "Faylni yuklab bo'lmadi") });
 		} finally {

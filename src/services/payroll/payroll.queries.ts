@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { payrollService } from '@/services/payroll/payroll.service';
+import { STOCK_CHECK_KEY } from '@/services/stock-check/stock-check.queries';
 import type {
 	PayrollSummaryParams,
 	PayrollSummaryResponse,
@@ -66,7 +67,12 @@ export function useDeletePayrollTransactionMutation() {
 	return useMutation({
 		mutationFn: (id: number) => payrollService.deleteTransaction(id),
 		// Totals, active months and the list all change; the backend recomputes them.
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: payrollKeys.all }),
+		onSuccess: () =>
+			Promise.all([
+				queryClient.invalidateQueries({ queryKey: payrollKeys.all }),
+				// A stock check's penalty moves to the deleted ones listed below the transactions.
+				queryClient.invalidateQueries({ queryKey: [STOCK_CHECK_KEY] }),
+			]),
 	});
 }
 

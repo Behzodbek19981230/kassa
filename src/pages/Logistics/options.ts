@@ -24,6 +24,9 @@ import type { Warehouse } from '@/services/warehouse/warehouse.types';
 export { loadCountryOptions, loadOutsideConsignorOptions } from '@/pages/TwoStageImport/options';
 export { createLogisticsWarehouseLoader, loadConsignorOptions, loadLogisticsCompanyOptions };
 
+/** Filter fields are larger than form fields on desktop. The last class is for DatePicker, whose text is in an inner input. */
+export const FILTER_FIELD_CLASS = 'lg:min-h-10! lg:text-sm lg:[&_input]:text-sm';
+
 export const PAGE_SIZES = [25, 50, 100, 200];
 
 type StateStyle = { label: string; variant: BadgeProps['variant'] };

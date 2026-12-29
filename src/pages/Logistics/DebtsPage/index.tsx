@@ -7,7 +7,7 @@ import { Filter, Filters, Pager, Pair, TableStatus, Td, Th, TOTAL_ROW_CLASS } fr
 import PaymentModal from '@/pages/Logistics/DebtsPage/PaymentModal';
 import PaymentsPanel from '@/pages/Logistics/DebtsPage/PaymentsPanel';
 import { toDollarPerYuan } from '@/pages/Logistics/money';
-import { DEBT_TYPE_LABELS, DEBT_TYPE_OPTIONS } from '@/pages/Logistics/options';
+import { DEBT_TYPE_LABELS, DEBT_TYPE_OPTIONS, FILTER_FIELD_CLASS } from '@/pages/Logistics/options';
 import { toId, useListParams } from '@/pages/Logistics/useListParams';
 import { useLogisticsAccountListQuery } from '@/services/logistics/logistics.queries';
 import type { DebtPartyType, LogisticsDebtAccount } from '@/services/logistics/logistics.types';
@@ -41,6 +41,7 @@ export default function LogisticsDebtsPage() {
 							onChange={(value) => list.set({ type: value })}
 							options={DEBT_TYPE_OPTIONS}
 							placeholder='Barchasi'
+							className={FILTER_FIELD_CLASS}
 							clearable
 						/>
 					</Filter>

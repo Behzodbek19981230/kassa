@@ -77,6 +77,22 @@ export interface PayrollTransaction {
 	note?: string | null;
 	created_by?: number | null;
 	created_by_detail?: PayrollPersonDetail | null;
+	/** The stock check a penalty comes from; null for an ordinary record. */
+	stock_check?: {
+		id: number;
+		number: number;
+		/** Model id; 0: goods without a model. */
+		brand: number;
+		model: string;
+		/** The whole penalty; it may be spread over several months. */
+		share_amount: number;
+		share_count: number;
+	} | null;
+}
+
+export interface PayrollTransactionDeleteResponse {
+	/** Deleting a stock check's penalty removes its part in every month and makes it the firm's loss. */
+	stock_check?: { firm_loss: number; count: number; deleted_ids: number[] } | null;
 }
 
 export interface PayrollTransactionListParams extends ListParams {

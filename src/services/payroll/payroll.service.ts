@@ -5,6 +5,7 @@ import type {
 	PayrollSummaryResponse,
 	PayrollTransaction,
 	PayrollTransactionCreateResponse,
+	PayrollTransactionDeleteResponse,
 	PayrollTransactionListParams,
 	PayrollTransactionPayload,
 	SalaryRateUpdatePayload,
@@ -65,7 +66,8 @@ export const payrollService = {
 	},
 
 	deleteTransaction: async (id: number) => {
-		await apiClient.delete(`/payroll-transaction/${id}/`);
+		const { data } = await apiClient.delete<PayrollTransactionDeleteResponse | ''>(`/payroll-transaction/${id}/`);
+		return data || undefined;
 	},
 
 	updateRate: async (payload: SalaryRateUpdatePayload) => {

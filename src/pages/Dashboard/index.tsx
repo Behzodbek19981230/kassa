@@ -5,6 +5,7 @@ import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
 import { useDashboardStatisticsQuery } from '@/services/dashboard/dashboard.queries';
 import DashboardEmployeeSection from '@/pages/Dashboard/components/DashboardEmployeeSection';
+import DashboardFirmLossTable from '@/pages/Dashboard/components/DashboardFirmLossTable';
 import DashboardMonthlyChart from '@/pages/Dashboard/components/DashboardMonthlyChart';
 import DashboardStatTiles from '@/pages/Dashboard/components/DashboardStatTiles';
 
@@ -44,11 +45,17 @@ export default function Dashboard() {
 				</div>
 			</div>
 
-			<DashboardStatTiles cards={data?.cards} isLoading={isLoading} />
+			<DashboardStatTiles cards={data?.cards} firmLoss={data?.firm_loss} isLoading={isLoading} />
 
 			<Panel title={`Oyma-oy statistika — ${year}`} onReload={() => refetch()}>
 				<DashboardMonthlyChart monthly={data?.monthly} isLoading={isLoading} isFetching={isFetching} />
 			</Panel>
+
+			{data?.firm_loss && (
+				<Panel title={`Firma zarari, oyma-oy — ${data.firm_loss.year}`}>
+					<DashboardFirmLossTable firmLoss={data.firm_loss} />
+				</Panel>
+			)}
 
 			<Panel title='Hodimlar kesimida statistika'>
 				<DashboardEmployeeSection />

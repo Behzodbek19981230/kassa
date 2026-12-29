@@ -6,7 +6,7 @@ import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
 import { Filter, Filters, hasField, Money, Pager, Pair, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
 import { formatCount, formatDollar } from '@/pages/Logistics/money';
-import { ENTRY_BASIS_OPTIONS } from '@/pages/Logistics/options';
+import { ENTRY_BASIS_OPTIONS, FILTER_FIELD_CLASS } from '@/pages/Logistics/options';
 import { toId, useListParams } from '@/pages/Logistics/useListParams';
 import { useEntryListQuery } from '@/services/logistics/logistics.queries';
 import type { EntryBasis } from '@/services/logistics/logistics.types';
@@ -55,14 +55,15 @@ export default function EntriesPanel() {
 						onChange={(value) => list.set({ basis: value })}
 						options={ENTRY_BASIS_OPTIONS}
 						placeholder='Barchasi'
+						className={FILTER_FIELD_CLASS}
 						clearable
 					/>
 				</Filter>
 				<Filter label='Sanadan'>
-					<DatePicker value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
+					<DatePicker className={FILTER_FIELD_CLASS} value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
 				</Filter>
 				<Filter label='Sanagacha'>
-					<DatePicker value={dateTo} onChange={(value) => list.set({ date_to: value })} />
+					<DatePicker className={FILTER_FIELD_CLASS} value={dateTo} onChange={(value) => list.set({ date_to: value })} />
 				</Filter>
 				<Filter label='Qidirish'>
 					<SearchInput label='Zavod kodi yoki reys' placeholder='Zavod kodi, reys' value={search} onChange={(value) => list.set({ search: value })} />
