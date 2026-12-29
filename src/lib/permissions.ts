@@ -228,6 +228,15 @@ export function usePermissions() {
 	// order-account-history/{id}/change-logs: closed for every role except Super Admin
 	const canViewChangeLogs = isSuperAdmin;
 
+	// "Logistika" (/logistics/*): every role except Sotuvchi may view it and count goods; the API leaves the prices out
+	// for everyone but Super Admin. The company must have is_logistika as well (see LogisticsRoute).
+	const canViewLogistics = isSuperAdmin || isAdmin || isManager || isSkladManager || isSkladXodim;
+	// Cargos, trips, expenses, debts, payments and costs: Super Admin only.
+	const canManageLogistics = isSuperAdmin;
+	// Logistics products, and giving the reason of a shortage: Super Admin + Admin + Manager.
+	const canEditLogisticsProducts = isSuperAdmin || isAdmin || isManager;
+	const canResolveLogisticsShortage = isSuperAdmin || isAdmin || isManager;
+
 	// Assigning orders to employees and the "Hodim Telegram Yuborish" tab: which part of an order the role works with,
 	// true = the sklad part (Sklad Manager), false = the store part (Super Admin, Admin; Manager and Sotuvchi for their
 	// own orders), null = neither. What may be done with a given order comes with it (`can_assign_*`,
@@ -296,6 +305,10 @@ export function usePermissions() {
 		canDeletePayrollTransaction,
 		canManageEmployee,
 		orderStaffIsSklad,
+		canViewLogistics,
+		canManageLogistics,
+		canEditLogisticsProducts,
+		canResolveLogisticsShortage,
 		homePath: getHomePath(roleKey),
 		canViewOrderAndDebt,
 		canDownloadOrderDebtPdf1,

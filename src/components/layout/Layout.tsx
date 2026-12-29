@@ -17,8 +17,9 @@ import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
 import { useCurrentCompany } from '@/lib/company';
 
-// Logistika pages work with yuan prices, so they're gated on today's yuan rate as well.
-const LOGISTICS_PATH_PREFIX = '/two-stage-import';
+// Logistika pages work with yuan prices, so they're gated on today's yuan rate as well. Only Super Admin sees the
+// prices (and sets the rate): the other roles just count goods, which needs no rate.
+const LOGISTICS_PATH_PREFIXES = ['/logistics', '/two-stage-import'];
 const SIDEBAR_MINIFIED_KEY = 'sidebar-minified';
 
 function readSidebarMinified() {
@@ -31,9 +32,9 @@ function readSidebarMinified() {
 
 export default function Layout() {
 	const { pathname } = useLocation();
-	const { isExchangeRateSet, isYuanExchangeRateSet } = useCurrentCompany();
-	const isLogisticsPage = pathname.startsWith(LOGISTICS_PATH_PREFIX);
-	const isYuanBlocked = isLogisticsPage && !isYuanExchangeRateSet;
+	const { isExchangeRateSet, isYuanExchangeRateSet, isSuperAdmin } = useCurrentCompany();
+	const isLogisticsPage = LOGISTICS_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+	const isYuanBlocked = isSuperAdmin && isLogisticsPage && !isYuanExchangeRateSet;
 	const [yuanModalOpen, setYuanModalOpen] = useState(false);
 	const [sidebarMinified, setSidebarMinified] = useState(readSidebarMinified);
 	const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);

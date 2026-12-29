@@ -38,8 +38,10 @@ export type SidebarIcon =
 export interface SidebarMenuPermissions {
 	isAdminOrManager: boolean;
 	isSuperAdmin: boolean;
-	/** Super Admin on a company with is_logistika: the "Logistika" menu and "Logistika firmalari". */
+	/** Super Admin on a company with is_logistika: "Logistika firmalari". */
 	canViewLogistika: boolean;
+	/** The "Logistika" menu: every role except Sotuvchi, on a company with is_logistika. */
+	canViewLogistics: boolean;
 	/** Admin gets "Mahsulot toifalari" under "Sozlamalar" (Super Admin has it under "Tizim boshqaruvi"). */
 	isAdmin: boolean;
 	canManageConsignor: boolean;

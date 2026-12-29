@@ -117,10 +117,12 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
 	const isExchangeRateSet = companyId == null || isExchangeRateLoading || exchangeRate?.status === true;
 
 	// is_logistika of the current company: taken from userInfo's company details when the backend
-	// sends it there, otherwise from the company itself (Logistika is Super Admin only, who may read it).
+	// sends it there, otherwise from the company itself (skipped for Sotuvchi, who has no Logistika menu).
 	const isLogistikaFromUser = [userInfo?.current_company_detail, userInfo?.trade_company_detail, ...(userInfo?.companies_detail ?? [])]
 		.find((c) => c != null && c.id === companyId)?.is_logistika;
-	const needsCompanyFetch = isSuperAdmin && companyId != null && isLogistikaFromUser === undefined;
+	const roleKey = userInfo?.roles?.key;
+	const needsCompanyFetch =
+		roleKey != null && roleKey !== ROLE.SOTUVCHI && companyId != null && isLogistikaFromUser === undefined;
 	const { data: companyDetail, isLoading: isCompanyDetailLoading } = useCompanyQuery(needsCompanyFetch ? companyId : null);
 	// Hidden until known (so the menu doesn't flash), and only an explicit false hides it.
 	const isLogistikaLoading = isLogistikaFromUser === undefined && needsCompanyFetch && isCompanyDetailLoading;

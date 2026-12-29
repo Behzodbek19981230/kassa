@@ -1,0 +1,152 @@
+import { useNavigate } from 'react-router-dom';
+import { Badge, Button, Combobox, DatePicker, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
+import { useCurrentCompany } from '@/lib/company';
+import { formatDate } from '@/lib/date';
+import { usePermissions } from '@/lib/permissions';
+import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
+import RouteFilters from '@/pages/Logistics/components/RouteFilters';
+import { Filter, Filters, hasField, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
+import HeaderActions from '@/pages/Logistics/HistoryPage/HeaderActions';
+import { formatCount } from '@/pages/Logistics/money';
+import { CARGO_STATE_OPTIONS, CARGO_STATES } from '@/pages/Logistics/options';
+import { toId, useListParams } from '@/pages/Logistics/useListParams';
+import { useCargoListQuery } from '@/services/logistics/logistics.queries';
+import type { CargoState } from '@/services/logistics/logistics.types';
+
+export default function CargoTab() {
+	const navigate = useNavigate();
+	const { canWrite } = useCurrentCompany();
+	const { isSuperAdmin } = usePermissions();
+	const list = useListParams();
+	const route = { company: list.get('company'), warehouse: list.get('warehouse') };
+	const consignor = list.get('consignor');
+	const state = list.get('state');
+	const search = list.get('search');
+	const dateFrom = list.get('date_from');
+	const dateTo = list.get('date_to');
+
+	const filters = {
+		logistics_company: toId(route.company),
+		logistics_warehouse: toId(route.warehouse),
+		consignor: toId(consignor),
+		state: (state as CargoState) || undefined,
+		search: search || undefined,
+		date_from: dateFrom || undefined,
+		date_to: dateTo || undefined,
+	};
+	const query = useCargoListQuery({ ...filters, page: list.page, limit: list.limit });
+	const rows = query.data?.results ?? [];
+	const showMoney = hasField(rows, 'total_yuan', isSuperAdmin);
+
+	return (
+		<>
+			<HeaderActions kind='cargo' filters={filters} />
+			<Filters>
+				<RouteFilters value={route} onChange={(value) => list.set({ ...value })} />
+				<Filter label="Jo'natuvchi">
+					<FilterCombobox source='consignor' value={consignor} onChange={(value) => list.set({ consignor: value })} />
+				</Filter>
+				<Filter label='Holati'>
+					<Combobox
+						value={state}
+						onChange={(value) => list.set({ state: value })}
+						options={CARGO_STATE_OPTIONS}
+						placeholder='Barchasi'
+						clearable
+					/>
+				</Filter>
+				<Filter label='Sanadan'>
+					<DatePicker value={dateFrom} onChange={(value) => list.set({ date_from: value })} />
+				</Filter>
+				<Filter label='Sanagacha'>
+					<DatePicker value={dateTo} onChange={(value) => list.set({ date_to: value })} />
+				</Filter>
+				<Filter label='Qidirish'>
+					<SearchInput label='Yuk raqami, zavod kodi, nomi yoki fura' placeholder='Yuk, zavod kodi, nomi, fura' value={search} onChange={(value) => list.set({ search: value })} />
+				</Filter>
+			</Filters>
+
+			<div className='overflow-x-auto'>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<Th>Yuk</Th>
+							<Th>Sana</Th>
+							<Th>Jo'natuvchi</Th>
+							<Th>Qaysi logistika</Th>
+							<Th>Qaysi skladiga</Th>
+							<Th>Fura</Th>
+							<Th num>Soni</Th>
+							{showMoney && (
+								<>
+									<Th num>Tovar</Th>
+									<Th num>Xarajat</Th>
+									<Th num>Jami</Th>
+								</>
+							)}
+							<Th>Holati</Th>
+							<Th>Amal</Th>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						<TableStatus query={query} count={rows.length} colSpan={showMoney ? 12 : 9} />
+						{rows.map((cargo) => (
+							<TableRow key={cargo.id}>
+								<Td strong>{cargo.number}</Td>
+								<Td>{formatDate(cargo.date)}</Td>
+								<Td>
+									{cargo.consignor_name}, {cargo.country_name}
+								</Td>
+								<Td>{cargo.logistics_company_name || 'Skladsiz'}</Td>
+								<Td strong>{cargo.logistics_warehouse_name || "To'g'ri O'zbekistonga"}</Td>
+								<Td>{cargo.truck_number}</Td>
+								<Td num>
+									{formatCount(cargo.counted_quantity ?? cargo.quantity)}
+									{Number(cargo.shortage_quantity) > 0 && (
+										<div className='mt-1'>
+											<Badge variant='danger'>Kamomad {formatCount(cargo.shortage_quantity)}</Badge>
+										</div>
+									)}
+								</Td>
+								{showMoney && (
+									<>
+										<Td num>
+											<Money yuan={cargo.goods_yuan} dollar={cargo.goods_dollar} />
+										</Td>
+										<Td num>
+											<Money yuan={cargo.expense_yuan} dollar={cargo.expense_dollar} />
+										</Td>
+										<Td num strong>
+											<Money yuan={cargo.total_yuan} dollar={cargo.total_dollar} />
+										</Td>
+									</>
+								)}
+								<Td>
+									<StateBadge state={cargo.state} styles={CARGO_STATES} label={cargo.state_display} />
+								</Td>
+								<Td>
+									<div className='flex gap-1.5'>
+										<Button type='button' variant='primary' onClick={() => navigate(`/logistics/history/cargos/${cargo.id}`)}>
+											Ko'rish
+										</Button>
+										{canWrite && !cargo.counted_at && cargo.logistics_warehouse && (
+											<Button
+												type='button'
+												variant='success'
+												className='whitespace-nowrap'
+												onClick={() => navigate(`/logistics/history/cargos/${cargo.id}/count`)}
+											>
+												Qabul qilish
+											</Button>
+										)}
+									</div>
+								</Td>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</div>
+			<Pager meta={query.data?.pagination} page={list.page} limit={list.limit} onPage={list.setPage} onLimit={list.setLimit} />
+		</>
+	);
+}

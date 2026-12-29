@@ -47,7 +47,7 @@ import NewTelegramClientsModal from '@/components/layout/NewTelegramClientsModal
 import type { SidebarIcon } from '@/types';
 
 // The header reuses the sidebar's Logistika group, so both menus list the same pages.
-const logisticsMenu = sidebarMenu.find((item) => item.id === 'two-stage-import');
+const logisticsMenu = sidebarMenu.find((item) => item.id === 'logistics');
 
 const logisticsIcons: Partial<Record<SidebarIcon, ReactNode>> = {
    truck: <FaTruck className='text-ca-text' />,

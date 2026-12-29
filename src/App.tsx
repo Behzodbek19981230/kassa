@@ -11,6 +11,7 @@ import ClientsRoute from '@/components/auth/ClientsRoute';
 import WarehousePricesRoute from '@/components/auth/WarehousePricesRoute';
 import SuperAdminRoute from '@/components/auth/SuperAdminRoute';
 import LogistikaRoute from '@/components/auth/LogistikaRoute';
+import LogisticsRoute from '@/components/auth/LogisticsRoute';
 import WarehouseProductsRoute from '@/components/auth/WarehouseProductsRoute';
 import OrderAndDebtRoute from '@/components/auth/OrderAndDebtRoute';
 import ConsignorRoute from '@/components/auth/ConsignorRoute';
@@ -86,16 +87,18 @@ import UserDetailPage from '@/pages/system/UserDetailPage';
 import UserPayrollPage from '@/pages/system/UserPayrollPage';
 import TelegramBroadcastCreatePage from '@/pages/TelegramBroadcastPage/CreatePage';
 import TelegramBroadcastDetailPage from '@/pages/TelegramBroadcastPage/DetailPage';
-import ChinaDispatchPage from '@/pages/TwoStageImport/ChinaDispatchPage';
-import ImportOrderEditPage from '@/pages/TwoStageImport/ImportOrderEditPage';
-import ImportOrderProductsPage from '@/pages/TwoStageImport/ImportOrderProductsPage';
-import ImportOrdersPage from '@/pages/TwoStageImport/ImportOrdersPage';
-import LogisticsDebtPage from '@/pages/TwoStageImport/LogisticsDebtPage';
 import ChinaDebtPage from '@/pages/TwoStageImport/ChinaDebtPage';
-import LogisticsPartnersPage from '@/pages/TwoStageImport/LogisticsPartnersPage';
-import LogisticsPartnerStockPage from '@/pages/TwoStageImport/LogisticsPartnerStockPage';
-import UzbekistanDispatchPage from '@/pages/TwoStageImport/UzbekistanDispatchPage';
-import UzbekistanInRoadPage from '@/pages/TwoStageImport/UzbekistanInRoadPage';
+import LogisticsHistoryPage from '@/pages/Logistics/HistoryPage';
+import CargoDetailPage from '@/pages/Logistics/CargoDetailPage';
+import CargoFormPage from '@/pages/Logistics/CargoFormPage';
+import TripDetailPage from '@/pages/Logistics/TripDetailPage';
+import TripFormPage from '@/pages/Logistics/TripFormPage';
+import { CargoCountPage, TripCountPage } from '@/pages/Logistics/CountPage';
+import LogisticsStockPage from '@/pages/Logistics/StockPage';
+import LogisticsEntryPage from '@/pages/Logistics/EntryPage';
+import LogisticsCostPage from '@/pages/Logistics/CostPage';
+import LogisticsProductsPage from '@/pages/Logistics/ProductsPage';
+import LogisticsDebtsPage from '@/pages/Logistics/DebtsPage';
 import KassaOverviewPage from '@/pages/kassa/KassaOverviewPage';
 import KassaCurrentPage from '@/pages/kassa/KassaCurrentPage';
 import KassaMovementsPage from '@/pages/kassa/KassaMovementsPage';
@@ -126,19 +129,31 @@ export default function App() {
 					<Route element={<ImportRoute />}>
 						<Route path='import' element={<ImportPage />} />
 					</Route>
-					<Route element={<SuperAdminRoute />}>
-						<Route element={<LogistikaRoute />}>
-							<Route path='two-stage-import/china-dispatch' element={<ChinaDispatchPage />} />
-							<Route path='two-stage-import/orders' element={<ImportOrdersPage />} />
-							<Route path='two-stage-import/orders/:id' element={<ImportOrderProductsPage />} />
-							<Route path='two-stage-import/orders/:id/edit' element={<ImportOrderEditPage />} />
-							<Route path='two-stage-import/transit-stock' element={<LogisticsPartnersPage />} />
-							<Route path='two-stage-import/transit-stock/:id' element={<LogisticsPartnerStockPage />} />
-							<Route path='two-stage-import/transit-dispatch' element={<UzbekistanDispatchPage />} />
-							<Route path='two-stage-import/uzbekistan-in-road' element={<UzbekistanInRoadPage />} />
-							<Route path='two-stage-import/debts' element={<LogisticsDebtPage />} />
+					{/* "Logistika": every role except Sotuvchi; documents, debts and costs are Super Admin only. */}
+					<Route element={<LogisticsRoute />}>
+						<Route path='logistics' element={<Navigate to='/logistics/history' replace />} />
+						<Route path='logistics/history' element={<LogisticsHistoryPage />} />
+						<Route path='logistics/history/cargos/:id' element={<CargoDetailPage />} />
+						<Route path='logistics/history/cargos/:id/count' element={<CargoCountPage />} />
+						<Route path='logistics/history/trips/:id' element={<TripDetailPage />} />
+						<Route path='logistics/history/trips/:id/count' element={<TripCountPage />} />
+						<Route path='logistics/stock' element={<LogisticsStockPage />} />
+						<Route path='logistics/entries' element={<LogisticsEntryPage />} />
+						<Route path='logistics/products' element={<LogisticsProductsPage />} />
+						<Route element={<SuperAdminRoute />}>
+							<Route path='logistics/history/cargos/create' element={<CargoFormPage />} />
+							<Route path='logistics/history/cargos/:id/edit' element={<CargoFormPage />} />
+							<Route path='logistics/history/trips/create' element={<TripFormPage />} />
+							<Route path='logistics/history/trips/:id/edit' element={<TripFormPage />} />
+							<Route path='logistics/entries/cost/:warehouseId' element={<LogisticsCostPage />} />
+							<Route path='logistics/debts' element={<LogisticsDebtsPage />} />
+							{/* Debts to China consignors kept before /logistics/debt/; not in the menu any more. */}
 							<Route path='two-stage-import/china-debts' element={<ChinaDebtPage />} />
 						</Route>
+						{/* The old two-stage import, whose endpoints no longer exist. */}
+						<Route path='two-stage-import/*' element={<Navigate to='/logistics/history' replace />} />
+					</Route>
+					<Route element={<SuperAdminRoute />}>
 						<Route path='settings/debt-repayments' element={<DebtRepaymentPage />} />
 						<Route path='settings/debt-repayments-drafts/deleted' element={<DebtRepaymentDeleteHistoryPage />} />
 						<Route

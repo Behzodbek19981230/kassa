@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import {
+	Button,
+	Combobox,
+	FormField,
+	Input,
+	Modal,
+	ModalBody,
+	ModalContent,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+	PriceInput,
+	useNotification,
+} from '@/components/ui';
+import { getApiErrorMessage } from '@/lib/errors';
+import { FormError } from '@/pages/Logistics/components/shared';
+import { loadOutsideConsignorOptions, loadWarehouseProductOptions } from '@/pages/Logistics/options';
+import { useSaveLogisticsProductMutation } from '@/services/logistics/logistics.queries';
+import type { LogisticsProduct } from '@/services/logistics/logistics.types';
+
+interface ProductFormModalProps {
+	/** The product to edit; a new one is added when left out. */
+	product?: LogisticsProduct;
+	/** Preselected (and fixed) consignor when adding from the cargo form. */
+	consignor?: { id: string; name: string };
+	onSaved?: (product: LogisticsProduct) => void;
+	onClose: () => void;
+}
+
+const SIZE_FIELDS = [
+	['width', 'Eni, sm'],
+	['length', "Bo'yi, sm"],
+	['height', 'Balandligi, sm'],
+	['weight_kg', '1 tasi, kg'],
+] as const;
+
+const plain = (value?: string) => (value ? String(Number(value)) : '');
+
+export default function ProductFormModal({ product, consignor, onSaved, onClose }: ProductFormModalProps) {
+	const { notify } = useNotification();
+	const mutation = useSaveLogisticsProductMutation();
+	const [formError, setFormError] = useState('');
+	const [values, setValues] = useState({
+		consignor: product ? String(product.consignor) : (consignor?.id ?? ''),
+		code: product?.code ?? '',
+		name: product?.name ?? '',
+		width: plain(product?.width),
+		length: plain(product?.length),
+		height: plain(product?.height),
+		weight_kg: plain(product?.weight_kg),
+		warehouse: product?.warehouse ? String(product.warehouse) : '',
+	});
+	const set = (patch: Partial<typeof values>) => setValues((prev) => ({ ...prev, ...patch }));
+
+	const isUsed = product?.is_used ?? false;
+
+	async function handleSubmit(e: React.FormEvent) {
+		e.preventDefault();
+		// The modal can sit inside the cargo form's page; its submit must not reach anything above.
+		e.stopPropagation();
+		if (!values.consignor) return setFormError("Yuk jo'natuvchini tanlang");
+		if (!values.code.trim() || !values.name.trim()) return setFormError('Zavod kodi va nomini kiriting');
+		if (SIZE_FIELDS.some(([key]) => !(Number(values[key]) > 0))) {
+			return setFormError("Eni, bo'yi, balandligi va kg 0 dan katta bo'lishi kerak");
+		}
+		setFormError('');
+		try {
+			const saved = await mutation.mutateAsync({
+				id: product?.id,
+				payload: {
+					...values,
+					consignor: Number(values.consignor),
+					code: values.code.trim(),
+					name: values.name.trim(),
+					warehouse: values.warehouse ? Number(values.warehouse) : null,
+				},
+			});
+			notify({ title: 'Tovar saqlandi' });
+			onSaved?.(saved);
+			onClose();
+		} catch (err) {
+			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
+		}
+	}
+
+	return (
+		<Modal open onOpenChange={(open) => !open && onClose()}>
+			<ModalContent>
+				<ModalHeader>
+					<ModalTitle>{product ? `Logistika tovari: ${product.code}` : 'Yangi logistika tovari'}</ModalTitle>
+				</ModalHeader>
+				<form onSubmit={handleSubmit} noValidate>
+					<ModalBody>
+						<FormError message={formError} />
+						<div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+							<FormField label="Yuk jo'natuvchi" required horizontal={false} className='col-span-2 mb-0'>
+								<Combobox
+									value={values.consignor}
+									selectedLabel={product?.consignor_name ?? consignor?.name}
+									onChange={(value) => set({ consignor: value })}
+									loadOptions={loadOutsideConsignorOptions}
+									disabled={isUsed || consignor !== undefined}
+								/>
+							</FormField>
+							<FormField label='Zavod kodi' required htmlFor='product-code' horizontal={false} className='col-span-2 mb-0'>
+								<Input
+									id='product-code'
+									value={values.code}
+									disabled={isUsed}
+									onChange={(e) => set({ code: e.target.value })}
+								/>
+							</FormField>
+							<FormField label='Nomi' required htmlFor='product-name' horizontal={false} className='col-span-2 mb-0 sm:col-span-4'>
+								<Input id='product-name' value={values.name} onChange={(e) => set({ name: e.target.value })} />
+							</FormField>
+							{SIZE_FIELDS.map(([key, label]) => (
+								<FormField key={key} label={label} required htmlFor={`product-${key}`} horizontal={false} className='mb-0'>
+									<PriceInput
+										id={`product-${key}`}
+										decimals={key === 'weight_kg' ? 3 : 2}
+										value={values[key]}
+										onChange={(value) => set({ [key]: value })}
+									/>
+								</FormField>
+							))}
+							<FormField label='Bizdagi tovar' horizontal={false} className='col-span-2 mb-0 sm:col-span-4'>
+								<Combobox
+									value={values.warehouse}
+									selectedLabel={product?.warehouse_name ?? undefined}
+									onChange={(value) => set({ warehouse: value })}
+									loadOptions={loadWarehouseProductOptions}
+									placeholder="Keyin bog'lanadi"
+									disabled={product?.is_accounted}
+									wrapOptions
+									clearable
+								/>
+							</FormField>
+						</div>
+						{isUsed && (
+							<p className='mt-3'>Yangi o'lcham keyingi yuklarga ta'sir qiladi, oldingi yuklar o'zgarmaydi.</p>
+						)}
+					</ModalBody>
+					<ModalFooter>
+						<Button type='button' variant='white' onClick={onClose}>
+							Bekor qilish
+						</Button>
+						<Button type='submit' variant='success' loading={mutation.isPending}>
+							Saqlash
+						</Button>
+					</ModalFooter>
+				</form>
+			</ModalContent>
+		</Modal>
+	);
+}

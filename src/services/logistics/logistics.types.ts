@@ -1,0 +1,567 @@
+import type { ListParams, PaginatedResponse } from '@/services/api/types';
+
+/**
+ * Types of `/logistics/*`. Amounts arrive as decimal strings. Every money field is optional because the backend leaves
+ * it out completely (not null) for roles that may not see prices: everyone except Super Admin.
+ */
+export interface MoneyPair {
+	yuan: string;
+	dollar: string;
+}
+
+export type CargoState = 'road' | 'stock' | 'to_uz' | 'partial' | 'waiting' | 'done';
+export type TripState = 'road' | 'waiting' | 'done';
+export type ShortagePayer = 'consignor' | 'transport';
+export type ExpenseKind = 'transport' | 'customs' | 'extra' | 'other';
+export type ResolveReason = 'found' | 'undersent' | 'lost' | 'oversent' | 'miscount';
+export type EntryBasis = 'count' | 'found' | 'surplus' | 'expense';
+export type DebtPartyType = 'consignor' | 'transport' | 'customs';
+
+// ---------- Products ----------
+
+export interface LogisticsProduct {
+	id: number;
+	consignor: number;
+	consignor_name: string;
+	code: string;
+	name: string;
+	/** Centimetres. */
+	width: string;
+	length: string;
+	height: string;
+	weight_kg: string;
+	volume_m3: string;
+	/** Our own product card this code is linked to. */
+	warehouse: number | null;
+	warehouse_name: string | null;
+	/** Used in a cargo: code and consignor are locked and it can't be deleted. */
+	is_used: boolean;
+	/** Accounting has started: the linked product is locked. */
+	is_accounted: boolean;
+}
+
+export interface LogisticsProductPayload {
+	consignor: number;
+	code: string;
+	name: string;
+	width: string;
+	length: string;
+	height: string;
+	weight_kg: string;
+	warehouse: number | null;
+}
+
+export interface LogisticsProductListParams extends ListParams {
+	consignor?: number;
+	warehouse?: number;
+	linked?: boolean;
+}
+
+// ---------- Shared by cargos and trips ----------
+
+interface DocumentTotals {
+	/** Dollars per 1 yuan, copied when the document was saved. */
+	rate?: string;
+	goods_yuan?: string;
+	goods_dollar?: string;
+	expense_yuan?: string;
+	expense_dollar?: string;
+	total_yuan?: string;
+	total_dollar?: string;
+}
+
+interface DocumentBase extends DocumentTotals {
+	id: number;
+	number: string;
+	date: string;
+	state_display: string;
+	logistics_company: number | null;
+	logistics_company_name: string | null;
+	/** null: the cargo goes straight to Uzbekistan. */
+	logistics_warehouse: number | null;
+	logistics_warehouse_name: string | null;
+	transport_company: number | null;
+	transport_company_name: string | null;
+	truck_number: string;
+	quantity: number;
+	/** null until counted. */
+	counted_quantity: number | null;
+	counted_at: string | null;
+	note: string;
+}
+
+export interface DocumentExpense {
+	id: number;
+	kind: ExpenseKind;
+	kind_display: string;
+	/** Not in the guide (only the name is); the edit form falls back to looking the company up by name. */
+	logistics_company?: number | null;
+	logistics_company_name: string | null;
+	percent?: string | null;
+	amount_yuan?: string;
+	amount_dollar?: string;
+	/** Added later with "+ Xarajat", so it is not one of the form's own fields. */
+	is_added: boolean;
+	note: string;
+}
+
+export interface UnitCosts {
+	goods: MoneyPair;
+	transport: MoneyPair;
+	customs: MoneyPair;
+	extra: MoneyPair;
+	other: MoneyPair;
+}
+
+interface DocumentItemMoney {
+	unit_costs?: UnitCosts | null;
+	/** null when the quantity is 0. */
+	unit_total?: MoneyPair | null;
+	total_sum?: MoneyPair | null;
+}
+
+// ---------- Cargos (factory -> logistics warehouse) ----------
+
+export interface CargoListItem extends DocumentBase {
+	state: CargoState;
+	country: number;
+	country_name: string;
+	consignor: number;
+	consignor_name: string;
+	/** Trip opened together with a cargo that goes straight to Uzbekistan. */
+	trip: number | null;
+	shortage_quantity: number | null;
+	shortage_yuan?: string;
+	shortage_dollar?: string;
+	shortage_payer?: ShortagePayer;
+}
+
+export interface CargoItem extends DocumentItemMoney {
+	id: number;
+	product: number;
+	code: string;
+	name: string;
+	volume_m3: string;
+	warehouse: number | null;
+	warehouse_name: string | null;
+	quantity: number;
+	counted_quantity: number | null;
+	shortage_quantity: number;
+	surplus_quantity: number;
+	stock_quantity: number;
+	sent_quantity: number;
+	road_quantity: number;
+	waiting_quantity: number;
+	entered_quantity: number;
+	lost_quantity: number;
+	price_yuan?: string;
+	price_dollar?: string;
+	shortage_sum?: MoneyPair | null;
+}
+
+export interface CargoDetail extends CargoListItem {
+	type_sklad?: number | null;
+	type_sklad_name?: string | null;
+	driver_phone?: string | null;
+	/** A first count found a difference, so the next one must be sent with `recount`. */
+	recount_required: boolean;
+	items: CargoItem[];
+	expenses?: DocumentExpense[];
+}
+
+export interface CargoListParams extends ListParams {
+	state?: CargoState;
+	logistics_company?: number;
+	logistics_warehouse?: number;
+	transport_company?: number;
+	consignor?: number;
+	country?: number;
+	date_from?: string;
+	date_to?: string;
+}
+
+/** Only the currency the user typed is sent; the backend converts the other one. */
+export interface ExpensePayloadFields {
+	transport_company?: number | null;
+	transport_yuan?: string;
+	transport_dollar?: string;
+	customs_company?: number | null;
+	customs_yuan?: string;
+	customs_dollar?: string;
+	extra_percent?: string | null;
+}
+
+export interface CargoItemPayload {
+	product: number;
+	quantity: number;
+	price_yuan?: string;
+	price_dollar?: string;
+}
+
+export interface CargoPayload extends ExpensePayloadFields {
+	request_key?: string;
+	date: string;
+	country: number;
+	consignor: number;
+	logistics_warehouse: number | null;
+	type_sklad?: number;
+	driver_phone?: string;
+	truck_number: string;
+	note: string;
+	items: CargoItemPayload[];
+}
+
+export interface CargoCalculatePayload extends ExpensePayloadFields {
+	/** Set while editing: the totals then use the document's own rate. */
+	cargo?: number;
+	consignor: number;
+	items: CargoItemPayload[];
+}
+
+export interface CalculateItem {
+	quantity: number;
+	goods_sum: MoneyPair;
+	total_sum: MoneyPair;
+	unit_total: MoneyPair | null;
+}
+
+export interface CalculateResponse<Item extends CalculateItem = CalculateItem> {
+	rate: string;
+	quantity: number;
+	volume_m3: string;
+	weight_kg: string;
+	goods_sum: MoneyPair;
+	transport_sum: MoneyPair;
+	customs_sum: MoneyPair;
+	extra_sum: MoneyPair;
+	other_sum: MoneyPair;
+	total_sum: MoneyPair;
+	unit_total: MoneyPair | null;
+	items: Item[];
+}
+
+export type CargoCalculateResponse = CalculateResponse<CalculateItem & { product: number }>;
+export type TripCalculateResponse = CalculateResponse<CalculateItem & { cargo_item: number }>;
+
+export interface ExpensePayload {
+	kind: Exclude<ExpenseKind, 'extra'>;
+	logistics_company?: number;
+	amount_yuan?: string;
+	amount_dollar?: string;
+	note: string;
+	request_key: string;
+}
+
+// ---------- Counting ----------
+
+export interface CountPayload {
+	/** `id` is the row of the cargo / trip. Every row must be sent. */
+	items: { id: number; counted: number }[];
+	recount?: boolean;
+	shortage_payer?: ShortagePayer;
+}
+
+export type CountResponse<Document> =
+	| { status: 'accepted'; document: Document }
+	/** Nothing was saved: the listed rows have to be counted again. */
+	| { status: 'recount'; message: string; items: number[]; swapped: boolean };
+
+export interface CountPreviewProduct {
+	warehouse: number;
+	warehouse_name: string;
+	old_quantity: number;
+	old_cost_dollar: string | null;
+	quantity: number;
+	unit_price: MoneyPair | null;
+	amount_sum: MoneyPair;
+	new_quantity: number;
+	new_cost_dollar: string | null;
+	new_total_dollar: string;
+}
+
+// ---------- Trips (logistics warehouse -> Uzbekistan) ----------
+
+export interface TripListItem extends DocumentBase {
+	state: TripState;
+	/** Set when the goods came straight from the factory; such a trip is edited through its cargo. */
+	cargo: number | null;
+	type_sklad: number;
+	type_sklad_name: string;
+	driver_phone: string;
+	/** Counted minus sent; null until counted. */
+	difference: number | null;
+	shortage_payer?: ShortagePayer;
+}
+
+export interface TripResolution {
+	reason_display: string;
+	quantity: number;
+	created_by_name: string;
+	created_time: string;
+	note: string;
+}
+
+export interface TripItem extends DocumentItemMoney {
+	id: number;
+	cargo_item: number;
+	product: number;
+	code: string;
+	name: string;
+	warehouse: number | null;
+	warehouse_name: string | null;
+	quantity: number;
+	counted_quantity: number | null;
+	difference: number | null;
+	entered_quantity: number;
+	waiting_quantity: number;
+	surplus_quantity: number;
+	/** null: no limit (the goods came straight from the factory). */
+	max_counted: number | null;
+	resolutions: TripResolution[];
+}
+
+export interface TripDetail extends TripListItem {
+	recount_required: boolean;
+	items: TripItem[];
+	expenses?: DocumentExpense[];
+}
+
+export interface TripListParams extends ListParams {
+	state?: TripState;
+	logistics_company?: number;
+	logistics_warehouse?: number;
+	transport_company?: number;
+	type_sklad?: number;
+	date_from?: string;
+	date_to?: string;
+}
+
+export interface TripItemPayload {
+	/** `id` of a `/logistics/stock/` row. */
+	cargo_item: number;
+	quantity: number;
+}
+
+export interface TripPayload extends ExpensePayloadFields {
+	request_key?: string;
+	date: string;
+	logistics_warehouse: number;
+	type_sklad: number;
+	truck_number: string;
+	driver_phone: string;
+	note: string;
+	items: TripItemPayload[];
+}
+
+export interface TripCalculatePayload extends ExpensePayloadFields {
+	/** Set while editing; otherwise the trip's own goods count as missing from the stock. */
+	trip?: number;
+	logistics_warehouse: number;
+	items: TripItemPayload[];
+}
+
+// ---------- Stock ----------
+
+export interface LogisticsStockItem {
+	id: number;
+	cargo: number;
+	cargo_number: string;
+	code: string;
+	name: string;
+	width: string;
+	length: string;
+	height: string;
+	weight_kg: string;
+	logistics_warehouse: number;
+	logistics_warehouse_name: string;
+	warehouse: number | null;
+	warehouse_name: string | null;
+	stock_quantity: number;
+	unit_price?: MoneyPair | null;
+	total_sum?: MoneyPair | null;
+}
+
+export interface LogisticsStockResponse extends PaginatedResponse<LogisticsStockItem> {
+	/** Over every page, not just the loaded one. */
+	total?: { quantity: number; total_sum?: MoneyPair };
+}
+
+export interface LogisticsStockListParams extends ListParams {
+	logistics_company?: number;
+	logistics_warehouse?: number;
+}
+
+// ---------- Shortages and entries ----------
+
+export interface LogisticsShortage {
+	id: number;
+	trip: number;
+	trip_number: string;
+	trip_date: string;
+	code: string;
+	warehouse: number | null;
+	warehouse_name: string | null;
+	type_sklad_name: string;
+	quantity: number;
+	counted_quantity: number;
+	kind: 'shortage' | 'surplus';
+	open_quantity: number;
+	waiting_sum?: MoneyPair | null;
+	/** The reasons that fit this row's `kind`. */
+	reasons: { value: ResolveReason; label: string }[];
+}
+
+export interface ShortageListParams extends ListParams {
+	trip?: number;
+}
+
+export interface ResolveShortagePayload {
+	reason: ResolveReason;
+	quantity: number;
+	note: string;
+	request_key: string;
+}
+
+export interface LogisticsEntry {
+	id: number;
+	date: string;
+	trip: number;
+	trip_number: string;
+	code: string;
+	warehouse: number;
+	warehouse_name: string;
+	type_sklad: number;
+	type_sklad_name: string;
+	basis: EntryBasis;
+	basis_display: string;
+	/** 0 for a later expense, which only changes the cost. */
+	quantity: number;
+	amount_yuan?: string;
+	amount_dollar?: string;
+	unit_price?: MoneyPair | null;
+	old_quantity?: number;
+	old_cost_dollar?: string | null;
+	new_cost_dollar?: string | null;
+}
+
+export interface EntryListParams extends ListParams {
+	warehouse?: number;
+	type_sklad?: number;
+	trip?: number;
+	basis?: EntryBasis;
+	date_from?: string;
+	date_to?: string;
+}
+
+// ---------- "Qanday chiqdi?" ----------
+
+export interface CostBreakdown {
+	goods_sum: MoneyPair;
+	transport_sum: MoneyPair;
+	customs_sum: MoneyPair;
+	extra_sum: MoneyPair;
+	other_sum: MoneyPair;
+	total_sum: MoneyPair;
+	quantity: number;
+	unit_total: MoneyPair | null;
+}
+
+export interface CostFactoryStep extends CostBreakdown {
+	cargo_number: string;
+	extra_percent: string | null;
+}
+
+export interface CostLogisticsStep {
+	logistics_warehouse_name?: string;
+	cargo_number?: string;
+	old_quantity: number;
+	old_unit: MoneyPair | null;
+	old_sum: MoneyPair;
+	quantity: number;
+	unit_price: MoneyPair | null;
+	amount_sum: MoneyPair;
+	new_quantity: number;
+	new_unit: MoneyPair | null;
+	new_sum: MoneyPair;
+}
+
+export interface CostTripStep extends CostBreakdown {
+	trip_number?: string;
+	counted: boolean;
+}
+
+export interface CostHomeStep {
+	trip_number?: string;
+	date?: string;
+	old_quantity: number;
+	old_cost_dollar: string | null;
+	quantity: number;
+	unit_price: MoneyPair | string | null;
+	amount_dollar: string;
+	new_quantity: number;
+	new_cost_dollar: string | null;
+}
+
+export interface LogisticsCost {
+	warehouse?: number;
+	warehouse_name?: string;
+	cost_dollar: string | null;
+	quantity: number;
+	factory: CostFactoryStep[];
+	logistics: CostLogisticsStep | null;
+	trip: CostTripStep | null;
+	home: CostHomeStep | null;
+}
+
+// ---------- Debts ----------
+
+export interface LogisticsDebtAccount {
+	id: number;
+	party_type: string;
+	party: number;
+	party_name: string;
+	types: DebtPartyType[];
+	charged_sum: MoneyPair;
+	deducted_sum: MoneyPair;
+	paid_sum: MoneyPair;
+	balance_sum: MoneyPair;
+	can_pay: boolean;
+	owes_us: boolean;
+}
+
+export interface LogisticsDebtResponse {
+	pagination?: PaginatedResponse<unknown>['pagination'];
+	results: LogisticsDebtAccount[];
+	/** Today's rate, dollars per 1 yuan. */
+	rate: string;
+	total: Pick<LogisticsDebtAccount, 'charged_sum' | 'deducted_sum' | 'paid_sum' | 'balance_sum'>;
+}
+
+export interface LogisticsDebtListParams extends ListParams {
+	type?: DebtPartyType;
+}
+
+export interface LogisticsPayment {
+	id: number;
+	account: number;
+	party_name: string;
+	date: string;
+	amount_yuan: string;
+	amount_dollar: string;
+	rate: string;
+	note: string;
+	created_by_name: string;
+}
+
+export interface LogisticsPaymentPayload {
+	account: number;
+	amount_yuan?: string;
+	amount_dollar?: string;
+	date: string;
+	note: string;
+	request_key: string;
+}
+
+export interface LogisticsPaymentListParams extends ListParams {
+	account?: number;
+}
