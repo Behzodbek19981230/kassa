@@ -42,16 +42,18 @@ import {
 	volumeM3,
 } from '@/pages/Logistics/money';
 import {
-	createLogisticsWarehouseLoader,
+	createActiveWarehouseLoader,
+	createConsignorLoader,
 	DIRECT,
 	DIRECT_LABEL,
 	loadCountryOptions,
-	loadOutsideConsignorOptions,
 	loadRouteOptions,
 	loadTypeSkladOptions,
+	withSavedOption,
 } from '@/pages/Logistics/options';
 import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { CARGO_LIST_PATH, useLeaveTo } from '@/pages/Logistics/useGoBack';
+import { useConsignorCountQuery } from '@/services/consignor/consignor.queries';
 import { useCargoCalculateQuery, useConsignorProductsQuery, useSaveCargoMutation } from '@/services/logistics/logistics.queries';
 import type { CargoDetail, CargoItemPayload } from '@/services/logistics/logistics.types';
 
@@ -143,10 +145,33 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 		[products],
 	);
 	const isDirect = values.route === DIRECT;
-	const loadWarehouses = useMemo(
-		() => createLogisticsWarehouseLoader(undefined, isDirect ? undefined : Number(values.route) || undefined),
-		[isDirect, values.route],
+	// What the cargo being edited was saved with; it may be deleted, or have no country, by now.
+	const [saved] = useState(values);
+	const loadRoutes = useMemo(
+		() =>
+			saved.route === DIRECT
+				? loadRouteOptions
+				: withSavedOption(loadRouteOptions, { value: saved.route, label: saved.routeName }),
+		[saved],
 	);
+	const loadWarehouses = useMemo(
+		() =>
+			withSavedOption(
+				createActiveWarehouseLoader(isDirect ? undefined : Number(values.route) || undefined),
+				values.route === saved.route ? { value: saved.warehouse, label: saved.warehouseName } : undefined,
+			),
+		[isDirect, values.route, saved],
+	);
+	const countryId = Number(values.country) || undefined;
+	const loadConsignors = useMemo(
+		() =>
+			withSavedOption(
+				createConsignorLoader(countryId),
+				values.country === saved.country ? { value: saved.consignor, label: saved.consignorName } : undefined,
+			),
+		[countryId, values.country, saved],
+	);
+	const { data: consignorCount } = useConsignorCountQuery(countryId);
 
 	const completeRows = rows.filter(isComplete);
 	const calculation = useDebouncedPayload(
@@ -162,6 +187,13 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 	const calculateQuery = useCargoCalculateQuery(calculation.payload);
 	const calculated = calculateQuery.isError ? undefined : calculateQuery.data;
 	const sumByProduct = new Map((calculated?.items ?? []).map((item) => [String(item.product), item]));
+
+	function changeCountry(country: string, countryName: string) {
+		if (country === values.country) return;
+		// Consignors belong to a country, and codes to a consignor.
+		set({ country, countryName, consignor: '', consignorName: '' });
+		setRows([emptyRow()]);
+	}
 
 	function changeConsignor(consignor: string, consignorName: string) {
 		if (consignor === values.consignor) return;
@@ -223,16 +255,20 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 						<Combobox
 							value={values.country}
 							selectedLabel={values.countryName}
-							onChange={(country, option) => set({ country, countryName: option?.label ?? '' })}
+							onChange={(country, option) => changeCountry(country, option?.label ?? '')}
 							loadOptions={loadCountryOptions}
 						/>
 					</FormField>
 					<FormField label="Jo'natuvchi" required horizontal={false} className='mb-0'>
 						<Combobox
+							key={values.country}
 							value={values.consignor}
 							selectedLabel={values.consignorName}
 							onChange={(id, option) => changeConsignor(id, option?.label ?? '')}
-							loadOptions={loadOutsideConsignorOptions}
+							loadOptions={loadConsignors}
+							placeholder={values.country ? undefined : 'Avval davlatni tanlang'}
+							emptyText={consignorCount === 0 ? "Bu davlatda jo'natuvchi yo'q" : undefined}
+							disabled={!values.country}
 						/>
 					</FormField>
 					<FormField label='Sana' required horizontal={false} className='mb-0'>
@@ -252,7 +288,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 							onChange={(route, option) =>
 								set({ route, routeName: option?.label ?? '', warehouse: '', warehouseName: '' })
 							}
-							loadOptions={loadRouteOptions}
+							loadOptions={loadRoutes}
 						/>
 					</FormField>
 					{isDirect ? (

@@ -235,6 +235,9 @@ export function usePermissions() {
 	const canManageLogistics = isSuperAdmin;
 	// Logistics products, and giving the reason of a shortage: Super Admin + Admin + Manager.
 	const canEditLogisticsProducts = isSuperAdmin || isAdmin || isManager;
+	// Logistics companies: Super Admin; their warehouses: Super Admin + Admin. Everyone who sees the section may view them.
+	const canEditLogisticsCompanies = isSuperAdmin;
+	const canEditLogisticsWarehouses = isSuperAdmin || isAdmin;
 	const canResolveLogisticsShortage = isSuperAdmin || isAdmin || isManager;
 
 	// Assigning orders to employees and the "Hodim Telegram Yuborish" tab: which part of an order the role works with,
@@ -309,6 +312,8 @@ export function usePermissions() {
 		canManageLogistics,
 		canEditLogisticsProducts,
 		canResolveLogisticsShortage,
+		canEditLogisticsCompanies,
+		canEditLogisticsWarehouses,
 		homePath: getHomePath(roleKey),
 		canViewOrderAndDebt,
 		canDownloadOrderDebtPdf1,

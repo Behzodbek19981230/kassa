@@ -1,4 +1,5 @@
 import type { ListParams } from '@/services/api/types'
+import type { CountryDetail } from '@/services/country/country.types'
 
 export type ConsignorType = 'outside_uzbekistan' | 'inside_uzbekistan'
 
@@ -15,6 +16,10 @@ export interface Consignor {
   phone: string
   address: string
   type: ConsignorType
+  /** `null` on consignors saved before the country was required. */
+  country: number | null
+  /** Only in the list and the detail, not in the answer to a save. */
+  country_detail?: CountryDetail | null
 }
 
 export interface ConsignorPayload {
@@ -22,8 +27,12 @@ export interface ConsignorPayload {
   phone: string
   address: string
   type: ConsignorType
+  /** Required for a new consignor; once saved it can be changed but not cleared. */
+  country?: number
 }
 
 export interface ConsignorListParams extends ListParams {
   type?: ConsignorType
+  /** Consignors without a country are left out by this filter. */
+  country?: number
 }

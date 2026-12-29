@@ -40,10 +40,12 @@ export function useCreateLogisticsCompanyMutation() {
 export function useUpdateLogisticsCompanyMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, payload }: { id: number; payload: LogisticsCompanyPayload }) =>
+		mutationFn: ({ id, payload }: { id: number; payload: Partial<LogisticsCompanyPayload> }) =>
 			logisticsCompanyService.update(id, payload),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: logisticsCompanyKeys.all });
+			// A company's warehouses carry its name and are deleted together with it.
+			queryClient.invalidateQueries({ queryKey: ['logistics-warehouse'] });
 		},
 	});
 }
@@ -54,6 +56,8 @@ export function useDeleteLogisticsCompanyMutation() {
 		mutationFn: (id: number) => logisticsCompanyService.remove(id),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: logisticsCompanyKeys.all });
+			// A company's warehouses carry its name and are deleted together with it.
+			queryClient.invalidateQueries({ queryKey: ['logistics-warehouse'] });
 		},
 	});
 }

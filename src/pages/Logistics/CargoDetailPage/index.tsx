@@ -141,7 +141,7 @@ export default function CargoDetailPage() {
 					<Table>
 						<TableHeader>
 							<TableRow>
-								<Th>Zavod kodi</Th>
+								<Th>Tovar kodi</Th>
 								<Th>Nomi</Th>
 								<Th>Bizdagi tovar</Th>
 								<Th num>Chiqqan</Th>

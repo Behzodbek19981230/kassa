@@ -84,7 +84,7 @@ function KassaOverviewContent() {
 			<div className={cn('space-y-3 transition-opacity', isFetching && 'opacity-70')}>
 				<InfoStrip>
 					Har bir xodim turining kassasi <b>alohida yuritiladi va alohida topshiriladi</b>. Yozuv (buyurtma, qarz
-					to'lovi, xarajat, vozvrat) uni kiritgan foydalanuvchining turi bo'yicha kassaga tushadi. Pastdagi "Jami"
+					to'lovi, xarajat, vozvrat, logistika to'lovi) uni kiritgan foydalanuvchining turi bo'yicha kassaga tushadi. Pastdagi "Jami"
 					qatori kompaniyaning umumiy kassasiga teng.
 				</InfoStrip>
 				<CardUnassignedWarning total={totals.card_unassigned} />

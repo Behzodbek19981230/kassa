@@ -67,10 +67,11 @@ export const sidebarMenu: SidebarMenuItem[] = [
 			{ id: 'logistics-stock', icon: 'warehouse', label: 'Logistika skladlari', path: '/logistics/stock' },
 			{ id: 'logistics-entries', icon: 'truck', label: 'Skladga kirim', path: '/logistics/entries' },
 			{ id: 'logistics-products', icon: 'boxes', label: 'Logistika tovarlar', path: '/logistics/products' },
+			{ id: 'logistics-firms', icon: 'shipping-fast', label: 'Logistika firmalar', path: '/logistics/firms' },
 			{
 				id: 'logistics-debts',
 				icon: 'bookmark',
-				label: 'Qarzlar',
+				label: 'Mening qarzlarim',
 				path: '/logistics/debts',
 				requiredPermission: 'isSuperAdmin',
 			},
@@ -154,13 +155,6 @@ export const sidebarMenu: SidebarMenuItem[] = [
 			},
 			{ id: 'sklad-types', icon: 'warehouse', label: 'Skladlar', path: '/system/sklad-types' },
 			{ id: 'countries', icon: 'globe', label: 'Davlatlar', path: '/system/countries' },
-			{
-				id: 'logistics-companies',
-				icon: 'shipping-fast',
-				label: 'Logistika firmalari',
-				path: '/system/logistics-companies',
-				requiredPermission: 'canViewLogistika',
-			},
 			{
 				// Super Admin only (see canViewPaymentCards).
 				id: 'payment-cards',

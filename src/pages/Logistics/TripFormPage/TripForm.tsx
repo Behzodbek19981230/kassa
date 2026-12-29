@@ -29,7 +29,7 @@ import ExpenseFields, {
 } from '@/pages/Logistics/components/ExpenseFields';
 import { Pair, TableStatus, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
 import { formatCount, formatSize, toDollarPerYuan, volumeM3 } from '@/pages/Logistics/money';
-import { createLogisticsWarehouseLoader, loadLogisticsCompanyOptions, loadTypeSkladOptions } from '@/pages/Logistics/options';
+import { createActiveWarehouseLoader, loadCompanyWithWarehouseOptions, loadTypeSkladOptions } from '@/pages/Logistics/options';
 import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { TRIP_LIST_PATH, useLeaveTo } from '@/pages/Logistics/useGoBack';
 import { useLogisticsWarehouseQuery } from '@/services/logistics-warehouse/logistics-warehouse.queries';
@@ -122,9 +122,9 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 	// Names for a warehouse that came from the URL.
 	const { data: warehouse } = useLogisticsWarehouseQuery(values.warehouseName ? undefined : warehouseId);
 	const company = values.company || String(warehouse?.logistics_company ?? '');
-	const companyName = values.companyName || (warehouse?.logistics_company_name ?? '');
+	const companyName = values.companyName || (warehouse?.logistics_company_detail?.name ?? warehouse?.logistics_company_name ?? '');
 	const loadWarehouses = useMemo(
-		() => createLogisticsWarehouseLoader(undefined, Number(company) || undefined),
+		() => createActiveWarehouseLoader(Number(company) || undefined),
 		[company],
 	);
 
@@ -200,7 +200,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 								set({ company: id, companyName: option?.label ?? '', warehouse: '', warehouseName: '' });
 								setQuantities({});
 							}}
-							loadOptions={loadLogisticsCompanyOptions}
+							loadOptions={loadCompanyWithWarehouseOptions}
 							disabled={trip !== undefined}
 						/>
 					</FormField>
@@ -251,9 +251,9 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 				actions={
 					<>
 						<Input
-							aria-label="Zavod kodi yoki nomi bo'yicha qidirish"
+							aria-label="Tovar kodi yoki nomi bo'yicha qidirish"
 							className='w-[200px]'
-							placeholder='Zavod kodi yoki nomi'
+							placeholder='Tovar kodi yoki nomi'
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 						/>

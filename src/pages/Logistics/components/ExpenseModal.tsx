@@ -17,7 +17,7 @@ import { generateId } from '@/lib/utils';
 import { DualAmountField } from '@/pages/Logistics/components/DualAmountInput';
 import { FormError } from '@/pages/Logistics/components/shared';
 import { amountNumber, amountPayload, EMPTY_AMOUNT } from '@/pages/Logistics/money';
-import { EXPENSE_KIND_OPTIONS, loadLogisticsCompanyOptions } from '@/pages/Logistics/options';
+import { EXPENSE_KIND_OPTIONS, loadActiveCompanyOptions } from '@/pages/Logistics/options';
 import { type LogisticsDocumentKind, useAddExpenseMutation } from '@/services/logistics/logistics.queries';
 import type { ExpensePayload } from '@/services/logistics/logistics.types';
 
@@ -86,7 +86,7 @@ export default function ExpenseModal({ kind, id, number, rate, onClose }: Expens
 								<Combobox
 									value={company}
 									onChange={setCompany}
-									loadOptions={loadLogisticsCompanyOptions}
+									loadOptions={loadActiveCompanyOptions}
 									clearable={!companyRequired}
 								/>
 								{!companyRequired && !company && (

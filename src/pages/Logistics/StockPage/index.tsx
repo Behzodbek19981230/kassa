@@ -53,8 +53,8 @@ export default function LogisticsStockPage() {
 		>
 			<Filters>
 				<RouteFilters value={route} onChange={(value) => list.set({ ...value })} />
-				<Filter label='Zavod kodi yoki nomi'>
-					<SearchInput label='Zavod kodi yoki nomi' value={search} onChange={(value) => list.set({ search: value })} />
+				<Filter label='Tovar kodi yoki nomi'>
+					<SearchInput label='Tovar kodi yoki nomi' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 
@@ -62,7 +62,7 @@ export default function LogisticsStockPage() {
 				<Table>
 					<TableHeader>
 						<TableRow>
-							<Th>Zavod kodi</Th>
+							<Th>Tovar kodi</Th>
 							<Th>Nomi</Th>
 							<Th>Bizdagi tovar</Th>
 							<Th>Sklad</Th>

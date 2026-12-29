@@ -19,6 +19,7 @@ import type {
 	LogisticsPayment,
 	LogisticsPaymentListParams,
 	LogisticsPaymentPayload,
+	LogisticsPaymentResponse,
 	LogisticsProduct,
 	LogisticsProductListParams,
 	LogisticsProductPayload,
@@ -129,7 +130,9 @@ export const logisticsService = {
 	cost: (warehouseId: number) => get<LogisticsCost>(`cost/${warehouseId}`),
 
 	debts: (params?: LogisticsDebtListParams) => get<LogisticsDebtResponse>('debt', params),
-	payments: (params?: LogisticsPaymentListParams) => get<PaginatedResponse<LogisticsPayment>>('payment', params),
+	payments: (params?: LogisticsPaymentListParams) => get<LogisticsPaymentResponse>('payment', params),
+	/** The rate of a day, dollars per 1 yuan. */
+	paymentRate: (date: string) => get<{ date: string; rate: string }>('payment/rate', { date }),
 	createPayment: (payload: LogisticsPaymentPayload) => post<LogisticsPayment>('payment', payload),
 	deletePayment: (id: number) => remove(`payment/${id}`),
 };

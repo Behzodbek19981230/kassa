@@ -629,6 +629,9 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 								<SummaryLine label="Qarz to'lovlari" value={`${sourceCount('debt')} ta`} />
 								<SummaryLine label='Xarajatlar' value={`${sourceCount('expense')} ta`} />
 								{sourceCount('vozvrat') > 0 && <SummaryLine label='Vozvrat' value={`${sourceCount('vozvrat')} ta`} />}
+								{sourceCount('logistics') > 0 && (
+									<SummaryLine label="Logistika to'lovlari" value={`${sourceCount('logistics')} ta`} />
+								)}
 								<SummaryLine
 									label='Tuzatishlar'
 									value={countsQuery.data ? `${countsQuery.data.counts.correction} ta` : '—'}

@@ -11,7 +11,7 @@ export type Money = string;
 export type CashRegisterType = 1 | 2 | 3;
 
 export type CashChannelKind = 'cash_som' | 'cash_usd' | 'transfer' | 'card';
-export type CashSourceKind = 'order' | 'debt' | 'expense' | 'vozvrat' | 'correction';
+export type CashSourceKind = 'order' | 'debt' | 'expense' | 'vozvrat' | 'logistics' | 'correction';
 
 /**
  * Identity of one kassa channel. `code` is `cash_som` | `cash_usd` | `transfer` | `card:<id>`; only old acts
@@ -34,7 +34,7 @@ export interface CashChannelBase {
  */
 export interface CashCardUnassigned {
 	total: Money;
-	sources?: Partial<Record<'order' | 'debt' | 'expense' | 'vozvrat', Money>>;
+	sources?: Partial<Record<'order' | 'debt' | 'expense' | 'vozvrat' | 'logistics', Money>>;
 }
 
 /** The single "Karta" column of 01 / 03: every card channel summed by the backend. */

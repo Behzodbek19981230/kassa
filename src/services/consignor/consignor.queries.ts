@@ -16,6 +16,15 @@ export function useConsignorListQuery(params?: ConsignorListParams) {
 	});
 }
 
+/** How many consignors a country has. */
+export function useConsignorCountQuery(country?: number) {
+	return useQuery({
+		queryKey: [...consignorKeys.all, 'count', country],
+		queryFn: async () => (await consignorService.list({ country, limit: 1 })).pagination.total,
+		enabled: country !== undefined,
+	});
+}
+
 export function useConsignorQuery(id?: number) {
 	return useQuery({
 		queryKey: consignorKeys.detail(id ?? 0),

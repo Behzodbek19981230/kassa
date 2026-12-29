@@ -56,8 +56,8 @@ interface SellerOption {
 	count?: number;
 }
 
-const ALL_KINDS: CashSourceKind[] = ['order', 'debt', 'expense', 'vozvrat', 'correction'];
-const DAY_KINDS: CashSourceKind[] = ['order', 'debt', 'expense'];
+const ALL_KINDS: CashSourceKind[] = ['order', 'debt', 'expense', 'vozvrat', 'logistics', 'correction'];
+const DAY_KINDS: CashSourceKind[] = ['order', 'debt', 'expense', 'vozvrat', 'logistics'];
 const PAGE_SIZES = [10, 25, 50, 100];
 const DEFAULT_LIMIT = 25;
 
@@ -130,7 +130,7 @@ export default function KassaMovementsPage() {
 function KassaMovementsContent({ kassa }: { kassa: KassaTypeState }) {
 	const navigate = useNavigate();
 	// Excel is only for kassa users (`is_kassa`).
-	const { canOperateKassa } = usePermissions();
+	const { canOperateKassa, isSuperAdmin } = usePermissions();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const closing = Number(searchParams.get('closing')) || undefined;
 	const rawDate = searchParams.get('date');
@@ -189,6 +189,7 @@ function KassaMovementsContent({ kassa }: { kassa: KassaTypeState }) {
 		if (source === 'order') navigate(`/customer-order-history/${row.id}`);
 		else if (source === 'vozvrat') navigate(`/vozvrat-order-history/${row.id}`);
 		else if (source === 'expense') navigate('/system/expenses');
+		else if (source === 'logistics') navigate('/logistics/debts?tab=payments');
 		else if (source === 'debt') pdf.open(() => soldHistoryService.printDebt(row.id as number));
 	}
 
@@ -378,7 +379,7 @@ function KassaMovementsContent({ kassa }: { kassa: KassaTypeState }) {
 							results.map((row, i) => {
 								const badge = movementBadge(row);
 								const source = row.kind === 'correction' ? row.source : row.kind;
-								const canOpen = row.id != null && source != null && row.action !== 'delete';
+								const canOpen = row.id != null && source != null && row.action !== 'delete' && (source !== 'logistics' || isSuperAdmin);
 								return (
 									<tr key={`${row.kind}-${row.action}-${row.id ?? 'x'}-${i}`} className='hover:bg-ca-table-hover'>
 										<KTd>{fmtShortDateTime(row.created_time)}</KTd>

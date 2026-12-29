@@ -41,7 +41,7 @@ export function useCreateLogisticsWarehouseMutation() {
 export function useUpdateLogisticsWarehouseMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, payload }: { id: number; payload: LogisticsWarehousePayload }) =>
+		mutationFn: ({ id, payload }: { id: number; payload: Partial<LogisticsWarehousePayload> }) =>
 			logisticsWarehouseService.update(id, payload),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: logisticsWarehouseKeys.all });

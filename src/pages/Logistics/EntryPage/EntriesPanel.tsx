@@ -66,7 +66,7 @@ export default function EntriesPanel() {
 					<DatePicker className={FILTER_FIELD_CLASS} value={dateTo} onChange={(value) => list.set({ date_to: value })} />
 				</Filter>
 				<Filter label='Qidirish'>
-					<SearchInput label='Zavod kodi yoki reys' placeholder='Zavod kodi, reys' value={search} onChange={(value) => list.set({ search: value })} />
+					<SearchInput label='Tovar kodi yoki reys' placeholder='Tovar kodi, reys' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 
@@ -76,7 +76,7 @@ export default function EntriesPanel() {
 						<TableRow>
 							<Th>Sana</Th>
 							<Th>Reys</Th>
-							<Th>Zavod kodi</Th>
+							<Th>Tovar kodi</Th>
 							<Th>Bizdagi tovar</Th>
 							<Th>Sklad</Th>
 							<Th>Asosi</Th>

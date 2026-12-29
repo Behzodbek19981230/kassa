@@ -33,8 +33,6 @@ import CompanyFormPage from '@/pages/system/CompanyPage/CompanyFormPage';
 import LocationPage from '@/pages/system/LocationPage';
 import SkladTypePage from '@/pages/system/SkladTypePage';
 import CountryPage from '@/pages/system/CountryPage';
-import LogisticsCompanyPage from '@/pages/system/LogisticsCompanyPage';
-import LogisticsWarehousePage from '@/pages/system/LogisticsWarehousePage';
 import PaymentCardPage from '@/pages/system/PaymentCardPage';
 import PaymentCardPaymentsPage from '@/pages/system/PaymentCardPaymentsPage';
 import WarehousePage from '@/pages/WarehousePage';
@@ -98,6 +96,7 @@ import LogisticsStockPage from '@/pages/Logistics/StockPage';
 import LogisticsEntryPage from '@/pages/Logistics/EntryPage';
 import LogisticsCostPage from '@/pages/Logistics/CostPage';
 import LogisticsProductsPage from '@/pages/Logistics/ProductsPage';
+import LogisticsFirmsPage from '@/pages/Logistics/FirmsPage';
 import LogisticsDebtsPage from '@/pages/Logistics/DebtsPage';
 import StockCheckPage from '@/pages/StockCheck';
 import StockCheckDetailPage from '@/pages/StockCheck/CheckPage';
@@ -143,6 +142,7 @@ export default function App() {
 						<Route path='logistics/stock' element={<LogisticsStockPage />} />
 						<Route path='logistics/entries' element={<LogisticsEntryPage />} />
 						<Route path='logistics/products' element={<LogisticsProductsPage />} />
+						<Route path='logistics/firms' element={<LogisticsFirmsPage />} />
 						<Route element={<SuperAdminRoute />}>
 							<Route path='logistics/history/cargos/create' element={<CargoFormPage />} />
 							<Route path='logistics/history/cargos/:id/edit' element={<CargoFormPage />} />
@@ -266,8 +266,8 @@ export default function App() {
 						<Route path='system/sklad-types' element={<SkladTypePage />} />
 						<Route path='system/countries' element={<CountryPage />} />
 						<Route element={<LogistikaRoute />}>
-							<Route path='system/logistics-companies' element={<LogisticsCompanyPage />} />
-							<Route path='system/logistics-warehouses' element={<LogisticsWarehousePage />} />
+							<Route path='system/logistics-companies' element={<Navigate to='/logistics/firms' replace />} />
+							<Route path='system/logistics-warehouses' element={<Navigate to='/logistics/firms' replace />} />
 						</Route>
 					</Route>
 					<Route element={<WarehousePricesRoute />}>

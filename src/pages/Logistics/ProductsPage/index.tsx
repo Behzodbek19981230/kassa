@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaPlus } from 'react-icons/fa';
+import { FaPen, FaPlus, FaTrash } from 'react-icons/fa';
 import { Badge, Button, Combobox, Panel, Table, TableBody, TableHeader, TableRow, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
@@ -69,8 +69,8 @@ export default function LogisticsProductsPage() {
 						clearable
 					/>
 				</Filter>
-				<Filter label='Zavod kodi yoki nomi'>
-					<SearchInput label='Zavod kodi yoki nomi' value={search} onChange={(value) => list.set({ search: value })} />
+				<Filter label='Tovar kodi yoki nomi'>
+					<SearchInput label='Tovar kodi yoki nomi' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 
@@ -78,7 +78,7 @@ export default function LogisticsProductsPage() {
 				<Table>
 					<TableHeader>
 						<TableRow>
-							<Th>Zavod kodi</Th>
+							<Th>Tovar kodi</Th>
 							<Th>Nomi</Th>
 							<Th>Jo'natuvchi</Th>
 							<Th num>Eni, sm</Th>
@@ -87,7 +87,7 @@ export default function LogisticsProductsPage() {
 							<Th num>Hajmi, m³</Th>
 							<Th num>Kg</Th>
 							<Th>Bizdagi tovar</Th>
-							{canEdit && <Th>Amal</Th>}
+							{canEdit && <Th className='w-px'>Amal</Th>}
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -106,19 +106,29 @@ export default function LogisticsProductsPage() {
 								{canEdit && (
 									<Td>
 										<div className='flex gap-1.5'>
-											<Button type='button' variant='warning' onClick={() => setAction({ kind: 'edit', product })}>
-												Tahrirlash
+											<Button
+												type='button'
+												variant='warning'
+												size='icon'
+												title='Tahrirlash'
+												aria-label={`${product.code}: tahrirlash`}
+												onClick={() => setAction({ kind: 'edit', product })}
+											>
+												<FaPen />
 											</Button>
 											{!product.is_used && (
 												<Button
 													type='button'
 													variant='danger'
+													size='icon'
+													title="O'chirish"
+													aria-label={`${product.code}: o'chirish`}
 													onClick={() => {
 														deleteMutation.reset();
 														setAction({ kind: 'delete', product });
 													}}
 												>
-													O'chirish
+													<FaTrash />
 												</Button>
 											)}
 										</div>

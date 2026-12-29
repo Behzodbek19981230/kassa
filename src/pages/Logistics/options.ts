@@ -3,15 +3,20 @@ import type { BadgeProps } from '@/components/ui/Badge';
 import {
 	createLogisticsWarehouseLoader,
 	loadConsignorOptions,
+	loadCountryOptions,
 	loadLogisticsCompanyOptions,
 	logisticsWarehouseLabel,
 } from '@/pages/TwoStageImport/options';
 import { consignorService } from '@/services/consignor/consignor.service';
+import { countryService } from '@/services/country/country.service';
 import type {
 	CargoState,
+	DebtBalance,
+	DebtPartyGroup,
 	DebtPartyType,
 	EntryBasis,
 	ExpenseKind,
+	PaymentKassaType,
 	ShortagePayer,
 	TripState,
 } from '@/services/logistics/logistics.types';
@@ -21,8 +26,8 @@ import { skladTypeService } from '@/services/sklad-type/sklad-type.service';
 import { warehouseService } from '@/services/warehouse/warehouse.service';
 import type { Warehouse } from '@/services/warehouse/warehouse.types';
 
-export { loadCountryOptions, loadOutsideConsignorOptions } from '@/pages/TwoStageImport/options';
-export { createLogisticsWarehouseLoader, loadConsignorOptions, loadLogisticsCompanyOptions };
+export { loadOutsideConsignorOptions } from '@/pages/TwoStageImport/options';
+export { loadCountryOptions };
 
 /** Filter fields are larger than form fields on desktop. The last class is for DatePicker, whose text is in an inner input. */
 export const FILTER_FIELD_CLASS = 'lg:min-h-10! lg:text-sm lg:[&_input]:text-sm';
@@ -74,15 +79,111 @@ export const DEBT_TYPE_LABELS: Record<DebtPartyType, string> = {
 	transport: 'Transport',
 	customs: 'Rastamojka',
 };
-export const DEBT_TYPE_OPTIONS = toOptions(DEBT_TYPE_LABELS);
+/** "Turi" of a logistics company's debt. */
+export const COMPANY_DEBT_TYPE_OPTIONS = toOptions<Exclude<DebtPartyType, 'consignor'>>({
+	transport: DEBT_TYPE_LABELS.transport,
+	customs: DEBT_TYPE_LABELS.customs,
+});
+
+export const DEBT_BALANCE_OPTIONS = toOptions<DebtBalance>({
+	debt: 'Qarzimiz bor',
+	credit: 'Bizga qarz',
+	closed: 'Yopilgan',
+});
+
+export const DEBT_GROUP_LABELS: Record<DebtPartyGroup, string> = {
+	consignor: "Yuk jo'natuvchi",
+	logistics_company: 'Logistika firmasi',
+};
+export const DEBT_GROUP_OPTIONS = toOptions(DEBT_GROUP_LABELS);
+
+export const NO_KASSA_LABEL = 'Kassadan emas';
+export const PAYMENT_KASSA_LABELS: Record<PaymentKassaType, string> = { 1: "Do'kon", 2: 'Sklad', 3: 'Dastavka' };
+export const PAYMENT_KASSA_OPTIONS = toOptions(PAYMENT_KASSA_LABELS as Record<string, string>);
+
+// ---------- Pickers of the document forms ----------
+
+type Loader = (params: ComboboxLoadParams) => Promise<ComboboxLoadResult>;
+
+/** The backend's largest page. */
+const ALL = 1000;
+
+const matches = (label: string, search: string) => label.toLowerCase().includes(search.trim().toLowerCase());
+
+/**
+ * Keeps the saved value of an edited document in the list: the record may have been deleted since, or no longer match
+ * the filter, and the user must still be able to pick it back.
+ */
+export function withSavedOption(load: Loader, saved?: ComboboxOption): Loader {
+	if (!saved?.value) return load;
+	return async (params) => {
+		const { options, hasMore } = await load(params);
+		const others = options.filter((option) => option.value !== saved.value);
+		const showSaved = params.page === 1 && matches(saved.label, params.search);
+		return { options: showSaved ? [saved, ...others] : others, hasMore };
+	};
+}
+
+/** Companies that aren't deleted: transport, customs. */
+export const loadActiveCompanyOptions: Loader = async ({ search, page }) => {
+	const data = await logisticsCompanyService.list({ search: search || undefined, page, limit: 20, is_active: true });
+	return {
+		options: data.results.map((company) => ({ value: String(company.id), label: company.name })),
+		hasMore: data.pagination.currentPage < data.pagination.lastPage,
+	};
+};
+
+/** "Qaysi logistika": companies that have a warehouse to unload at, neither of them deleted. */
+export const loadCompanyWithWarehouseOptions: Loader = async ({ search }) => {
+	const [companies, warehouses] = await Promise.all([
+		logisticsCompanyService.list({ is_active: true, limit: ALL }),
+		logisticsWarehouseService.list({ is_active: true, limit: ALL }),
+	]);
+	const withWarehouse = new Set(warehouses.results.map((warehouse) => warehouse.logistics_company));
+	return {
+		options: companies.results
+			.filter((company) => withWarehouse.has(company.id) && matches(company.name, search))
+			.map((company) => ({ value: String(company.id), label: company.name })),
+		hasMore: false,
+	};
+};
+
+export const createActiveWarehouseLoader =
+	(company?: number): Loader =>
+	async ({ search, page }) => {
+		const data = await logisticsWarehouseService.list({
+			search: search || undefined,
+			page,
+			limit: 20,
+			logistics_company: company,
+			is_active: true,
+		});
+		return {
+			options: data.results.map((warehouse) => ({
+				value: String(warehouse.id),
+				label: logisticsWarehouseLabel(warehouse),
+			})),
+			hasMore: data.pagination.currentPage < data.pagination.lastPage,
+		};
+	};
+
+export const createConsignorLoader =
+	(country?: number): Loader =>
+	async ({ search, page }) => {
+		const data = await consignorService.list({ search: search || undefined, page, limit: 20, country });
+		return {
+			options: data.results.map((consignor) => ({ value: String(consignor.id), label: consignor.name })),
+			hasMore: data.pagination.currentPage < data.pagination.lastPage,
+		};
+	};
 
 /** "Qaysi logistika" value for a cargo that skips the logistics warehouse. */
 export const DIRECT = 'direct';
 
-/** Logistics companies, with "straight to Uzbekistan" on top. */
-export const loadRouteOptions = async (params: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
-	const result = await loadLogisticsCompanyOptions(params);
-	if (params.page > 1 || params.search) return result;
+/** The companies to unload at, with "straight to Uzbekistan" on top. */
+export const loadRouteOptions: Loader = async (params) => {
+	const result = await loadCompanyWithWarehouseOptions(params);
+	if (params.search) return result;
 	return { ...result, options: [{ value: DIRECT, label: DIRECT_LABEL }, ...result.options] };
 };
 export const DIRECT_LABEL = "Skladsiz, to'g'ri O'zbekistonga";
@@ -114,8 +215,11 @@ export const loadWarehouseProductOptions = async ({ search, page }: ComboboxLoad
 	};
 };
 
-/** What a list can be filtered by: the options, and the name of one record known only by its id. */
+/**
+ * What a list can be filtered by, deleted companies and warehouses included, since old documents have them: the options, and the name of one record known only by its id.
+ */
 export const FILTER_SOURCES = {
+	country: { load: loadCountryOptions, label: async (id: number) => (await countryService.get(id)).name },
 	consignor: { load: loadConsignorOptions, label: async (id: number) => (await consignorService.get(id)).name },
 	company: { load: loadLogisticsCompanyOptions, label: async (id: number) => (await logisticsCompanyService.get(id)).name },
 	warehouse: {

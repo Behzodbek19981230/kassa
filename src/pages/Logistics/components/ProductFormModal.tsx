@@ -60,7 +60,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 		// The modal can sit inside the cargo form's page; its submit must not reach anything above.
 		e.stopPropagation();
 		if (!values.consignor) return setFormError("Yuk jo'natuvchini tanlang");
-		if (!values.code.trim() || !values.name.trim()) return setFormError('Zavod kodi va nomini kiriting');
+		if (!values.code.trim() || !values.name.trim()) return setFormError('Tovar kodi va nomini kiriting');
 		if (SIZE_FIELDS.some(([key]) => !(Number(values[key]) > 0))) {
 			return setFormError("Eni, bo'yi, balandligi va kg 0 dan katta bo'lishi kerak");
 		}
@@ -94,7 +94,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 					<ModalBody>
 						<FormError message={formError} />
 						<div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-							<FormField label="Yuk jo'natuvchi" required horizontal={false} className='col-span-2 mb-0'>
+							<FormField label="Yuk jo'natuvchi" required horizontal={false} className='col-span-2 mb-0 sm:col-span-4'>
 								<Combobox
 									value={values.consignor}
 									selectedLabel={product?.consignor_name ?? consignor?.name}
@@ -103,7 +103,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									disabled={isUsed || consignor !== undefined}
 								/>
 							</FormField>
-							<FormField label='Zavod kodi' required htmlFor='product-code' horizontal={false} className='col-span-2 mb-0'>
+							<FormField label='Tovar kodi' required htmlFor='product-code' horizontal={false} className='col-span-2 mb-0'>
 								<Input
 									id='product-code'
 									value={values.code}
@@ -111,7 +111,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									onChange={(e) => set({ code: e.target.value })}
 								/>
 							</FormField>
-							<FormField label='Nomi' required htmlFor='product-name' horizontal={false} className='col-span-2 mb-0 sm:col-span-4'>
+							<FormField label='Nomi' required htmlFor='product-name' horizontal={false} className='col-span-2 mb-0'>
 								<Input id='product-name' value={values.name} onChange={(e) => set({ name: e.target.value })} />
 							</FormField>
 							{SIZE_FIELDS.map(([key, label]) => (

@@ -122,7 +122,7 @@ export default function CurrentTab({
 					</>
 				)}{' '}
 				→ <b>hozir</b>. Faqat <b>{kassaTypeLabel(type).toLowerCase()}</b> turidagi foydalanuvchilar kiritgan buyurtma,
-				qarz to'lovi, xarajat va vozvratlar hisoblanadi. Summalar yozuvlarning <b>joriy holatidan</b> olinadi: yozuv
+				qarz to'lovi, xarajat, vozvrat va logistika to'lovlari hisoblanadi. Summalar yozuvlarning <b>joriy holatidan</b> olinadi: yozuv
 				qo'shilsa, tahrirlansa yoki o'chirilsa kassa darhol o'zgaradi.
 			</InfoStrip>
 

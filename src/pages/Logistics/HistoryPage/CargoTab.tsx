@@ -63,7 +63,7 @@ export default function CargoTab() {
 					<DatePicker className={FILTER_FIELD_CLASS} value={dateTo} onChange={(value) => list.set({ date_to: value })} />
 				</Filter>
 				<Filter label='Qidirish'>
-					<SearchInput label='Yuk raqami, zavod kodi, nomi yoki fura' placeholder='Yuk, zavod kodi, nomi, fura' value={search} onChange={(value) => list.set({ search: value })} />
+					<SearchInput label='Yuk raqami, tovar kodi, nomi yoki fura' placeholder='Yuk, tovar kodi, nomi, fura' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 

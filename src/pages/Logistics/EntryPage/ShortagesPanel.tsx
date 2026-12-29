@@ -95,7 +95,7 @@ export default function ShortagesPanel({ trip }: { trip?: number }) {
 					<TableHeader>
 						<TableRow>
 							<Th>Reys</Th>
-							<Th>Zavod kodi</Th>
+							<Th>Tovar kodi</Th>
 							<Th>Bizdagi tovar</Th>
 							<Th>Sklad</Th>
 							<Th num>Jo'natilgan</Th>

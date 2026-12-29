@@ -1,7 +1,8 @@
+import { useMemo, useState } from 'react';
 import { Combobox, FormField, PriceInput } from '@/components/ui';
 import { DualAmountField } from '@/pages/Logistics/components/DualAmountInput';
 import { amountNumber, amountPayload, type DualAmount, EMPTY_AMOUNT, savedAmount } from '@/pages/Logistics/money';
-import { loadLogisticsCompanyOptions } from '@/pages/Logistics/options';
+import { loadActiveCompanyOptions, withSavedOption } from '@/pages/Logistics/options';
 import type { DocumentExpense, ExpensePayloadFields } from '@/services/logistics/logistics.types';
 
 /** The transport / customs / extra-percent block, the same on a cargo and on a trip. */
@@ -72,6 +73,16 @@ export default function ExpenseFields({
 	rate: number;
 }) {
 	const set = (patch: Partial<ExpenseForm>) => onChange({ ...value, ...patch });
+	// The companies of the document being edited, in case they have been deleted since.
+	const [initial] = useState(value);
+	const loadTransport = useMemo(
+		() => withSavedOption(loadActiveCompanyOptions, { value: initial.transportCompany, label: initial.transportName }),
+		[initial],
+	);
+	const loadCustoms = useMemo(
+		() => withSavedOption(loadActiveCompanyOptions, { value: initial.customsCompany, label: initial.customsName }),
+		[initial],
+	);
 
 	return (
 		<div className='grid gap-x-4 gap-y-3 md:grid-cols-2'>
@@ -80,7 +91,7 @@ export default function ExpenseFields({
 					value={value.transportCompany}
 					selectedLabel={value.transportName}
 					onChange={(id, option) => set({ transportCompany: id, transportName: option?.label ?? '' })}
-					loadOptions={loadLogisticsCompanyOptions}
+					loadOptions={loadTransport}
 				/>
 			</FormField>
 			<DualAmountField
@@ -94,7 +105,7 @@ export default function ExpenseFields({
 					value={value.customsCompany}
 					selectedLabel={value.customsName}
 					onChange={(id, option) => set({ customsCompany: id, customsName: option?.label ?? '' })}
-					loadOptions={loadLogisticsCompanyOptions}
+					loadOptions={loadCustoms}
 					clearable
 				/>
 			</FormField>

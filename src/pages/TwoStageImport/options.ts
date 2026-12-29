@@ -23,7 +23,8 @@ function toLoadResult<T>(page: PaginatedResponse<T>, toOption: (item: T) => Comb
 }
 
 export function logisticsWarehouseLabel(warehouse: LogisticsWarehouse) {
-	return warehouse.country_name ? `${warehouse.name} — ${warehouse.country_name}` : warehouse.name;
+	const country = warehouse.country_detail?.name ?? warehouse.country_name;
+	return country ? `${warehouse.name} — ${country}` : warehouse.name;
 }
 
 export const loadBrandOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> =>

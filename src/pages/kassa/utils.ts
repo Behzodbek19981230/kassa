@@ -103,6 +103,7 @@ export const SOURCE_LABELS: Record<CashSourceKind, string> = {
 	debt: "Qarz to'lovlari",
 	expense: 'Xarajatlar',
 	vozvrat: 'Vozvrat',
+	logistics: "Logistika to'lovlari",
 	correction: 'Tuzatishlar',
 };
 
@@ -112,6 +113,7 @@ export const SOURCE_TONE: Record<CashSourceKind, Tone> = {
 	debt: 'teal',
 	expense: 'red',
 	vozvrat: 'purple',
+	logistics: 'red',
 	correction: 'orange',
 };
 
@@ -120,6 +122,7 @@ export const SOURCE_SHORT: Record<CashSourceKind, string> = {
 	debt: 'qarz',
 	expense: 'xarajat',
 	vozvrat: 'vozvrat',
+	logistics: 'logistika',
 	correction: 'tuzatish',
 };
 
@@ -150,7 +153,7 @@ export function toneButton(tone: Tone, active: boolean) {
 	return active ? TONE_BUTTON_ACTIVE[tone] : TONE_BUTTON_IDLE[tone];
 }
 
-/** Kirim (order, debt) / Chiqim (expense, vozvrat) / Tuzatish (correction). */
+/** Kirim (order, debt) / Chiqim (expense, vozvrat, logistics) / Tuzatish (correction). */
 export function sourceBadge(source: CashSourceKind): { label: string; tone: Tone } {
 	if (source === 'order' || source === 'debt') return { label: 'Kirim', tone: 'green' };
 	if (source === 'correction') return { label: 'Tuzatish', tone: 'orange' };
@@ -170,14 +173,23 @@ export function movementBadge(m: Pick<CashMovement, 'kind' | 'action'>): { label
 			return { label: "Qarz to'lov", tone: 'blue' };
 		case 'expense':
 			return { label: 'Xarajat', tone: 'red' };
+		case 'logistics':
+			return { label: 'Logistika', tone: 'red' };
 		default:
 			return { label: 'Vozvrat', tone: 'red' };
 	}
 }
 
-const DOC_PREFIX: Record<CashSourceKind, string> = { order: '#', debt: 'Q-', expense: 'X-', vozvrat: 'V-', correction: '' };
+const DOC_PREFIX: Record<CashSourceKind, string> = {
+	order: '#',
+	debt: 'Q-',
+	expense: 'X-',
+	vozvrat: 'V-',
+	logistics: 'L-',
+	correction: '',
+};
 
-/** "#2287" | "Q-905" | "X-311" | "V-12"; "—" without an id. */
+/** "#2287" | "Q-905" | "X-311" | "V-12" | "L-9"; "—" without an id. */
 export function docNumber(source: CashSourceKind | null, id: number | null): string {
 	if (!source || id == null) return '—';
 	return `${DOC_PREFIX[source]}${id}`;

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { FilterCombobox } from '@/pages/Logistics/components/FilterFields';
 import { Filter } from '@/pages/Logistics/components/shared';
-import { createLogisticsWarehouseLoader } from '@/pages/Logistics/options';
+import { createLogisticsWarehouseLoader } from '@/pages/TwoStageImport/options';
 import { toId } from '@/pages/Logistics/useListParams';
 
 export interface RouteFilterValue {

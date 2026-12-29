@@ -526,7 +526,17 @@ export interface LogisticsDebtAccount {
 	paid_sum: MoneyPair;
 	balance_sum: MoneyPair;
 	can_pay: boolean;
+	/** The balance is negative: they owe us. */
 	owes_us: boolean;
+}
+
+/** Over every account of the tab, whatever its other filters are. */
+export interface LogisticsDebtSummary {
+	debt_sum: MoneyPair;
+	debt_count: number;
+	credit_sum: MoneyPair;
+	credit_count: number;
+	paid_sum: MoneyPair;
 }
 
 export interface LogisticsDebtResponse {
@@ -535,22 +545,39 @@ export interface LogisticsDebtResponse {
 	/** Today's rate, dollars per 1 yuan. */
 	rate: string;
 	total: Pick<LogisticsDebtAccount, 'charged_sum' | 'deducted_sum' | 'paid_sum' | 'balance_sum'>;
+	summary?: LogisticsDebtSummary;
 }
 
+/** `consignor`: factories; `logistics_company`: every logistics, transport and customs company. */
+export type DebtPartyGroup = 'consignor' | 'logistics_company';
+export type DebtBalance = 'debt' | 'credit' | 'closed';
+/** The kassa a payment came from: 1 Do'kon, 2 Sklad, 3 Dastavka. */
+export type PaymentKassaType = 1 | 2 | 3;
+
 export interface LogisticsDebtListParams extends ListParams {
-	type?: DebtPartyType;
+	type?: DebtPartyGroup | DebtPartyType;
+	balance?: DebtBalance;
 }
 
 export interface LogisticsPayment {
 	id: number;
 	account: number;
+	party_type: DebtPartyGroup;
 	party_name: string;
 	date: string;
 	amount_yuan: string;
 	amount_dollar: string;
 	rate: string;
+	/** `null`: not paid from a kassa. */
+	kassa_type: PaymentKassaType | null;
+	kassa_type_display: string | null;
 	note: string;
 	created_by_name: string;
+}
+
+export interface LogisticsPaymentResponse extends PaginatedResponse<LogisticsPayment> {
+	/** Every payment matching the filters, not just this page. */
+	total_sum?: MoneyPair;
 }
 
 export interface LogisticsPaymentPayload {
@@ -558,10 +585,18 @@ export interface LogisticsPaymentPayload {
 	amount_yuan?: string;
 	amount_dollar?: string;
 	date: string;
+	/** Dollars per 1 yuan. */
+	rate: string;
+	/** The payment's dollars leave this kassa's cash; `null`: not from a kassa. */
+	kassa_type: PaymentKassaType | null;
 	note: string;
 	request_key: string;
 }
 
 export interface LogisticsPaymentListParams extends ListParams {
+	type?: DebtPartyGroup;
 	account?: number;
+	kassa_type?: PaymentKassaType;
+	date_from?: string;
+	date_to?: string;
 }

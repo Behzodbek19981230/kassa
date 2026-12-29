@@ -138,7 +138,7 @@ export default function KassaClosingDetailPage() {
 	const recordTotal = recordCounts.reduce((s, row) => s + (row.count ?? 0), 0);
 	const recordSub = [
 		...recordCounts
-			.filter((row) => row.source !== 'vozvrat' || (row.count ?? 0) > 0)
+			.filter((row) => (row.source !== 'vozvrat' && row.source !== 'logistics') || (row.count ?? 0) > 0)
 			.map((row) => `${row.count ?? 0} ${SOURCE_SHORT[row.source]}`),
 		...(correctionCount ? [`${correctionCount} tuzatish`] : []),
 	].join(' · ');

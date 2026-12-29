@@ -42,7 +42,7 @@ export default function ExportButtons({ path, params, name, load = logisticsServ
 				<Button
 					key={format}
 					type='button'
-					variant='white'
+					variant='warning'
 					size='sm'
 					loading={loading === format}
 					disabled={loading !== null}

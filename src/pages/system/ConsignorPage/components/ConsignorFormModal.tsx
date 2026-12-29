@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
 	Button,
+	Combobox,
 	FormField,
 	Input,
 	Modal,
@@ -22,15 +23,18 @@ import {
 } from '@/components/ui';
 import { useCreateConsignorMutation, useUpdateConsignorMutation } from '@/services/consignor/consignor.queries';
 import { CONSIGNOR_TYPE_OPTIONS } from '@/services/consignor/consignor.types';
-import type { Consignor, ConsignorPayload, ConsignorType } from '@/services/consignor/consignor.types';
+import type { Consignor, ConsignorPayload, ConsignorType } from '@/services/consignor/consignor.types';
+
 import { getApiErrorMessage } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
+import { loadCountryOptions } from '@/pages/TwoStageImport/options';
 
 const consignorFormSchema = z.object({
 	name: z.string().min(1, 'Nomi kiritilishi shart'),
 	phone: z.string().trim().min(1, 'Telefon raqami kiritilishi shart'),
 	address: z.string().min(1, 'Manzil kiritilishi shart'),
 	type: z.string().min(1, 'Turi tanlanishi shart'),
+	country: z.string(),
 });
 
 type ConsignorFormValues = z.infer<typeof consignorFormSchema>;
@@ -54,25 +58,33 @@ export default function ConsignorFormModal({ open, setOpen, mode, item }: Consig
 		control,
 		handleSubmit,
 		formState: { errors },
+		setError,
 	} = useForm<ConsignorFormValues>({
 		resolver: zodResolver(consignorFormSchema),
 		defaultValues:
 			mode === 'edit' && item
-				? { name: item.name, phone: item.phone ?? '', address: item.address, type: item.type ?? '' }
-				: { name: '', phone: '', address: '', type: lockedType ?? '' },
+				? { name: item.name, phone: item.phone ?? '', address: item.address, type: item.type ?? '', country: item.country ? String(item.country) : '' }
+				: { name: '', phone: '', address: '', type: lockedType ?? '', country: '' },
 	});
 
 	const createMutation = useCreateConsignorMutation();
 	const updateMutation = useUpdateConsignorMutation();
+	// Old consignors have no country; their other fields may still be saved without one.
+	const countryRequired = mode === 'create' || Boolean(item?.country);
 	const isSaving = createMutation.isPending || updateMutation.isPending;
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		if (countryRequired && !values.country) {
+			setError('country', { message: 'Davlatni tanlang' }, { shouldFocus: false });
+			return;
+		}
 		const payload: ConsignorPayload = {
 			name: values.name.trim(),
 			phone: values.phone.trim(),
 			address: values.address.trim(),
 			type: lockedType ?? (values.type as ConsignorType),
+			...(values.country && { country: Number(values.country) }),
 		};
 
 		try {
@@ -135,6 +147,27 @@ export default function ConsignorFormModal({ open, setOpen, mode, item }: Consig
 											))}
 										</SelectContent>
 									</Select>
+								)}
+							/>
+						</FormField>
+						<FormField
+							label='Davlat'
+							error={errors.country?.message}
+							required={countryRequired}
+							horizontal={false}
+							className='mb-3'
+						>
+							<Controller
+								name='country'
+								control={control}
+								render={({ field }) => (
+									<Combobox
+										value={field.value}
+										selectedLabel={item?.country_detail?.name}
+										onChange={field.onChange}
+										loadOptions={loadCountryOptions}
+										placeholder='Davlatni tanlang'
+									/>
 								)}
 							/>
 						</FormField>

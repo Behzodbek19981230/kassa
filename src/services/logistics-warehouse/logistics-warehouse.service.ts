@@ -21,8 +21,8 @@ export const logisticsWarehouseService = {
 		const { data } = await apiClient.post<LogisticsWarehouse>(`${BASE_PATH}/`, payload);
 		return data;
 	},
-	update: async (id: number, payload: LogisticsWarehousePayload) => {
-		const { data } = await apiClient.put<LogisticsWarehouse>(`${BASE_PATH}/${id}/`, payload);
+	update: async (id: number, payload: Partial<LogisticsWarehousePayload>) => {
+		const { data } = await apiClient.patch<LogisticsWarehouse>(`${BASE_PATH}/${id}/`, payload);
 		return data;
 	},
 	remove: async (id: number) => {

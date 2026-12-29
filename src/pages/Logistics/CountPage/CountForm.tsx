@@ -150,7 +150,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 					<Table>
 						<TableHeader>
 							<TableRow>
-								<Th>Zavod kodi</Th>
+								<Th>Tovar kodi</Th>
 								<Th>Nomi</Th>
 								<Th>Bizdagi tovar</Th>
 								<Th num>Jo'natilgan</Th>
