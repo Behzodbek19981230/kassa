@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { FaPlus } from 'react-icons/fa';
 import { useParams } from 'react-router-dom';
 import { Button, Panel, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
@@ -11,7 +10,6 @@ import { useListParams } from '@/pages/Logistics/useListParams';
 import DocumentsControl from '@/pages/StockCheck/components/DocumentsControl';
 import SharesTable from '@/pages/StockCheck/components/SharesTable';
 import { CheckBadge, TotalsCards } from '@/pages/StockCheck/components/totals';
-import AddProductModal from '@/pages/StockCheck/ModelPage/AddProductModal';
 import FinishModal from '@/pages/StockCheck/ModelPage/FinishModal';
 import ItemsTable from '@/pages/StockCheck/ModelPage/ItemsTable';
 import { checkPath, MODEL_STATES } from '@/pages/StockCheck/options';
@@ -31,7 +29,7 @@ export default function StockCheckModelPage() {
 	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
 	const list = useListParams();
-	const [dialog, setDialog] = useState<'add' | 'finish' | null>(null);
+	const [dialog, setDialog] = useState<'finish' | null>(null);
 
 	const checkQuery = useStockCheckQuery(id);
 	const totalsQuery = useCheckModelTotalsQuery(id, brand);
@@ -57,9 +55,6 @@ export default function StockCheckModelPage() {
 			actions={
 				canEdit && (
 					<>
-						<Button type='button' variant='white' size='sm' onClick={() => setDialog('add')}>
-							<FaPlus className='mr-1.5' /> Tovar qo'shish
-						</Button>
 						<Button type='button' variant='success' size='sm' onClick={() => setDialog('finish')}>
 							Modelni tugatish
 						</Button>
@@ -93,18 +88,6 @@ export default function StockCheckModelPage() {
 			/>
 			{isFinished && <SharesTable shares={result?.shares ?? []} linked />}
 
-			{dialog === 'add' && (
-				<AddProductModal
-					checkId={id}
-					brand={brand}
-					modelName={model.name}
-					onAdded={(product) => {
-						setDialog(null);
-						list.set({ tab: '', type: '', search: product.name });
-					}}
-					onClose={() => setDialog(null)}
-				/>
-			)}
 			{dialog === 'finish' && (
 				<FinishModal
 					checkId={id}

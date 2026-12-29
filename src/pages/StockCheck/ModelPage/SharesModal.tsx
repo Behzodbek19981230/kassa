@@ -4,6 +4,7 @@ import {
 	Button,
 	Combobox,
 	Input,
+	PriceInput,
 	Modal,
 	ModalBody,
 	ModalContent,
@@ -167,13 +168,14 @@ export default function SharesModal({ checkId, brand, item, onClose }: SharesMod
 												{person.name} <span className='font-normal text-ca-text'>{person.role}</span>
 											</Td>
 											<Td num className='py-1.5'>
-												<Input
+												<PriceInput
 													inputMode='numeric'
-													autoComplete='off'
+													decimals={0}
+													maxIntegerDigits={7}
 													className='text-right font-semibold'
 													aria-label={`${person.name}: soni`}
 													value={person.count}
-													onChange={(e) => setCount(person.user, e.target.value)}
+													onChange={(value) => setCount(person.user, value.replace('.', ''))}
 												/>
 											</Td>
 											<Td num>{formatSum(Number(person.count) * item.price)}</Td>

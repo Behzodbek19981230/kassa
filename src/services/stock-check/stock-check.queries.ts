@@ -157,18 +157,6 @@ export function useCheckMovementQuery(id: number, skladProduct: number) {
 	});
 }
 
-export function useCheckProductsQuery(id: number, brand: number, search: string) {
-	return useQuery({
-		queryKey: [KEY, 'products', id, brand, search],
-		queryFn: () => stockCheckService.products(id, brand, search),
-		placeholderData: (prev) => prev,
-	});
-}
-
-export function useAddCheckProductMutation(id: number, brand: number) {
-	return useStockCheckMutation((warehouse: number) => stockCheckService.addProduct(id, brand, warehouse));
-}
-
 // ---------- Employees ----------
 
 export function useCheckEmployeesQuery(params: { search?: string; role?: number }) {

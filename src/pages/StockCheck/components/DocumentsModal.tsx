@@ -27,12 +27,12 @@ const SECTIONS: { direction: DocumentDirection; title: string; hint: string }[] 
 	{
 		direction: 'out',
 		title: 'Skladdan chiqayotgan',
-		hint: 'Bazadan ayrilgan. Olib ketilganidan belgini oling.',
+		hint: "Bular bazadan ayrilgan, lekin tovari hali skladda turibdi. Olib ketilgan bo'lsa, belgisini olib tashlang.",
 	},
 	{
 		direction: 'in',
 		title: 'Skladga kelayotgan',
-		hint: "Bazaga hali qo'shilmagan. Tovari kelib bo'lganini belgilang.",
+		hint: "Bular bazaga hali qo'shilmagan. Tovari skladga kelib bo'lgan bo'lsa, belgilang.",
 	},
 ];
 

@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 import { FaCheck } from 'react-icons/fa';
-import { Badge, Button, Combobox, Input, TableRow, useNotification } from '@/components/ui';
+import { Badge, Button, Combobox, Input, PriceInput, TableRow, useNotification } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
@@ -172,14 +172,15 @@ function CountInput({
 
 	return (
 		<div className='flex gap-1.5'>
-			<Input
+			<PriceInput
 				data-count
 				inputMode='numeric'
-				autoComplete='off'
+				decimals={0}
+				maxIntegerDigits={7}
 				className='min-w-16 px-2 text-right font-semibold'
 				aria-label={`${label}: sanaldi`}
 				value={text}
-				onChange={(e) => setDraft(e.target.value)}
+				onChange={(value) => setDraft(value.replace('.', ''))}
 				onBlur={() => void commit()}
 				onKeyDown={focusNextCount}
 			/>

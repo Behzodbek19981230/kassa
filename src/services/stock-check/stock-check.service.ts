@@ -15,7 +15,6 @@ import type {
 	CheckModelListResponse,
 	CheckModelResult,
 	CheckMovement,
-	CheckProduct,
 	StockCheck,
 	StockCheckFilters,
 	StockCheckPayload,
@@ -70,10 +69,6 @@ export const stockCheckService = {
 	},
 	movement: (id: number, skladProduct: number) => get<CheckMovement>(`${id}/item/${skladProduct}/movement/`),
 
-	products: (id: number, brand: number, search: string) =>
-		get<CheckProduct[]>(`${id}/model/${brand}/product/`, { search: search || undefined }),
-	addProduct: (id: number, brand: number, warehouse: number) =>
-		post<{ sklad_product: number }>(`${id}/model/${brand}/product/`, { warehouse }),
 
 	employees: (params: CheckEmployeeParams) => get<CheckEmployeeResponse>('employee/', params),
 

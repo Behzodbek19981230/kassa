@@ -32,11 +32,12 @@ export default function DocumentsControl({ checkId, skladName, brand, readOnly }
 				>
 					<FaExclamationTriangle className='shrink-0 text-ca-orange' />
 					<span className='min-w-0 flex-1'>
-						Tasdiqlanmagan {formatNumber(unmarked)} ta kirim bor. Tovari skladga kelgan bo'lsa belgilang, aks holda
-						yolg'on ortiqcha chiqadi.
+						{formatNumber(unmarked)} ta kirim hali bazaga qo'shilmagan (transfer, import yoki reys). Uning tovari
+						skladga kelib bo'lgan bo'lsa, "Kirimlarni ko'rish"ni bosib belgilang. Belgilamasangiz, bu tovar bazada yo'q
+						bo'lgani uchun sanaganda ortiqcha bo'lib chiqadi.
 					</span>
 					<Button type='button' variant='white' onClick={() => setOpen(true)}>
-						Ko'rish
+						Kirimlarni ko'rish
 					</Button>
 				</div>
 			)}

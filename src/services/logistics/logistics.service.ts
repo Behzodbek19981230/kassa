@@ -92,6 +92,16 @@ export const logisticsService = {
 		return data;
 	},
 
+	/** "Umumiy hisob PDF" of a cargo. Transport and customs are only printed, never saved. */
+	cargoEstimatePdf: async (id: number, params: Record<string, string>) => {
+		const { data } = await apiClient.get<Blob>(`${BASE_PATH}/cargo/${id}/estimate/pdf/`, {
+			params,
+			responseType: 'blob',
+			timeout: EXPORT_TIMEOUT_MS,
+		});
+		return data;
+	},
+
 	products: (params?: LogisticsProductListParams) => get<PaginatedResponse<LogisticsProduct>>('product', params),
 	allProducts: (params: LogisticsProductListParams) => getAll<LogisticsProduct>('product', params),
 	createProduct: (payload: LogisticsProductPayload) => post<LogisticsProduct>('product', payload),

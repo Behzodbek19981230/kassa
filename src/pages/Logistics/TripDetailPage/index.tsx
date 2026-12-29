@@ -210,7 +210,7 @@ export default function TripDetailPage() {
 			</Panel>
 
 			{showMoney && trip.expenses && (
-				<ExpensesTable expenses={trip.expenses} onAdd={canManage && !isCounted ? () => setIsAddingExpense(true) : undefined} />
+				<ExpensesTable expenses={trip.expenses} onAdd={canManage ? () => setIsAddingExpense(true) : undefined} />
 			)}
 
 			{isAddingExpense && (

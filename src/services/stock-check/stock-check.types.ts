@@ -158,14 +158,6 @@ export interface CheckItemPayload {
 	note?: string;
 }
 
-export interface CheckProduct {
-	warehouse: number;
-	name: string;
-	size: string;
-	type_name: string;
-	is_active: boolean;
-}
-
 export interface CheckMovement {
 	model: string;
 	name: string;

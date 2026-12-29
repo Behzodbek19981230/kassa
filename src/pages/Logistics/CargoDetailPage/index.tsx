@@ -5,6 +5,7 @@ import { useCurrentCompany } from '@/lib/company';
 import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
+import EstimateModal from '@/pages/Logistics/CargoDetailPage/EstimateModal';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import ExpenseModal from '@/pages/Logistics/components/ExpenseModal';
@@ -34,11 +35,12 @@ export default function CargoDetailPage() {
 	const navigate = useNavigate();
 	const { notify } = useNotification();
 	const { canWrite } = useCurrentCompany();
-	const { canManageLogistics } = usePermissions();
+	const { canManageLogistics, isSuperAdmin } = usePermissions();
 	const canManage = canManageLogistics && canWrite;
 	const query = useCargoQuery(id);
 	const payerMutation = useSetShortagePayerMutation();
 	const [isAddingExpense, setIsAddingExpense] = useState(false);
+	const [isEstimating, setIsEstimating] = useState(false);
 
 	const cargo = query.data;
 	if (!cargo) return <PageStatus query={query} backTo={CARGO_LIST_PATH} />;
@@ -77,6 +79,20 @@ export default function CargoDetailPage() {
 				actions={
 					<div className='flex flex-wrap justify-end gap-2'>
 						<ExportButtons path={`cargo/${id}`} name={`yuk-${cargo.number}`} />
+						{isSuperAdmin && (
+							<Button variant='danger' size='sm' onClick={() => setIsEstimating(true)}>
+								Umumiy hisob PDF
+							</Button>
+						)}
+						{canManage && !isAccepted && (
+							<Button
+								variant='warning'
+								size='sm'
+								onClick={() => navigate(`/logistics/history/cargos/${id}/edit`, openedFrom(`/logistics/history/cargos/${id}`))}
+							>
+								Tahrirlash
+							</Button>
+						)}
 						{canWrite && !isCounted && cargo.logistics_warehouse && (
 							<Button variant='success' size='sm' onClick={() => navigate(`/logistics/history/cargos/${id}/count`, openedFrom(`/logistics/history/cargos/${id}`))}>
 								Qabul qilish
@@ -237,8 +253,10 @@ export default function CargoDetailPage() {
 			</Panel>
 
 			{showMoney && cargo.expenses && (
-				<ExpensesTable expenses={cargo.expenses} onAdd={canManage && !isAccepted ? () => setIsAddingExpense(true) : undefined} />
+				<ExpensesTable expenses={cargo.expenses} onAdd={canManage ? () => setIsAddingExpense(true) : undefined} />
 			)}
+
+			{isEstimating && <EstimateModal cargo={cargo} onClose={() => setIsEstimating(false)} />}
 
 			{isAddingExpense && (
 				<ExpenseModal
