@@ -30,11 +30,7 @@ import {
 	typeYuan,
 } from '@/pages/Logistics/money';
 import { DEBT_GROUP_LABELS, NO_KASSA_LABEL, PAYMENT_KASSA_OPTIONS } from '@/pages/Logistics/options';
-import {
-	useAllLogisticsAccountsQuery,
-	useCreateLogisticsPaymentMutation,
-	usePaymentRateQuery,
-} from '@/services/logistics/logistics.queries';
+import { useAllLogisticsAccountsQuery, useCreateLogisticsPaymentMutation } from '@/services/logistics/logistics.queries';
 import type { DebtPartyGroup, LogisticsDebtAccount, PaymentKassaType } from '@/services/logistics/logistics.types';
 
 const RATE_DECIMALS = 8;
@@ -65,7 +61,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 	const [account, setAccount] = useState(initialAccount);
 	const [typed, setTyped] = useState<Typed>(() => wholeDebt(initialAccount));
 	const [date, setDate] = useState(todayTashkent);
-	/** Rate typed over the one of the day; null: not touched. */
+	/** Rate typed over the system's current one; null: not touched. */
 	const [typedRate, setTypedRate] = useState<string | null>(null);
 	const [kassa, setKassa] = useState(NO_KASSA);
 	const [note, setNote] = useState('');
@@ -78,9 +74,9 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 		[accounts],
 	);
 
-	const rateQuery = usePaymentRateQuery(date);
-	const dayRate = toDollarPerYuan(rateQuery.data?.rate);
-	const rateText = typedRate ?? (dayRate ? String(Number(dayRate.toFixed(RATE_DECIMALS))) : '');
+	// The system's yuan rate comes with the debt list; it doesn't depend on the payment date.
+	const systemRate = toDollarPerYuan(accountsQuery.data?.rate);
+	const rateText = typedRate ?? (systemRate ? String(Number(systemRate.toFixed(RATE_DECIMALS))) : '');
 	const rate = Number(rateText) || 0;
 	const amount = typed.source === 'yuan' ? typeYuan(typed.value, rate) : typeDollar(typed.value, rate);
 
@@ -98,7 +94,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 		if (!account) return 'Kimga ekanini tanlang';
 		if (!date) return 'Sanani tanlang';
 		if (amountNumber(amount) <= 0) return 'Summani kiriting';
-		if (rate <= 0) return rateQuery.isFetching ? 'Kurs yuklanmoqda, biroz kuting' : 'Kursni kiriting';
+		if (rate <= 0) return accountsQuery.isLoading ? 'Kurs yuklanmoqda, biroz kuting' : 'Kursni kiriting';
 		if (isTooMuch) return "Summa qarzdan ko'p";
 		return '';
 	}
@@ -156,13 +152,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 								/>
 							</FormField>
 							<FormField label='Sana' required horizontal={false} className='mb-0'>
-								<DatePicker
-									value={date}
-									onChange={(value) => {
-										setDate(value);
-										setTypedRate(null);
-									}}
-								/>
+								<DatePicker value={date} onChange={setDate} />
 							</FormField>
 							<FormField label='Qoldiq qarz' htmlFor='payment-debt' horizontal={false} className='mb-0'>
 								<Input
@@ -195,8 +185,8 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 								required
 								htmlFor='payment-rate'
 								error={
-									rateQuery.isError && !rateText
-										? getApiErrorMessage(rateQuery.error, "Kursni yuklab bo'lmadi, qo'lda kiriting")
+									accountsQuery.isError && !rateText
+										? getApiErrorMessage(accountsQuery.error, "Kursni yuklab bo'lmadi, qo'lda kiriting")
 										: undefined
 								}
 								horizontal={false}
@@ -207,7 +197,7 @@ export default function PaymentModal({ group, account: initialAccount, onClose }
 									decimals={RATE_DECIMALS}
 									value={rateText}
 									onChange={setTypedRate}
-									placeholder={rateQuery.isFetching ? 'Yuklanmoqda...' : undefined}
+									placeholder={accountsQuery.isLoading ? 'Yuklanmoqda...' : undefined}
 								/>
 							</FormField>
 							<FormField label='Pul qayerdan' required horizontal={false} className='mb-0'>

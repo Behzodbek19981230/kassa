@@ -253,14 +253,6 @@ export function useAllLogisticsAccountsQuery(params: LogisticsDebtListParams) {
 	});
 }
 
-export function usePaymentRateQuery(date: string) {
-	return useQuery({
-		queryKey: [KEY, 'payment-rate', date],
-		queryFn: () => logisticsService.paymentRate(date),
-		enabled: date !== '',
-	});
-}
-
 export function useLogisticsPaymentListQuery(params?: LogisticsPaymentListParams) {
 	return useQuery({
 		queryKey: [KEY, 'payment', params],
