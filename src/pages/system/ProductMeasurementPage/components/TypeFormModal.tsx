@@ -22,12 +22,14 @@ import {
 } from '@/services/brand-size-type/brand-size-type.queries';
 import { brandSizeTypeService } from '@/services/brand-size-type/brand-size-type.service';
 import type { BrandSizeType, BrandSizeTypePayload } from '@/services/brand-size-type/brand-size-type.types';
+import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 
 const typeFormSchema = z.object({
 	name: z.string().min(1, 'Nomi kiritilishi shart'),
 	sorting: z.string(),
 	active: z.boolean(),
+	xitoyImport: z.boolean(),
 });
 
 type TypeFormValues = z.infer<typeof typeFormSchema>;
@@ -41,6 +43,7 @@ interface TypeFormModalProps {
 
 export default function TypeFormModal({ open, setOpen, mode, item }: TypeFormModalProps) {
 	const { notify } = useNotification();
+	const { isLogistika } = useCurrentCompany();
 	const [formError, setFormError] = useState('');
 	const [sortingHint, setSortingHint] = useState('');
 
@@ -54,8 +57,8 @@ export default function TypeFormModal({ open, setOpen, mode, item }: TypeFormMod
 		resolver: zodResolver(typeFormSchema),
 		defaultValues:
 			mode === 'edit' && item
-				? { name: item.name, sorting: String(item.sorting), active: item.status }
-				: { name: '', sorting: '0', active: true },
+				? { name: item.name, sorting: String(item.sorting), active: item.status, xitoyImport: item.is_xitoy_import ?? false }
+				: { name: '', sorting: '0', active: true, xitoyImport: false },
 	});
 
 	const createMutation = useCreateBrandSizeTypeMutation();
@@ -82,6 +85,7 @@ export default function TypeFormModal({ open, setOpen, mode, item }: TypeFormMod
 			name: values.name.trim(),
 			sorting: Number(values.sorting) || 0,
 			status: values.active,
+			...(isLogistika && { is_xitoy_import: values.xitoyImport }),
 		};
 
 		try {
@@ -130,6 +134,20 @@ export default function TypeFormModal({ open, setOpen, mode, item }: TypeFormMod
 								/>
 							)}
 						/>
+						{isLogistika && (
+							<Controller
+								name='xitoyImport'
+								control={control}
+								render={({ field }) => (
+									<Checkbox
+										inline
+										label="Xitoy import (logistika tovariga bog'lash mumkin)"
+										checked={field.value}
+										onCheckedChange={(v) => field.onChange(!!v)}
+									/>
+								)}
+							/>
+						)}
 					</ModalBody>
 					<ModalFooter>
 						<Button type='button' variant='white' onClick={() => setOpen(false)}>

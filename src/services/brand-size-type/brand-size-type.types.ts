@@ -7,6 +7,7 @@ export interface BrandSizeType {
   name: string
   sorting: number
   status: boolean
+  is_xitoy_import?: boolean
   created_by: number
   updated_by: number | null
 }
@@ -15,6 +16,7 @@ export interface BrandSizeTypePayload {
   name: string
   sorting: number
   status: boolean
+  is_xitoy_import?: boolean
 }
 
 export type BrandSizeTypeListParams = ListParams

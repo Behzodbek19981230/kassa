@@ -35,7 +35,8 @@ export interface SkladItem {
 	cr_date: string;
 	cr_date_time: string;
 	status: number;
-	consignor: number | null;
+	/** A receipt of a logistics trip has a text here: "Logistika UZ-018: <factories>". */
+	consignor: number | string | null;
 	exchange_rate: string;
 	my_total_debt: string;
 	sum_dollar: string;
@@ -51,6 +52,11 @@ export interface SkladItem {
 	updated_by: number | null;
 	company: number;
 	consignor_ref: number | null;
+}
+
+/** Created by confirming a logistics trip: it can't be edited, and deleting it undoes the trip. */
+export function isLogisticsSklad(item: { consignor?: number | string | null }) {
+	return typeof item.consignor === 'string' && item.consignor.startsWith('Logistika ');
 }
 
 export interface SkladListParams extends ListParams {

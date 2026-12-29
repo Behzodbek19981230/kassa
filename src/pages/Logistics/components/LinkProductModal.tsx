@@ -13,7 +13,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { FormError } from '@/pages/Logistics/components/shared';
-import { loadWarehouseProductOptions } from '@/pages/Logistics/options';
+import { loadLinkableProductOptions } from '@/pages/Logistics/options';
 import { useLinkLogisticsProductMutation } from '@/services/logistics/logistics.queries';
 
 interface LinkProductModalProps {
@@ -51,7 +51,7 @@ export default function LinkProductModal({ product, onClose }: LinkProductModalP
 				<ModalBody>
 					<FormError message={formError} />
 					<FormField label='Bizdagi tovar' required horizontal={false} className='mb-0'>
-						<Combobox value={warehouse} onChange={setWarehouse} loadOptions={loadWarehouseProductOptions} wrapOptions />
+						<Combobox value={warehouse} onChange={setWarehouse} loadOptions={loadLinkableProductOptions} wrapOptions />
 					</FormField>
 				</ModalBody>
 				<ModalFooter>

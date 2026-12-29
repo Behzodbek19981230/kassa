@@ -16,7 +16,7 @@ import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { consignorService } from '@/services/consignor/consignor.service';
 import { useSkladListQuery } from '@/services/sklad/sklad.queries';
-import type { SkladItem } from '@/services/sklad/sklad.types';
+import { isLogisticsSklad, type SkladItem } from '@/services/sklad/sklad.types';
 import { userService } from '@/services/user/user.service';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
 import DeleteSkladModal from '@/pages/WarehouseAccountPage/DeleteSkladModal';
@@ -41,7 +41,7 @@ export default function WarehouseAccountPage() {
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [sorting, setSorting] = useState<SortingState>([]);
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-   const [deleteId, setDeleteId] = useState<number | null>(null);
+   const [deleting, setDeleting] = useState<SkladItem | null>(null);
 
    const ordering = sorting.length ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : undefined;
    const consignorFilter = columnFilters.find((f) => f.id === 'consignor_ref')?.value as string | undefined;
@@ -84,7 +84,12 @@ export default function WarehouseAccountPage() {
       columnHelper.accessor('consignor_ref', {
          header: "Yuk jo'natuvchi",
          cell: (info) => (
-            <span className='font-semibold '>{info.row.original.consignor_ref_detail?.name ?? ''}</span>
+            <span className='font-semibold '>
+               {/* A trip may carry several factories (no consignor_ref then), so its text names them all. */}
+               {isLogisticsSklad(info.row.original)
+                  ? info.row.original.consignor
+                  : (info.row.original.consignor_ref_detail?.name ?? '')}
+            </span>
          ),
          meta: {
             filterVariant: 'select',
@@ -234,7 +239,7 @@ export default function WarehouseAccountPage() {
                         variant='danger'
                         size='icon'
                         aria-label="O'chirish"
-                        onClick={() => setDeleteId(row.original.id)}
+                        onClick={() => setDeleting(row.original)}
                      >
                         <FaTrash />
                      </Button>
@@ -280,9 +285,10 @@ export default function WarehouseAccountPage() {
          </Panel>
 
          <DeleteSkladModal
-            open={deleteId !== null}
-            setOpen={(open) => !open && setDeleteId(null)}
-            skladId={deleteId}
+            open={deleting !== null}
+            setOpen={(open) => !open && setDeleting(null)}
+            skladId={deleting?.id ?? null}
+            isLogistics={deleting !== null && isLogisticsSklad(deleting)}
          />
       </>
    );

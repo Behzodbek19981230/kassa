@@ -166,6 +166,8 @@ export interface WarehouseMoneyPayload {
 }
 
 export interface WarehouseListParams extends ListParams {
+  /** Only cards whose type has "Xitoy import" on. */
+  is_xitoy_import?: boolean
   brand?: number
   product_category?: number
   type?: number

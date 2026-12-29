@@ -15,7 +15,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { FormError } from '@/pages/Logistics/components/shared';
-import { loadOutsideConsignorOptions, loadWarehouseProductOptions } from '@/pages/Logistics/options';
+import { loadOutsideConsignorOptions, loadLinkableProductOptions } from '@/pages/Logistics/options';
 import { useSaveLogisticsProductMutation } from '@/services/logistics/logistics.queries';
 import type { LogisticsProduct } from '@/services/logistics/logistics.types';
 
@@ -129,7 +129,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									value={values.warehouse}
 									selectedLabel={product?.warehouse_name ?? undefined}
 									onChange={(value) => set({ warehouse: value })}
-									loadOptions={loadWarehouseProductOptions}
+									loadOptions={loadLinkableProductOptions}
 									placeholder="Keyin bog'lanadi"
 									disabled={product?.is_accounted}
 									wrapOptions

@@ -1,6 +1,7 @@
 import { useUserInfoQuery } from '@/services/user/user.queries';
 import { EMPLOYEE_ROLE } from '@/services/user/user.types';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
+import { isLogisticsSklad } from '@/services/sklad/sklad.types';
 
 // Role keys as sent by the backend in `roles.key` (the display `name` may change).
 export const ROLE = {
@@ -114,8 +115,13 @@ export function usePermissions() {
 	}
 
 	// "Omborxona hisobi" edit (Tahrirlash): Super Admin any import; Sklad Manager, Manager and Admin
-	// only their own imports dated today; nobody else.
-	function canEditSkladImport(item: { created_by?: number | null; cr_date?: string | null }) {
+	// only their own imports dated today; nobody else. Receipts of logistics trips: nobody.
+	function canEditSkladImport(item: {
+		created_by?: number | null;
+		cr_date?: string | null;
+		consignor?: number | string | null;
+	}) {
+		if (isLogisticsSklad(item)) return false;
 		if (isSuperAdmin) return true;
 		if (!isSkladManager && !isManager && !isAdmin) return false;
 		return currentUserId != null && item.created_by === currentUserId && toIsoDay(item.cr_date) === todayTashkent();

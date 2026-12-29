@@ -61,6 +61,10 @@ export function useDeleteSkladMutation() {
 		mutationFn: (id: number) => skladService.remove(id),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: skladKeys.all });
+			// The goods leave the stock, and a logistics receipt also takes its trip and debts back.
+			queryClient.invalidateQueries({ queryKey: ['warehouse'] });
+			queryClient.invalidateQueries({ queryKey: ['sklad-products'] });
+			queryClient.invalidateQueries({ queryKey: ['logistics'] });
 		},
 	});
 }

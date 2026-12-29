@@ -206,14 +206,25 @@ function productLabel(product: Warehouse) {
 	return `#${product.id} ${parts.filter((part) => part !== undefined && part !== null && part !== '').join(' | ')}`;
 }
 
-/** Our own product cards ("Bizdagi tovar"). */
-export const loadWarehouseProductOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
-	const data = await warehouseService.list({ search: search || undefined, page, limit: 30 });
-	return {
-		options: data.results.map((product) => ({ value: String(product.id), label: productLabel(product) })),
-		hasMore: data.pagination.currentPage < data.pagination.lastPage,
+const createProductLoader =
+	(isXitoyImport?: boolean): Loader =>
+	async ({ search, page }) => {
+		const data = await warehouseService.list({
+			search: search || undefined,
+			page,
+			limit: 30,
+			is_xitoy_import: isXitoyImport,
+		});
+		return {
+			options: data.results.map((product) => ({ value: String(product.id), label: productLabel(product) })),
+			hasMore: data.pagination.currentPage < data.pagination.lastPage,
+		};
 	};
-};
+
+/** Our own product cards ("Bizdagi tovar"), for filtering. */
+export const loadWarehouseProductOptions = createProductLoader();
+/** The cards a logistics product may be linked to. */
+export const loadLinkableProductOptions = createProductLoader(true);
 
 /**
  * What a list can be filtered by, deleted companies and warehouses included, since old documents have them: the options, and the name of one record known only by its id.

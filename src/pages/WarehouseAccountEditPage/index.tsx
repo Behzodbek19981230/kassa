@@ -173,7 +173,7 @@ export default function WarehouseAccountEditPage() {
 			await editMutation.mutateAsync({
 				id: skladId!,
 				payload: {
-					consignor_ref: data.consignor_ref ?? data.consignor ?? 0,
+					consignor_ref: data.consignor_ref ?? Number(data.consignor ?? 0),
 					cr_date: date,
 					exchange_rate: exchangeRate,
 					comment: comment.trim() || undefined,
