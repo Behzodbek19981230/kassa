@@ -28,7 +28,7 @@ import { useTripQuery } from '@/services/logistics/logistics.queries';
 export default function TripDetailPage() {
 	const id = Number(useParams().id);
 	const navigate = useNavigate();
-	const { canWrite } = useCurrentCompany();
+	const { canWrite, yuanExchangeRate } = useCurrentCompany();
 	const { canManageLogistics, canResolveLogisticsShortage } = usePermissions();
 	const canManage = canManageLogistics && canWrite;
 	const query = useTripQuery(id);
@@ -216,7 +216,7 @@ export default function TripDetailPage() {
 					kind='trip'
 					id={id}
 					number={trip.number}
-					rate={toDollarPerYuan(trip.rate)}
+					rate={toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? trip.rate)}
 					onClose={() => setIsAddingExpense(false)}
 				/>
 			)}

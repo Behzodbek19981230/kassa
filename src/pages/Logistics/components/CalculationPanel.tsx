@@ -26,17 +26,19 @@ interface CalculationPanelProps {
 	/** The totals shown don't include the latest edits yet. */
 	stale: boolean;
 	formError: string;
+	goodsLabel: string;
 	submitLabel: string;
 	submitting: boolean;
 	disabled: boolean;
 	onSubmit: () => void;
 }
 
-/** The "Hisob" block next to the cargo and trip forms. */
+/** The "Hisob" block under the cargo and trip forms. Expenses are not in it: they are typed when the goods are counted. */
 export default function CalculationPanel({
 	query,
 	stale,
 	formError,
+	goodsLabel,
 	submitLabel,
 	submitting,
 	disabled,
@@ -50,28 +52,8 @@ export default function CalculationPanel({
 			<div className={cn('transition-opacity', stale && 'opacity-50')} aria-busy={stale}>
 				<Row label='Hajm'>{data && `${formatNumber(data.volume_m3, 2)} m³`}</Row>
 				<Row label="Og'irlik">{data && `${formatNumber(data.weight_kg, 1)} kg`}</Row>
-				<Row label='Tovar'>
+				<Row label={goodsLabel} big>
 					<Pair sum={data?.goods_sum} />
-				</Row>
-				<Row label='Transport'>
-					<Pair sum={data?.transport_sum} />
-				</Row>
-				<Row label='Rastamojka'>
-					<Pair sum={data?.customs_sum} />
-				</Row>
-				<Row label="Qo'shimcha xarajat">
-					<Pair sum={data?.extra_sum} />
-				</Row>
-				{Number(data?.other_sum.yuan ?? 0) > 0 && (
-					<Row label='Boshqa'>
-						<Pair sum={data?.other_sum} />
-					</Row>
-				)}
-				<Row label='Jami' big>
-					<Pair sum={data?.total_sum} />
-				</Row>
-				<Row label='1 tasi' big>
-					<Pair sum={data?.unit_total} />
 				</Row>
 			</div>
 			<div className='mt-3'>

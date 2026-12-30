@@ -1,8 +1,11 @@
 import { formatNumber } from '@/lib/number';
 
+/** Digits kept of "1 $ = N ¥". */
+export const YUAN_RATE_DECIMALS = 4;
+
 /**
- * Dollars per 1 yuan. The API guide defines `dollar_per_yuan` that way (0.1379), but the header's rate form has always
- * saved yuan per 1 dollar (7.25) into the same field. A yuan is worth far less than a dollar and a dollar more than one
+ * Dollars per 1 yuan. The API defines `dollar_per_yuan` that way (0.1379), but the header's rate form used to save yuan
+ * per 1 dollar (7.25) into the same field, and old records and the rate history may still hold that. A yuan is worth far less than a dollar and a dollar more than one
  * yuan, so the value itself tells which of the two it is. Returns 0 when there is no rate.
  */
 export function toDollarPerYuan(value: string | number | null | undefined): number {
@@ -11,10 +14,19 @@ export function toDollarPerYuan(value: string | number | null | undefined): numb
 	return rate > 1 ? 1 / rate : rate;
 }
 
+/** Yuan per 1 dollar, the way people say the rate (6.63), from a rate kept either way round. 0 when there is none. */
+export function toYuanPerDollar(value: string | number | null | undefined): number {
+	const rate = toDollarPerYuan(value);
+	return rate ? Number((1 / rate).toFixed(YUAN_RATE_DECIMALS)) : 0;
+}
+
+/** `dollar_per_yuan` for the API from yuan per 1 dollar: "6.63" -> "0.15082956". */
+export const toRatePayload = (yuanPerDollar: string) => (1 / Number(yuanPerDollar)).toFixed(8);
+
 /** "1 $ = 6,63 ¥", the way the header shows it, from a rate kept either way round. */
 export function formatYuanRate(value: string | number | null | undefined): string {
-	const rate = toDollarPerYuan(value);
-	return rate ? `1 $ = ${(1 / rate).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ¥` : '';
+	const rate = toYuanPerDollar(value);
+	return rate ? `1 $ = ${rate.toLocaleString('ru-RU', { maximumFractionDigits: YUAN_RATE_DECIMALS })} ¥` : '';
 }
 
 /**
@@ -35,23 +47,23 @@ export const PRICE_DECIMALS = 6;
 const SHOWN_DECIMALS = 2;
 
 /** Text of a converted or saved amount. One that would round to 0 keeps its digits, so it doesn't look empty. */
-function trim(value: number) {
+export function amountText(value: number) {
 	if (!Number.isFinite(value) || !value) return '';
 	return String(Number(value.toFixed(SHOWN_DECIMALS)) || Number(value.toFixed(PRICE_DECIMALS)));
 }
 
 export function typeYuan(yuan: string, rate: number): DualAmount {
-	return { yuan, dollar: yuan && rate ? trim(Number(yuan) * rate) : '', source: 'yuan', value: yuan };
+	return { yuan, dollar: yuan && rate ? amountText(Number(yuan) * rate) : '', source: 'yuan', value: yuan };
 }
 
 export function typeDollar(dollar: string, rate: number): DualAmount {
-	return { yuan: dollar && rate ? trim(Number(dollar) / rate) : '', dollar, source: 'dollar', value: dollar };
+	return { yuan: dollar && rate ? amountText(Number(dollar) / rate) : '', dollar, source: 'dollar', value: dollar };
 }
 
 /** An amount from the backend; sent back unchanged (all its digits) unless the user edits it. */
 export function savedAmount(yuan: string | undefined, dollar: string | undefined): DualAmount {
 	if (!Number(yuan)) return EMPTY_AMOUNT;
-	return { yuan: trim(Number(yuan)), dollar: trim(Number(dollar)), source: 'yuan', value: String(yuan) };
+	return { yuan: amountText(Number(yuan)), dollar: amountText(Number(dollar)), source: 'yuan', value: String(yuan) };
 }
 
 export const amountNumber = (amount: DualAmount) => Number(amount.value) || 0;

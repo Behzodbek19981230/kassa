@@ -10,17 +10,27 @@ interface AmountInputProps {
 	label: string;
 	className?: string;
 	autoFocus?: boolean;
+	decimals?: number;
 }
 
 /** One side of a linked ¥ / $ price: typing here fills in the other side. */
-export function AmountInput({ currency, amount, onChange, rate, label, className, autoFocus }: AmountInputProps) {
+export function AmountInput({
+	currency,
+	amount,
+	onChange,
+	rate,
+	label,
+	className,
+	autoFocus,
+	decimals = PRICE_DECIMALS,
+}: AmountInputProps) {
 	return (
 		<PriceInput
 			aria-label={label}
 			className={className}
 			autoFocus={autoFocus}
 			placeholder='0'
-			decimals={PRICE_DECIMALS}
+			decimals={decimals}
 			value={amount[currency]}
 			onChange={(value) => onChange(currency === 'yuan' ? typeYuan(value, rate) : typeDollar(value, rate))}
 		/>

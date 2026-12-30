@@ -22,24 +22,22 @@ import { generateId } from '@/lib/utils';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import CalculationPanel from '@/pages/Logistics/components/CalculationPanel';
 import { AmountInput } from '@/pages/Logistics/components/DualAmountInput';
-import ExpenseFields, {
-	EMPTY_EXPENSES,
-	expenseError,
-	expensePayload,
-	savedExpenses,
-} from '@/pages/Logistics/components/ExpenseFields';
+import ExcelImport from '@/pages/Logistics/CargoFormPage/ExcelImport';
 import ProductFormModal from '@/pages/Logistics/components/ProductFormModal';
 import { Pair, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
 import {
 	amountNumber,
 	amountPayload,
+	amountText,
 	type DualAmount,
 	EMPTY_AMOUNT,
 	formatCount,
 	formatSize,
 	formatYuanRate,
+	PRICE_DECIMALS,
 	savedAmount,
 	toDollarPerYuan,
+	typeYuan,
 	volumeM3,
 } from '@/pages/Logistics/money';
 import {
@@ -47,6 +45,7 @@ import {
 	createConsignorLoader,
 	DIRECT,
 	DIRECT_LABEL,
+	loadActiveCompanyOptions,
 	loadCountryOptions,
 	loadRouteOptions,
 	loadTypeSkladOptions,
@@ -58,19 +57,39 @@ import { useConsignorCountQuery } from '@/services/consignor/consignor.queries';
 import { useCargoCalculateQuery, useConsignorProductsQuery, useSaveCargoMutation } from '@/services/logistics/logistics.queries';
 import type { CargoDetail, CargoItemPayload } from '@/services/logistics/logistics.types';
 
-/** #, tovar, soni, narxi ¥, narxi $, o'lchami, kg, hajm, summa, bizdagi tovar, amal */
-const COLUMN_WIDTHS = [34, 200, 110, 115, 110, 140, 85, 85, 115, 120, 84];
+/** #, tovar, o'lchami va kg, soni, 1 karobkada, dona ¥, karobka ¥, karobka $, summa, hajm va kg, bizdagi tovar, amal */
+const COLUMN_WIDTHS = [34, 170, 130, 90, 80, 95, 100, 95, 115, 95, 110, 84];
 
 interface Row {
 	key: string;
 	product: string;
 	/** Shown until the consignor's products are loaded. */
 	label: string;
+	/** Boxes. */
 	quantity: string;
+	/** Price of one box: this is what gets saved. */
 	price: DualAmount;
+	/** Pieces in a box, as typed; null: the product's own `type_count`. */
+	pack: string | null;
+	/** Yuan per piece, when the box price is worked out from it; null: the box price itself was typed. */
+	piece: string | null;
 }
 
-const emptyRow = (): Row => ({ key: generateId(), product: '', label: '', quantity: '', price: EMPTY_AMOUNT });
+const emptyRow = (): Row => ({
+	key: generateId(),
+	product: '',
+	label: '',
+	quantity: '',
+	price: EMPTY_AMOUNT,
+	pack: null,
+	piece: null,
+});
+
+/** Box price of `piece` yuan × `pack` pieces: 8.4 × 24 = 201.6. */
+function boxPrice(piece: string, pack: string, rate: number): DualAmount {
+	const yuan = Number((Number(piece) * Number(pack)).toFixed(PRICE_DECIMALS));
+	return yuan > 0 ? typeYuan(String(yuan), rate) : EMPTY_AMOUNT;
+}
 
 const isComplete = (row: Row) => Boolean(row.product) && Number(row.quantity) > 0 && amountNumber(row.price) > 0;
 
@@ -95,17 +114,14 @@ function initialValues(cargo?: CargoDetail) {
 		typeSklad: String(cargo?.type_sklad ?? ''),
 		typeSkladName: cargo?.type_sklad_name ?? '',
 		driverPhone: cargo?.driver_phone ?? '',
+		transport: String(cargo?.transport_company ?? ''),
+		transportName: cargo?.transport_company_name ?? '',
 		truckNumber: cargo?.truck_number ?? '',
 		note: cargo?.note ?? '',
 	};
 }
 
-interface CargoFormProps {
-	cargo?: CargoDetail;
-	customsCompanyId?: number | null;
-}
-
-export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
+export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 	const leaveTo = useLeaveTo();
 	const { notify } = useNotification();
 	const { canWrite, yuanExchangeRate } = useCurrentCompany();
@@ -115,14 +131,10 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 	const rate = toDollarPerYuan(cargo?.rate ?? yuanExchangeRate?.dollar_per_yuan);
 
 	const [values, setValues] = useState(() => initialValues(cargo));
-	const [expenses, setExpenses] = useState(() => {
-		if (!cargo) return EMPTY_EXPENSES;
-		const saved = savedExpenses(cargo);
-		return customsCompanyId ? { ...saved, customsCompany: String(customsCompanyId) } : saved;
-	});
 	const [rows, setRows] = useState<Row[]>(() =>
 		cargo
 			? cargo.items.map((item) => ({
+					...emptyRow(),
 					key: String(item.id),
 					product: String(item.product),
 					label: item.code,
@@ -154,6 +166,13 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 		() => (products ?? []).map((p) => ({ value: String(p.id), label: p.code })),
 		[products],
 	);
+	const packOf = (row: Row) => row.pack ?? String(productById.get(row.product)?.type_count ?? '');
+	/** The typed piece price, or the one that follows from the box price. */
+	const pieceOf = (row: Row) => {
+		if (row.piece !== null) return row.piece;
+		const pack = Number(packOf(row));
+		return pack ? amountText(Number(row.price.yuan) / pack) : '';
+	};
 	const isDirect = values.route === DIRECT;
 	// What the cargo being edited was saved with; it may be deleted, or have no country, by now.
 	const [saved] = useState(values);
@@ -162,6 +181,10 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 			saved.route === DIRECT
 				? loadRouteOptions
 				: withSavedOption(loadRouteOptions, { value: saved.route, label: saved.routeName }),
+		[saved],
+	);
+	const loadTransport = useMemo(
+		() => withSavedOption(loadActiveCompanyOptions, { value: saved.transport, label: saved.transportName }),
 		[saved],
 	);
 	const loadWarehouses = useMemo(
@@ -190,7 +213,6 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 					...(cargo && { cargo: cargo.id }),
 					consignor: consignorId,
 					items: completeRows.map(toItemPayload),
-					...expensePayload(expenses),
 				}
 			: null,
 	);
@@ -209,7 +231,26 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 		if (consignor === values.consignor) return;
 		set({ consignor, consignorName });
 		// Codes belong to one consignor.
-		setRows((prev) => prev.map((row) => ({ ...row, product: '', label: '' })));
+		setRows((prev) => prev.map((row) => ({ ...row, product: '', label: '', pack: packOf(row) })));
+	}
+
+	function changeProduct(row: Row, product: string, label: string) {
+		const pack = String(productById.get(product)?.type_count ?? '');
+		setRow(row.key, {
+			product,
+			label,
+			pack: null,
+			...(row.piece !== null && { price: boxPrice(row.piece, pack, rate) }),
+		});
+	}
+
+	function changePack(row: Row, pack: string) {
+		setRow(row.key, { pack, ...(row.piece !== null && { price: boxPrice(row.piece, pack, rate) }) });
+	}
+
+	function changePiece(row: Row, piece: string) {
+		const pack = packOf(row);
+		setRow(row.key, { piece: piece || null, pack, price: boxPrice(piece, pack, rate) });
 	}
 
 	function validate(): string {
@@ -219,11 +260,14 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 		if (!values.route) return 'Qaysi logistikaga tushirilishini tanlang';
 		if (isDirect && !values.typeSklad) return 'Bizning skladni tanlang';
 		if (!isDirect && !values.warehouse) return 'Logistikaning qaysi skladiga tushirilishini tanlang';
+		if (!values.transport) return 'Transport firmasini tanlang';
 		if (!values.truckNumber.trim()) return 'Fura raqamini kiriting';
+		const noPack = rows.findIndex((row) => row.piece !== null && !Number(packOf(row)));
+		if (noPack >= 0) return `${noPack + 1}-qator: 1 karobkada nechta donaligini kiriting`;
 		const incomplete = rows.findIndex((row) => !isComplete(row));
 		if (incomplete >= 0) return `${incomplete + 1}-qator to'liq emas: tovar, soni va narx kerak`;
 		if (new Set(rows.map((row) => row.product)).size < rows.length) return 'Bitta kod ikki marta kiritilgan';
-		return expenseError(expenses);
+		return '';
 	}
 
 	async function handleSubmit() {
@@ -242,8 +286,8 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 					...(isDirect && { type_sklad: Number(values.typeSklad), driver_phone: values.driverPhone.trim() }),
 					truck_number: values.truckNumber.trim(),
 					note: values.note.trim(),
+					transport_company: Number(values.transport),
 					items: rows.map(toItemPayload),
-					...expensePayload(expenses),
 				},
 			});
 			notify({ title: `Yuk saqlandi: ${saved.number}` });
@@ -332,6 +376,14 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 							/>
 						</FormField>
 					)}
+					<FormField label='Transport firmasi' required horizontal={false} className='mb-0'>
+						<Combobox
+							value={values.transport}
+							selectedLabel={values.transportName}
+							onChange={(transport, option) => set({ transport, transportName: option?.label ?? '' })}
+							loadOptions={loadTransport}
+						/>
+					</FormField>
 					<FormField label='Izoh' htmlFor='cargo-note' horizontal={false} className='mb-0'>
 						<Input id='cargo-note' value={values.note} onChange={(e) => set({ note: e.target.value })} />
 					</FormField>
@@ -341,15 +393,35 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 			<Panel
 				title='Tovarlar'
 				actions={
-					<Button
-						type='button'
-						variant='white'
-						size='sm'
-						disabled={!values.consignor}
-						onClick={() => setAddingProduct(true)}
-					>
-						<FaPlus className='mr-1.5' /> Yangi tovar
-					</Button>
+					<div className='flex flex-wrap justify-end gap-2'>
+						<ExcelImport
+							consignor={consignorId}
+							products={products}
+							onImported={({ items, date }) => {
+								setRows(
+									items.map((item) => ({
+										...emptyRow(),
+										product: String(item.product),
+										label: item.code,
+										quantity: item.quantity,
+										pack: item.pack,
+										piece: item.piece,
+										price: boxPrice(item.piece, item.pack, rate),
+									})),
+								);
+								if (date) set({ date });
+							}}
+						/>
+						<Button
+							type='button'
+							variant='white'
+							size='sm'
+							disabled={!values.consignor}
+							onClick={() => setAddingProduct(true)}
+						>
+							<FaPlus className='mr-1.5' /> Yangi tovar
+						</Button>
+					</div>
 				}
 			>
 				<div className='overflow-x-auto'>
@@ -358,13 +430,14 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 							<TableRow>
 								<Th>#</Th>
 								<Th>Logistika tovari</Th>
-								<Th num>Soni</Th>
-								<Th num>Narxi, ¥</Th>
-								<Th num>Narxi, $</Th>
 								<Th>Eni × bo'yi × bal., sm</Th>
-								<Th num>Kg</Th>
-								<Th num>Hajm, m³</Th>
+								<Th num>Karobka soni</Th>
+								<Th num>1 kar., dona</Th>
+								<Th num>1 dona, ¥</Th>
+								<Th num>1 karobka, ¥</Th>
+								<Th num>1 karobka, $</Th>
 								<Th num>Summa</Th>
+								<Th num>Hajm, m³ / kg</Th>
 								<Th>Bizdagi tovar</Th>
 								<Th />
 							</TableRow>
@@ -380,39 +453,73 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 											<Combobox
 												value={row.product}
 												selectedLabel={product?.code ?? row.label}
-												onChange={(value, option) => setRow(row.key, { product: value, label: option?.label ?? '' })}
+												onChange={(value, option) => changeProduct(row, value, option?.label ?? '')}
 												options={productOptions}
 												placeholder={values.consignor ? 'Kodni tanlang' : "Avval jo'natuvchini tanlang"}
 												emptyText={isProductsLoading ? 'Yuklanmoqda...' : 'Hech narsa topilmadi'}
 												disabled={!values.consignor}
 											/>
 										</Td>
+										<Td className='whitespace-nowrap'>
+											{product && (
+												<>
+													{formatSize(product)}
+													<small className='block text-[11px]'>{formatNumber(Number(product.weight_kg))} kg</small>
+												</>
+											)}
+										</Td>
 										<Td>
 											<PriceInput
-												aria-label={`Soni, ${position}`}
+												aria-label={`Karobka soni, ${position}`}
 												className='text-right'
 												decimals={0}
 												value={row.quantity}
 												onChange={(quantity) => setRow(row.key, { quantity: quantity.replace('.', '') })}
 											/>
 										</Td>
+										<Td>
+											<PriceInput
+												aria-label={`1 karobkada nechta dona, ${position}`}
+												className='text-right'
+												decimals={0}
+												value={packOf(row)}
+												onChange={(pack) => changePack(row, pack.replace('.', ''))}
+											/>
+										</Td>
+										<Td>
+											<PriceInput
+												aria-label={`1 dona narxi yuanda, ${position}`}
+												className='text-right'
+												placeholder='0'
+												decimals={PRICE_DECIMALS}
+												value={pieceOf(row)}
+												onChange={(piece) => changePiece(row, piece)}
+											/>
+										</Td>
 										{(['yuan', 'dollar'] as const).map((currency) => (
 											<Td key={currency}>
 												<AmountInput
 													currency={currency}
-													label={`Narxi ${currency === 'yuan' ? 'yuanda' : 'dollarda'}, ${position}`}
+													label={`1 karobka narxi ${currency === 'yuan' ? 'yuanda' : 'dollarda'}, ${position}`}
 													className='text-right'
 													amount={row.price}
-													onChange={(price) => setRow(row.key, { price })}
+													onChange={(price) => setRow(row.key, { price, piece: null })}
 													rate={rate}
 												/>
 											</Td>
 										))}
-										<Td className='whitespace-nowrap'>{product && formatSize(product)}</Td>
-										<Td num>{product && formatNumber(Number(product.weight_kg))}</Td>
-										<Td num>{product && formatNumber(volumeM3(product, Number(row.quantity) || 0), 2)}</Td>
 										<Td num strong>
 											{isComplete(row) && <Pair sum={sumByProduct.get(row.product)?.goods_sum} />}
+										</Td>
+										<Td num>
+											{product && (
+												<>
+													{formatNumber(volumeM3(product, Number(row.quantity) || 0), 2)}
+													<small className='block text-[11px]'>
+														{formatNumber(Number(product.weight_kg) * (Number(row.quantity) || 0), 1)} kg
+													</small>
+												</>
+											)}
 										</Td>
 										<Td>{product && (product.warehouse_name || "Bog'lanmagan")}</Td>
 										<Td>
@@ -443,13 +550,19 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 								);
 							})}
 							<TableRow className={TOTAL_ROW_CLASS}>
-								<Td colSpan={2}>Jami</Td>
+								<Td colSpan={3}>Jami</Td>
 								<Td num>{formatCount(rows.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0))}</Td>
-								<Td colSpan={3} />
-								<Td num>{calculated && formatNumber(calculated.weight_kg, 1)}</Td>
-								<Td num>{calculated && formatNumber(calculated.volume_m3, 2)}</Td>
+								<Td colSpan={4} />
 								<Td num>
 									<Pair sum={calculated?.goods_sum} />
+								</Td>
+								<Td num>
+									{calculated && (
+										<>
+											{formatNumber(calculated.volume_m3, 2)}
+											<small className='block text-[11px]'>{formatNumber(calculated.weight_kg, 1)} kg</small>
+										</>
+									)}
 								</Td>
 								<Td colSpan={2} />
 							</TableRow>
@@ -460,13 +573,16 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 
 			<div className='grid items-start gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(300px,1fr)]'>
 				<Panel title='Xarajatlar'>
-					<ExpenseFields value={expenses} onChange={setExpenses} rate={rate} />
+					<p className='text-xs'>
+						Xarajatlar hozir yozilmaydi. Ular {isDirect ? "O'zbekistonda" : 'logistika skladida'} sanab qabul qilishda yoziladi.
+					</p>
 				</Panel>
 				<CalculationPanel
 					query={calculateQuery}
 					stale={calculation.isWaiting || calculateQuery.isFetching}
 					formError={(attempted && validate()) || saveError}
 					disabled={!canWrite}
+					goodsLabel='Tovar'
 					submitLabel={cargo ? 'Saqlash' : "Yukni jo'natish"}
 					submitting={saveMutation.isPending}
 					onSubmit={handleSubmit}

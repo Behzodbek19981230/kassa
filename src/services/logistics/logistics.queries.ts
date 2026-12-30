@@ -5,6 +5,7 @@ import type {
 	CargoListParams,
 	CargoPayload,
 	CountPayload,
+	CountPreviewPayload,
 	EntryListParams,
 	ExpensePayload,
 	LogisticsDebtListParams,
@@ -162,11 +163,12 @@ export function useTripCalculateQuery(payload: TripCalculatePayload | null) {
 }
 
 /** Costs the products would get if this count were confirmed; pass null until every row is counted. */
-export function useTripCountPreviewQuery(id: number, items: CountPayload['items'] | null) {
+export function useTripCountPreviewQuery(id: number, payload: CountPreviewPayload | null) {
 	return useQuery({
-		queryKey: [KEY, 'trip', 'preview', id, items],
-		queryFn: () => logisticsService.previewTripCount(id, items as CountPayload['items']),
-		enabled: items !== null,
+		queryKey: [KEY, 'trip', 'preview', id, payload],
+		queryFn: () => logisticsService.previewTripCount(id, payload as CountPreviewPayload),
+		enabled: payload !== null,
+		placeholderData: (prev) => (payload ? prev : undefined),
 		retry: false,
 	});
 }

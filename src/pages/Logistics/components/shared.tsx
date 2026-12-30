@@ -148,6 +148,12 @@ export function Pair({ sum, negative }: { sum?: MoneyPair | null; negative?: boo
 	return sum ? <Money yuan={sum.yuan} dollar={sum.dollar} negative={negative} /> : null;
 }
 
+/** Expenses of a document in a list. `emptyText` stands for a zero while they can't have been typed yet. */
+export function ListExpense({ yuan, dollar, emptyText }: { yuan?: string; dollar?: string; emptyText?: string }) {
+	if (emptyText && !Number(yuan)) return <small className='text-[11px] text-ca-text'>{emptyText}</small>;
+	return <Money yuan={yuan} dollar={dollar} />;
+}
+
 /** Whether to draw a money column: the backend leaves the field out for roles that may not see prices. */
 export function hasField<T extends object>(rows: T[], key: keyof T, whenEmpty: boolean) {
 	return rows.length > 0 ? rows.some((row) => row[key] !== undefined) : whenEmpty;

@@ -18,7 +18,7 @@ export default function LogisticsHistoryPage() {
 					className='flex-1'
 					onClick={() => isTrips && setSearchParams({})}
 				>
-					Xitoydan → Logistika skladga
+					Chet eldan → Logistika skladga
 				</Button>
 				<Button
 					type='button'

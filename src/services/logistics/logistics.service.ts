@@ -8,6 +8,7 @@ import type {
 	CargoListParams,
 	CargoPayload,
 	CountPayload,
+	CountPreviewPayload,
 	CountPreviewProduct,
 	CountResponse,
 	EntryListParams,
@@ -126,8 +127,8 @@ export const logisticsService = {
 	updateTrip: (id: number, payload: TripPayload) => put<TripDetail>(`trip/${id}`, payload),
 	deleteTrip: (id: number) => remove(`trip/${id}`),
 	calculateTrip: (payload: TripCalculatePayload) => post<TripCalculateResponse>('trip/calculate', payload),
-	previewTripCount: (id: number, items: CountPayload['items']) =>
-		post<{ products: CountPreviewProduct[] }>(`trip/${id}/count/preview`, { items }),
+	previewTripCount: (id: number, payload: CountPreviewPayload) =>
+		post<{ products: CountPreviewProduct[] }>(`trip/${id}/count/preview`, payload),
 	countTrip: (id: number, payload: CountPayload) => post<CountResponse<TripDetail>>(`trip/${id}/count`, payload),
 	addTripExpense: (id: number, payload: ExpensePayload) => post<unknown>(`trip/${id}/expense`, payload),
 

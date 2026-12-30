@@ -25,6 +25,7 @@ interface ExpenseModalProps {
 	kind: LogisticsDocumentKind;
 	id: number;
 	number: string;
+	/** Today's, dollars per 1 yuan. */
 	rate: number;
 	onClose: () => void;
 }
@@ -34,7 +35,7 @@ export default function ExpenseModal({ kind, id, number, rate, onClose }: Expens
 	const { notify } = useNotification();
 	const mutation = useAddExpenseMutation(kind);
 	const [requestKey] = useState(generateId);
-	const [expenseKind, setExpenseKind] = useState<ExpensePayload['kind']>('customs');
+	const [expenseKind, setExpenseKind] = useState<ExpensePayload['kind']>('transport');
 	const [company, setCompany] = useState('');
 	const [amount, setAmount] = useState(EMPTY_AMOUNT);
 	const [note, setNote] = useState('');
@@ -45,6 +46,7 @@ export default function ExpenseModal({ kind, id, number, rate, onClose }: Expens
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
 		if (companyRequired && !company) return setFormError('Kimga ekanini tanlang');
+		if (expenseKind === 'other' && !note.trim()) return setFormError('Xarajat nomini kiriting');
 		if (amountNumber(amount) <= 0) return setFormError('Narxini kiriting');
 		setFormError('');
 		try {
@@ -96,7 +98,12 @@ export default function ExpenseModal({ kind, id, number, rate, onClose }: Expens
 							<div className='sm:col-span-2'>
 								<DualAmountField label='Narxi' required amount={amount} onChange={setAmount} rate={rate} />
 							</div>
-							<FormField label='Izoh' horizontal={false} className='mb-0 sm:col-span-2'>
+							<FormField
+								label={expenseKind === 'other' ? 'Xarajat nomi' : 'Izoh'}
+								required={expenseKind === 'other'}
+								horizontal={false}
+								className='mb-0 sm:col-span-2'
+							>
 								<Input value={note} onChange={(e) => setNote(e.target.value)} />
 							</FormField>
 						</div>

@@ -7,7 +7,7 @@ import { usePermissions } from '@/lib/permissions';
 import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
 import RouteFilters from '@/pages/Logistics/components/RouteFilters';
 import { Difference } from '@/pages/Logistics/components/Difference';
-import { Filter, Filters, hasField, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
+import { Filter, Filters, hasField, ListExpense, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
 import HeaderActions from '@/pages/Logistics/HistoryPage/HeaderActions';
 import { formatCount } from '@/pages/Logistics/money';
 import { FILTER_FIELD_CLASS, TRIP_STATES, TRIP_STATE_OPTIONS } from '@/pages/Logistics/options';
@@ -114,7 +114,11 @@ export default function TripTab() {
 											<Money yuan={trip.goods_yuan} dollar={trip.goods_dollar} />
 										</Td>
 										<Td num>
-											<Money yuan={trip.expense_yuan} dollar={trip.expense_dollar} />
+											<ListExpense
+												yuan={trip.expense_yuan}
+												dollar={trip.expense_dollar}
+												emptyText={trip.state === 'road' ? 'Qabulda yoziladi' : undefined}
+											/>
 										</Td>
 										<Td num strong>
 											<Money yuan={trip.total_yuan} dollar={trip.total_dollar} />

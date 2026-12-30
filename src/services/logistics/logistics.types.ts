@@ -111,6 +111,7 @@ export interface DocumentExpense {
 }
 
 export interface UnitCosts {
+	/** On a trip this includes the expenses of the first leg. */
 	goods: MoneyPair;
 	transport: MoneyPair;
 	customs: MoneyPair;
@@ -184,25 +185,20 @@ export interface CargoListParams extends ListParams {
 	date_to?: string;
 }
 
-/** Only the currency the user typed is sent; the backend converts the other one. */
-export interface ExpensePayloadFields {
-	transport_company?: number | null;
-	transport_yuan?: string;
-	transport_dollar?: string;
-	customs_company?: number | null;
-	customs_yuan?: string;
-	customs_dollar?: string;
-	extra_percent?: string | null;
-}
-
 export interface CargoItemPayload {
 	product: number;
+	/** Boxes. */
 	quantity: number;
+	/** Price of one box. Only the currency the user typed is sent; the backend converts the other one. */
 	price_yuan?: string;
 	price_dollar?: string;
 }
 
-export interface CargoPayload extends ExpensePayloadFields {
+/**
+ * Expenses are typed when the cargo is counted. None of their old fields may be sent here, not even as null: without
+ * them a PUT keeps the expenses an old document already has.
+ */
+export interface CargoPayload {
 	request_key?: string;
 	date: string;
 	country: number;
@@ -212,10 +208,11 @@ export interface CargoPayload extends ExpensePayloadFields {
 	driver_phone?: string;
 	truck_number: string;
 	note: string;
+	transport_company: number;
 	items: CargoItemPayload[];
 }
 
-export interface CargoCalculatePayload extends ExpensePayloadFields {
+export interface CargoCalculatePayload {
 	/** Set while editing: the totals then use the document's own rate. */
 	cargo?: number;
 	consignor: number;
@@ -258,9 +255,32 @@ export interface ExpensePayload {
 
 // ---------- Counting ----------
 
-export interface CountPayload {
+export interface CountExpensePayload {
+	kind: Exclude<ExpenseKind, 'extra'>;
+	/** Required for transport and customs. An "other" expense without it is internal: nobody is owed. */
+	logistics_company?: number;
+	/** Required for "other": the name of the expense. */
+	note?: string;
+	amount_yuan?: string;
+	amount_dollar?: string;
+}
+
+/** Sent by Super Admin only; anyone else gets a 403 for them. */
+interface CountExpenseFields {
+	/** The whole list: it replaces the saved one. */
+	expenses?: CountExpensePayload[];
+	/** Trips only. */
+	extra_percent?: string;
+	/** Must be true when `expenses` has no transport. */
+	no_transport?: boolean;
+}
+
+export interface CountPreviewPayload extends CountExpenseFields {
 	/** `id` is the row of the cargo / trip. Every row must be sent. */
 	items: { id: number; counted: number }[];
+}
+
+export interface CountPayload extends CountPreviewPayload {
 	recount?: boolean;
 	shortage_payer?: ShortagePayer;
 }
@@ -345,7 +365,8 @@ export interface TripItemPayload {
 	quantity: number;
 }
 
-export interface TripPayload extends ExpensePayloadFields {
+/** Like a cargo's, a trip's expenses are typed when it is counted. */
+export interface TripPayload {
 	request_key?: string;
 	date: string;
 	logistics_warehouse: number;
@@ -353,10 +374,11 @@ export interface TripPayload extends ExpensePayloadFields {
 	truck_number: string;
 	driver_phone: string;
 	note: string;
+	transport_company: number;
 	items: TripItemPayload[];
 }
 
-export interface TripCalculatePayload extends ExpensePayloadFields {
+export interface TripCalculatePayload {
 	/** Set while editing; otherwise the trip's own goods count as missing from the stock. */
 	trip?: number;
 	logistics_warehouse: number;

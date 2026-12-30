@@ -34,7 +34,7 @@ export default function CargoDetailPage() {
 	const id = Number(useParams().id);
 	const navigate = useNavigate();
 	const { notify } = useNotification();
-	const { canWrite } = useCurrentCompany();
+	const { canWrite, yuanExchangeRate } = useCurrentCompany();
 	const { canManageLogistics, isSuperAdmin } = usePermissions();
 	const canManage = canManageLogistics && canWrite;
 	const query = useCargoQuery(id);
@@ -261,7 +261,7 @@ export default function CargoDetailPage() {
 					kind='cargo'
 					id={id}
 					number={cargo.number}
-					rate={toDollarPerYuan(cargo.rate)}
+					rate={toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? cargo.rate)}
 					onClose={() => setIsAddingExpense(false)}
 				/>
 			)}

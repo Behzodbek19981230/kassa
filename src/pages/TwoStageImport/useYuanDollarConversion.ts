@@ -1,4 +1,5 @@
 import { useCurrentCompany } from '@/lib/company';
+import { toYuanPerDollar } from '@/pages/Logistics/money';
 
 function convert(value: string, factor: number): string | null {
 	if (!factor || !Number.isFinite(factor)) return null;
@@ -15,7 +16,7 @@ function convert(value: string, factor: number): string | null {
  */
 export function useYuanDollarConversion() {
 	const { yuanExchangeRate } = useCurrentCompany();
-	const yuanPerDollar = Number(yuanExchangeRate?.dollar_per_yuan ?? 0);
+	const yuanPerDollar = toYuanPerDollar(yuanExchangeRate?.dollar_per_yuan);
 
 	return {
 		yuanToDollar: (yuan: string) => convert(yuan, yuanPerDollar ? 1 / yuanPerDollar : 0),

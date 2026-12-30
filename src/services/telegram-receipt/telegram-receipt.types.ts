@@ -215,6 +215,8 @@ export type TelegramReceiptSkipReason =
   | 'not_connected'
   | 'in_progress'
   | 'waiting'
+  /** It, or one before it in the client's queue, needs an Admin's approval first (see `blocked_by`). */
+  | 'not_approved'
   | 'already_sent'
   | 'not_found'
   | 'too_old'
@@ -224,6 +226,7 @@ export const SKIP_REASON_LABELS: Record<TelegramReceiptSkipReason, string> = {
   not_connected: 'botga ulanmagan',
   in_progress: 'navbatda turibdi',
   waiting: 'kutmoqda (faqat Admin yubora oladi)',
+  not_approved: 'avval tasdiqlanishi kerak',
   already_sent: 'oldin yuborilgan',
   not_found: 'topilmadi',
   too_old: "48 soatdan o'tgan",
@@ -232,7 +235,8 @@ export const SKIP_REASON_LABELS: Record<TelegramReceiptSkipReason, string> = {
 
 export interface TelegramReceiptJobResponse {
   job: TelegramReceiptJob
-  skipped: (TelegramReceiptRef & { reason: TelegramReceiptSkipReason })[]
+  /** `blocked_by`: the unapproved debt payment or vozvrat, for `not_approved`. */
+  skipped: (TelegramReceiptRef & { reason: TelegramReceiptSkipReason; blocked_by?: TelegramReceiptRef | null })[]
 }
 
 /** A receipt's own state inside a job. `unknown`: no answer from Telegram, needs checking. */

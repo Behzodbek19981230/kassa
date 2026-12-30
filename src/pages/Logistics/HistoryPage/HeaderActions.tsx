@@ -12,7 +12,7 @@ interface HeaderActionsProps {
 }
 
 const KINDS = {
-	cargo: { file: 'logistika-yuklar', createPath: '/logistics/history/cargos/create', createLabel: 'Xitoydan yuk chiqarish' },
+	cargo: { file: 'logistika-yuklar', createPath: '/logistics/history/cargos/create', createLabel: 'Chet eldan yuk chiqarish' },
 	trip: {
 		file: 'logistika-reyslar',
 		createPath: '/logistics/history/trips/create',

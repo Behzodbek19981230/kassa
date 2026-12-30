@@ -21,7 +21,16 @@ import LinkProductModal from '@/pages/Logistics/components/LinkProductModal';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import { Filter, FormError, InfoGrid, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
 import CostPreview from '@/pages/Logistics/CountPage/CostPreview';
-import { formatCount } from '@/pages/Logistics/money';
+import ExpensesEditor from '@/pages/Logistics/CountPage/ExpensesEditor';
+import {
+	type ExpenseRow,
+	expenseRowError,
+	hasTransport,
+	percentError,
+	type Sum,
+	toExpensesPayload,
+} from '@/pages/Logistics/CountPage/expenseRows';
+import { formatCount, toDollarPerYuan } from '@/pages/Logistics/money';
 import { PAYER_OPTIONS } from '@/pages/Logistics/options';
 import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { useLeaveTo } from '@/pages/Logistics/useGoBack';
@@ -58,6 +67,13 @@ export interface CountDocument {
 	date: string;
 	info: [label: string, value: ReactNode][];
 	items: CountItem[];
+	/** What the expense form starts with. */
+	expenses: ExpenseRow[];
+	/** null: a cargo, which has no extra percent. */
+	extraPercent: string | null;
+	goodsLabel: string;
+	/** Money of the goods, for the quantities being counted. */
+	goodsOf: (quantityOf: (id: number) => number) => Sum;
 }
 
 const RECOUNT_MESSAGE = 'Avvalgi sanashda farq chiqqan, qayta sanang.';
@@ -66,7 +82,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 	const { kind, id, items, listPath, detailPath } = document;
 	const leaveTo = useLeaveTo();
 	const { notify } = useNotification();
-	const { canWrite } = useCurrentCompany();
+	const { canWrite, yuanExchangeRate } = useCurrentCompany();
 	const { canManageLogistics, canEditLogisticsProducts } = usePermissions();
 	const mutation = useCountMutation(kind);
 	const [counts, setCounts] = useState<Record<number, string>>({});
@@ -75,6 +91,9 @@ export default function CountForm({ document }: { document: CountDocument }) {
 	const [recountMessage, setRecountMessage] = useState(document.recountRequired ? RECOUNT_MESSAGE : '');
 	const [linking, setLinking] = useState<CountItem | null>(null);
 	const [formError, setFormError] = useState('');
+	const [expenses, setExpenses] = useState(document.expenses);
+	const [percent, setPercent] = useState(document.extraPercent);
+	const [noTransport, setNoTransport] = useState(false);
 
 	const isFilled = (item: CountItem) => (counts[item.id] ?? '') !== '';
 	const difference = (item: CountItem) => (isFilled(item) ? Number(counts[item.id]) - Number(item.quantity) : null);
@@ -85,8 +104,21 @@ export default function CountForm({ document }: { document: CountDocument }) {
 	const isReady = allFilled && !excess;
 	const payload = items.map((item) => ({ id: item.id, counted: Number(counts[item.id] || 0) }));
 
+	// Expenses are Super Admin's: from anyone else the backend refuses these fields, and accepts the count without them.
+	const showExpenses = canManageLogistics && canWrite;
+	const expensesError = showExpenses
+		? (expenses.map(expenseRowError).find(Boolean) ?? '') || percentError(percent ?? '')
+		: '';
+	const expenseFields = showExpenses && {
+		expenses: toExpensesPayload(expenses),
+		...(percent !== null && { extra_percent: String(Number(percent) || 0) }),
+		no_transport: !hasTransport(expenses),
+	};
+
 	const showPreview = kind === 'trip' && canManageLogistics;
-	const preview = useDebouncedPayload(showPreview && isReady && !unlinked ? payload : null);
+	const preview = useDebouncedPayload(
+		showPreview && isReady && !unlinked && !expensesError ? { items: payload, ...expenseFields } : null,
+	);
 
 	const showPayer = document.hasPayer && canManageLogistics && items.some((item) => (difference(item) ?? 0) < 0);
 	const totalDifference = allFilled ? items.reduce((sum, item) => sum + (difference(item) ?? 0), 0) : null;
@@ -99,12 +131,17 @@ export default function CountForm({ document }: { document: CountDocument }) {
 		if (!allFilled) return setFormError('Hamma kod sanalishi kerak');
 		if (excess) return setFormError(`${excess.code}: eng ko'pi ${formatCount(excess.max)} ta, ortig'i hujjatda yo'q`);
 		if (unlinked) return setFormError(`${unlinked.code}: avval bizdagi tovarga bog'lang`);
+		if (expensesError) return setFormError(`Xarajatlar: ${expensesError}`);
+		if (showExpenses && !hasTransport(expenses) && !noTransport) {
+			return setFormError("Transport summasini yozing yoki \"Transport puli yo'q\"ni belgilang");
+		}
 		setFormError('');
 		try {
 			const result = await mutation.mutateAsync({
 				id,
 				payload: {
 					items: payload,
+					...expenseFields,
 					...(recountMessage && { recount: true }),
 					...(showPayer && { shortage_payer: payer }),
 				},
@@ -147,7 +184,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 				</div>
 			)}
 
-			<Panel title='Tovarlar'>
+			<Panel title={showExpenses ? '1. Tovarni sanash' : 'Tovarlar'}>
 				<div className='overflow-x-auto'>
 					<FixedTable widths={COLUMN_WIDTHS}>
 						<TableHeader>
@@ -218,7 +255,33 @@ export default function CountForm({ document }: { document: CountDocument }) {
 				)}
 			</Panel>
 
-			{showPreview && <CostPreview tripId={id} items={preview.payload} stale={preview.isWaiting} />}
+			{showExpenses && (
+				<ExpensesEditor
+					title='2. Xarajatlar'
+					rows={expenses}
+					onChange={(rows) => {
+						setExpenses(rows);
+						setFormError('');
+					}}
+					percent={percent}
+					onPercentChange={setPercent}
+					noTransport={noTransport}
+					onNoTransportChange={(checked) => {
+						setNoTransport(checked);
+						setFormError('');
+					}}
+					rate={toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan)}
+					goodsLabel={document.goodsLabel}
+					goods={document.goodsOf((itemId) => {
+						// Rows not counted yet stand for what was sent.
+						const typed = counts[itemId] ?? '';
+						return Number(typed === '' ? items.find((item) => item.id === itemId)?.quantity : typed) || 0;
+					})}
+					totalLabel={kind === 'cargo' ? 'Skladga kiradi' : 'Jami'}
+				/>
+			)}
+
+			{showPreview && <CostPreview tripId={id} payload={preview.payload} stale={preview.isWaiting} />}
 
 			<FormError message={formError} />
 			<div className='flex justify-end'>

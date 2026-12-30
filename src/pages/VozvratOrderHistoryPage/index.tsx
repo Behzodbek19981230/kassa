@@ -171,18 +171,12 @@ export default function VozvratOrderHistoryPage() {
                header: 'Tasdiqlash',
                size: 130,
                enableColumnFilter: false,
-               cell: ({ row }) => {
-                  if (row.original.confirmation) return <span className='text-ca-green'>Tasdiqlangan</span>;
-                  if (!canWrite) return <span className='text-ca-orange'>Tasdiqlanmagan</span>;
-                  return (
-                     <OpenDialogButton
-                        element={(props) => <Button {...props} />}
-                        elementProps={buttonProps('Tasdiqlash', 'success', 'xs')}
-                        dialog={ConfirmVozvratOrderModal}
-                        dialogProps={{ id: row.original.id }}
-                     />
-                  );
-               },
+               cell: (info) =>
+                  info.getValue() ? (
+                     <span className='text-ca-green'>Tasdiqlangan</span>
+                  ) : (
+                     <span className='text-ca-orange'>Tasdiqlanmagan</span>
+                  ),
             }),
          ]
          : []),
@@ -250,6 +244,19 @@ export default function VozvratOrderHistoryPage() {
             else if (receipt?.state === 'sent') sendLabel = 'Telegramga qayta yuborish';
             return (
                <div className='flex justify-end gap-1'>
+                  {!row.original.confirmation && canConfirmVozvrat && canWrite && (
+                     <Tooltip content='Tasdiqlash'>
+                        <OpenDialogButton
+                           element={(props) => <Button {...props} />}
+                           elementProps={{
+                              ...buttonProps(<FaCheck />, 'success', 'icon'),
+                              'aria-label': 'Tasdiqlash',
+                           }}
+                           dialog={ConfirmVozvratOrderModal}
+                           dialogProps={{ id: row.original.id }}
+                        />
+                     </Tooltip>
+                  )}
                   {receipt && canWrite && (
                      <Tooltip content={receipt.can_send ? sendLabel : receipt.cannot_send_reason || receipt.waiting_reason || 'Chek navbatda'}>
                         <Button

@@ -21,15 +21,15 @@ import { formatNumber } from '@/lib/number';
 import { generateId } from '@/lib/utils';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import CalculationPanel from '@/pages/Logistics/components/CalculationPanel';
-import ExpenseFields, {
-	EMPTY_EXPENSES,
-	expenseError,
-	expensePayload,
-	savedExpenses,
-} from '@/pages/Logistics/components/ExpenseFields';
 import { Pair, TableStatus, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
 import { formatCount, formatSize, formatYuanRate, toDollarPerYuan, volumeM3 } from '@/pages/Logistics/money';
-import { createActiveWarehouseLoader, loadCompanyWithWarehouseOptions, loadTypeSkladOptions } from '@/pages/Logistics/options';
+import {
+	createActiveWarehouseLoader,
+	loadActiveCompanyOptions,
+	loadCompanyWithWarehouseOptions,
+	loadTypeSkladOptions,
+	withSavedOption,
+} from '@/pages/Logistics/options';
 import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { TRIP_LIST_PATH, useLeaveTo } from '@/pages/Logistics/useGoBack';
 import { useLogisticsWarehouseQuery } from '@/services/logistics-warehouse/logistics-warehouse.queries';
@@ -76,12 +76,7 @@ function buildRows(stock: LogisticsStockItem[], trip?: TripDetail): Row[] {
 	return [...soldOut, ...rows];
 }
 
-interface TripFormProps {
-	trip?: TripDetail;
-	customsCompanyId?: number | null;
-}
-
-export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
+export default function TripForm({ trip }: { trip?: TripDetail }) {
 	const leaveTo = useLeaveTo();
 	const { notify } = useNotification();
 	const { canWrite, yuanExchangeRate } = useCurrentCompany();
@@ -99,6 +94,8 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 		typeSklad: String(trip?.type_sklad ?? ''),
 		typeSkladName: trip?.type_sklad_name ?? '',
 		date: trip?.date ?? todayTashkent(),
+		transport: String(trip?.transport_company ?? ''),
+		transportName: trip?.transport_company_name ?? '',
 		truckNumber: trip?.truck_number ?? '',
 		driverPhone: trip?.driver_phone ?? '',
 		note: trip?.note ?? '',
@@ -106,11 +103,6 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 	const [quantities, setQuantities] = useState<Record<number, string>>(() =>
 		Object.fromEntries((trip?.items ?? []).map((item) => [item.cargo_item, String(Number(item.quantity))])),
 	);
-	const [expenses, setExpenses] = useState(() => {
-		if (!trip) return EMPTY_EXPENSES;
-		const saved = savedExpenses(trip);
-		return customsCompanyId ? { ...saved, customsCompany: String(customsCompanyId) } : saved;
-	});
 	const [search, setSearch] = useState('');
 	/** From here on the first thing still missing is shown, and goes away as it is filled in. */
 	const [attempted, setAttempted] = useState(false);
@@ -128,6 +120,11 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 		[company],
 	);
 
+	// The saved company stays in the list even if it has been deleted since.
+	const [loadTransport] = useState(() =>
+		withSavedOption(loadActiveCompanyOptions, { value: values.transport, label: values.transportName }),
+	);
+
 	const stockQuery = useWarehouseStockQuery(warehouseId);
 	const rows = useMemo(() => buildRows(stockQuery.data ?? [], trip), [stockQuery.data, trip]);
 	const term = search.trim().toLowerCase();
@@ -139,7 +136,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 
 	const calculation = useDebouncedPayload(
 		warehouseId !== undefined && items.length > 0 && !excess
-			? { ...(trip && { trip: trip.id }), logistics_warehouse: warehouseId, items, ...expensePayload(expenses) }
+			? { ...(trip && { trip: trip.id }), logistics_warehouse: warehouseId, items }
 			: null,
 	);
 	const calculateQuery = useTripCalculateQuery(calculation.payload);
@@ -153,10 +150,11 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 		if (!warehouseId) return 'Qaysi logistika skladidan chiqishini tanlang';
 		if (!values.typeSklad) return 'Bizning skladni tanlang';
 		if (!values.date) return 'Sanani tanlang';
+		if (!values.transport) return 'Transport firmasini tanlang';
 		if (!values.truckNumber.trim()) return 'Fura raqamini kiriting';
 		if (items.length === 0) return "Jo'natiladigan sonini kiriting";
 		if (excess) return `${excess.code}: skladda faqat ${formatCount(excess.max)} ta bor`;
-		return expenseError(expenses);
+		return '';
 	}
 
 	async function handleSubmit() {
@@ -174,8 +172,8 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 					truck_number: values.truckNumber.trim(),
 					driver_phone: values.driverPhone.trim(),
 					note: values.note.trim(),
+					transport_company: Number(values.transport),
 					items,
-					...expensePayload(expenses),
 				},
 			});
 			notify({ title: trip ? `Reys saqlandi: ${saved.number}` : `Reys ${saved.number} jo'natildi` });
@@ -228,6 +226,14 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 					</FormField>
 					<FormField label='Sana' required horizontal={false} className='mb-0'>
 						<DatePicker value={values.date} onChange={(date) => set({ date })} />
+					</FormField>
+					<FormField label='Transport firmasi' required horizontal={false} className='mb-0'>
+						<Combobox
+							value={values.transport}
+							selectedLabel={values.transportName}
+							onChange={(transport, option) => set({ transport, transportName: option?.label ?? '' })}
+							loadOptions={loadTransport}
+						/>
 					</FormField>
 					<FormField label='Fura raqami' required htmlFor='trip-truck' horizontal={false} className='mb-0'>
 						<Input id='trip-truck' value={values.truckNumber} onChange={(e) => set({ truckNumber: e.target.value })} />
@@ -365,13 +371,16 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 
 			<div className='grid items-start gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(300px,1fr)]'>
 				<Panel title='Xarajatlar'>
-					<ExpenseFields value={expenses} onChange={setExpenses} rate={rate} />
+					<p className='text-xs'>
+						Xarajatlar hozir yozilmaydi. Ular va qo'shimcha foiz O'zbekistonda sanab qabul qilishda yoziladi, asl narx o'shanda chiqadi.
+					</p>
 				</Panel>
 				<CalculationPanel
 					query={calculateQuery}
 					stale={calculation.isWaiting || calculateQuery.isFetching}
 					formError={(attempted && validate()) || saveError}
 					disabled={!canWrite}
+					goodsLabel="Tovar (1-yo'l xarajati bilan)"
 					submitLabel={trip ? 'Saqlash' : "Yukni jo'natish"}
 					submitting={saveMutation.isPending}
 					onSubmit={handleSubmit}

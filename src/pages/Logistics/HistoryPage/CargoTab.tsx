@@ -6,7 +6,7 @@ import { formatDate } from '@/lib/date';
 import { usePermissions } from '@/lib/permissions';
 import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
 import RouteFilters from '@/pages/Logistics/components/RouteFilters';
-import { Filter, Filters, hasField, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
+import { Filter, Filters, hasField, ListExpense, Money, Pager, StateBadge, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
 import HeaderActions from '@/pages/Logistics/HistoryPage/HeaderActions';
 import { formatCount } from '@/pages/Logistics/money';
 import { CARGO_STATES, CARGO_STATE_OPTIONS, FILTER_FIELD_CLASS } from '@/pages/Logistics/options';
@@ -20,6 +20,7 @@ export default function CargoTab() {
 	const { isSuperAdmin } = usePermissions();
 	const list = useListParams();
 	const route = { company: list.get('company'), warehouse: list.get('warehouse') };
+	const country = list.get('country');
 	const consignor = list.get('consignor');
 	const state = list.get('state');
 	const search = list.get('search');
@@ -29,6 +30,7 @@ export default function CargoTab() {
 	const filters = {
 		logistics_company: toId(route.company),
 		logistics_warehouse: toId(route.warehouse),
+		country: toId(country),
 		consignor: toId(consignor),
 		state: (state as CargoState) || undefined,
 		search: search || undefined,
@@ -43,6 +45,9 @@ export default function CargoTab() {
 		<>
 			<HeaderActions kind='cargo' filters={filters} />
 			<Filters>
+				<Filter label='Qaysi davlatdan'>
+					<FilterCombobox source='country' value={country} onChange={(value) => list.set({ country: value })} />
+				</Filter>
 				<RouteFilters value={route} onChange={(value) => list.set({ ...value })} />
 				<Filter label="Jo'natuvchi">
 					<FilterCombobox source='consignor' value={consignor} onChange={(value) => list.set({ consignor: value })} />
@@ -116,7 +121,12 @@ export default function CargoTab() {
 											<Money yuan={cargo.goods_yuan} dollar={cargo.goods_dollar} />
 										</Td>
 										<Td num>
-											<Money yuan={cargo.expense_yuan} dollar={cargo.expense_dollar} />
+											<ListExpense
+												yuan={cargo.expense_yuan}
+												dollar={cargo.expense_dollar}
+												// Goods going straight to Uzbekistan are received, with their expenses, on the trip.
+												emptyText={cargo.trip ? 'Reysda' : cargo.counted_at ? undefined : 'Qabulda yoziladi'}
+											/>
 										</Td>
 										<Td num strong>
 											<Money yuan={cargo.total_yuan} dollar={cargo.total_dollar} />

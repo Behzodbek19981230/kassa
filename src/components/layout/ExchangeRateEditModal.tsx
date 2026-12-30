@@ -22,6 +22,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
+import { toRatePayload, toYuanPerDollar, YUAN_RATE_DECIMALS } from '@/pages/Logistics/money';
 import { useExchangeRateHistoryListQuery } from '@/services/exchange-rate-history/exchange-rate-history.queries';
 import type { ExchangeRateHistoryUserDetail } from '@/services/exchange-rate-history/exchange-rate-history.types';
 import { useSaveExchangeRateMutation } from '@/services/exchange-rate/exchange-rate.queries';
@@ -33,7 +34,7 @@ export type ExchangeRateCurrency = 'dollar' | 'yuan';
 // The dollar rate is entered in so'm; the yuan rate is entered as how many yuan 1 dollar is worth.
 const CURRENCY_TEXT: Record<ExchangeRateCurrency, { name: string; label: string; unit: string; decimals: number }> = {
 	dollar: { name: 'Dollar', label: 'dollar', unit: "so'm", decimals: 2 },
-	yuan: { name: 'Yuan', label: 'yuan', unit: '¥', decimals: 2 },
+	yuan: { name: 'Yuan', label: 'yuan', unit: '¥', decimals: YUAN_RATE_DECIMALS },
 };
 
 interface ExchangeRateEditModalProps {
@@ -43,6 +44,7 @@ interface ExchangeRateEditModalProps {
 	currency: ExchangeRateCurrency;
 	/** Current rate record for `currency`, or null if none exists yet (save will create one). */
 	rateId?: number;
+	/** As it is typed: so'm per 1 dollar, or yuan per 1 dollar. */
 	rateValue?: string | number;
 }
 
@@ -109,9 +111,8 @@ export default function ExchangeRateEditModal({
 					created_time: item.created_time,
 					user: item.created_by_detail,
 					action: item.old_value == null ? ('CREATE' as const) : ('UPDATE' as const),
-					// Decimal strings like "0.16000000" — Number() drops the trailing zeros.
-					old_value: item.old_value == null ? null : Number(item.old_value),
-					new_value: item.new_value == null ? null : Number(item.new_value),
+					old_value: item.old_value == null ? null : toYuanPerDollar(item.old_value),
+					new_value: item.new_value == null ? null : toYuanPerDollar(item.new_value),
 				}));
 
 	const resetAndClose = (next: boolean) => {
@@ -124,6 +125,11 @@ export default function ExchangeRateEditModal({
 			setError(`${text.name} kursini kiriting`);
 			return;
 		}
+		// The API takes dollars per 1 yuan and refuses 1 and more.
+		if (currency === 'yuan' && !(Number(rate) > 1)) {
+			setError("1 dollar 1 yuandan ko'p bo'lishi kerak");
+			return;
+		}
 		setError('');
 		try {
 			if (currency === 'dollar') {
@@ -134,7 +140,7 @@ export default function ExchangeRateEditModal({
 			} else {
 				await saveYuanMutation.mutateAsync({
 					id: rateId,
-					payload: { dollar_per_yuan: rate, status: true, company: companyId },
+					payload: { dollar_per_yuan: toRatePayload(rate), status: true, company: companyId },
 				});
 			}
 			notify({ title: `${text.name} kursi yangilandi` });

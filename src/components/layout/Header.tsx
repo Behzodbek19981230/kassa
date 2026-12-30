@@ -25,6 +25,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { sidebarMenu } from '@/data/sidebarMenu';
 import { logout } from '@/lib/session';
 import { useCurrentCompany } from '@/lib/company';
+import { formatYuanRate, toYuanPerDollar } from '@/pages/Logistics/money';
 import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/theme';
@@ -279,7 +280,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                               <FaYenSign />
                               <span className='tabular-nums'>
                                  {yuanExchangeRate
-                                    ? `1 $ = ${Number(yuanExchangeRate.dollar_per_yuan).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ¥`
+                                    ? formatYuanRate(yuanExchangeRate.dollar_per_yuan)
                                     : '...'}
                               </span>
                               {!isYuanExchangeRateSet && <FaExclamationTriangle className='animate-pulse' />}
@@ -598,7 +599,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                      companyId={companyId}
                      currency='yuan'
                      rateId={yuanExchangeRate?.id}
-                     rateValue={yuanExchangeRate?.dollar_per_yuan}
+                     rateValue={toYuanPerDollar(yuanExchangeRate?.dollar_per_yuan) || undefined}
                   />
                )}
             </>

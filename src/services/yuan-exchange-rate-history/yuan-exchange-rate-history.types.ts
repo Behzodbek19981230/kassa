@@ -11,7 +11,7 @@ export interface YuanExchangeRateHistoryItem {
 	updated_by_detail: ExchangeRateHistoryUserDetail | null;
 	created_time: string;
 	updated_time: string;
-	/** Yuan per 1 dollar, serialized as a decimal string. `old_value` is null for the initial record. */
+	/** Dollars per 1 yuan as a decimal string; old rows may hold yuan per 1 dollar. `old_value` is null for the initial record. */
 	old_value: string | null;
 	new_value: string | null;
 	created_by: number | null;

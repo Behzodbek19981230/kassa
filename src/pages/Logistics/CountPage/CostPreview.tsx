@@ -3,24 +3,24 @@ import { cn } from '@/lib/utils';
 import { Pair, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
 import { formatCount, formatDollar } from '@/pages/Logistics/money';
 import { useTripCountPreviewQuery } from '@/services/logistics/logistics.queries';
-import type { CountPayload } from '@/services/logistics/logistics.types';
+import type { CountPreviewPayload } from '@/services/logistics/logistics.types';
 
 interface CostPreviewProps {
 	tripId: number;
-	/** null until every row is counted. */
-	items: CountPayload['items'] | null;
+	/** null until every row is counted and the expenses are complete. */
+	payload: CountPreviewPayload | null;
 	stale: boolean;
 }
 
 /** "Tasdiqlansa asl narx": what each product would cost after this count. Nothing is saved. */
-export default function CostPreview({ tripId, items, stale }: CostPreviewProps) {
-	const query = useTripCountPreviewQuery(tripId, items);
-	if (!items) return null;
+export default function CostPreview({ tripId, payload, stale }: CostPreviewProps) {
+	const query = useTripCountPreviewQuery(tripId, payload);
+	if (!payload) return null;
 	const products = query.data?.products ?? [];
 
 	return (
 		<Panel title='Tasdiqlansa asl narx'>
-			<div className={cn('overflow-x-auto transition-opacity', stale && 'opacity-50')}>
+			<div className={cn('overflow-x-auto transition-opacity', (stale || query.isFetching) && 'opacity-50')}>
 				<Table>
 					<TableHeader>
 						<TableRow>
