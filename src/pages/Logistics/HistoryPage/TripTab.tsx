@@ -140,13 +140,13 @@ export default function TripTab() {
 										>
 											<FaEye />
 										</Button>
-										{canWrite && trip.state === 'road' && (
+										{canWrite && (trip.state === 'road' || trip.state === 'review') && (
 											<Button
 												type='button'
 												variant='success'
 												size='icon'
-												title='Sanab qabul qilish'
-												aria-label={`${trip.number}: sanab qabul qilish`}
+												title={trip.state === 'road' ? 'Sanab qabul qilish' : 'Qayta sanash'}
+												aria-label={`${trip.number}: ${trip.state === 'road' ? 'sanab qabul qilish' : 'qayta sanash'}`}
 												onClick={() => navigate(`/logistics/history/trips/${trip.id}/count`)}
 											>
 												<FaClipboardCheck />

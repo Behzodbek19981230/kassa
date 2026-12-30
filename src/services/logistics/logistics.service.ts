@@ -1,18 +1,22 @@
 import { apiClient } from '@/services/api/client';
 import type { PaginatedResponse } from '@/services/api/types';
 import type {
+	AdjustmentListParams,
 	CargoCalculatePayload,
 	CargoCalculateResponse,
 	CargoDetail,
 	CargoListItem,
 	CargoListParams,
 	CargoPayload,
+	ConfirmTripPayload,
 	CountPayload,
 	CountPreviewPayload,
 	CountPreviewProduct,
 	CountResponse,
 	EntryListParams,
 	ExpensePayload,
+	ExpenseUpdatePayload,
+	LogisticsAdjustmentResponse,
 	LogisticsCost,
 	LogisticsDebtListParams,
 	LogisticsDebtResponse,
@@ -131,6 +135,15 @@ export const logisticsService = {
 		post<{ products: CountPreviewProduct[] }>(`trip/${id}/count/preview`, payload),
 	countTrip: (id: number, payload: CountPayload) => post<CountResponse<TripDetail>>(`trip/${id}/count`, payload),
 	addTripExpense: (id: number, payload: ExpensePayload) => post<unknown>(`trip/${id}/expense`, payload),
+
+	deleteTripCount: (id: number) => remove(`trip/${id}/count`),
+	confirmTrip: (id: number, payload: ConfirmTripPayload) => post<TripDetail>(`trip/${id}/confirm`, payload),
+	unconfirmTrip: (id: number) => remove(`trip/${id}/confirm`),
+	deleteCargoCount: (id: number) => remove(`cargo/${id}/count`),
+	updateExpense: (id: number, payload: ExpenseUpdatePayload) => patch<unknown>(`expense/${id}`, payload),
+	deleteExpense: (id: number) => remove(`expense/${id}`),
+	deleteResolution: (id: number) => remove(`resolution/${id}`),
+	adjustments: (params?: AdjustmentListParams) => get<LogisticsAdjustmentResponse>('adjustment', params),
 
 	stock: (params?: LogisticsStockListParams) => get<LogisticsStockResponse>('stock', params),
 	allStock: (params: LogisticsStockListParams) => getAll<LogisticsStockItem>('stock', params),

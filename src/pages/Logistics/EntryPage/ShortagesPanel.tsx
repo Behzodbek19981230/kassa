@@ -12,7 +12,7 @@ import { useResolveShortageMutation, useShortageListQuery } from '@/services/log
 import { ENTRIES_PATH, useCameFrom } from '@/pages/Logistics/useGoBack';
 import type { LogisticsShortage, ResolveReason } from '@/services/logistics/logistics.types';
 
-/** What each reason does, shown before it is confirmed: a closed reason can't be undone. */
+/** What each reason does, shown before it is confirmed. */
 const CONSEQUENCES: Record<ResolveReason, string> = {
 	found: "O'z tannarxida skladga kiradi.",
 	undersent: "Logistika skladiga qaytadi, yo'l xarajati kelganiga qo'shiladi.",
@@ -181,7 +181,6 @@ export default function ShortagesPanel({ trip }: { trip?: number }) {
 					<p>
 						<b className='text-ca-heading'>{formatCount(confirming.quantity)} ta.</b> {CONSEQUENCES[confirming.reason]}
 					</p>
-					<p className='mt-2 font-semibold text-ca-red'>Buni keyin bekor qilib bo'lmaydi.</p>
 				</ConfirmModal>
 			)}
 		</Panel>

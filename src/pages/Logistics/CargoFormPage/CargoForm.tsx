@@ -290,7 +290,13 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 					items: rows.map(toItemPayload),
 				},
 			});
-			notify({ title: `Yuk saqlandi: ${saved.number}` });
+			notify({
+				title: `Yuk saqlandi: ${saved.number}`,
+				text:
+					cargo?.trip_state === 'review' && saved.trip_state === 'road'
+						? "Tovar qatorlari o'zgargani uchun reys sanog'i o'chdi, qaytadan sanaladi."
+						: undefined,
+			});
 			leaveTo(`/logistics/history/cargos/${saved.id}`);
 		} catch (err) {
 			setSaveError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));

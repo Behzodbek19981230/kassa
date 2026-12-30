@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Combobox, Panel, Table, TableBody, TableHeader, TableRow, useNotification } from '@/components/ui';
+import { Badge, Button, Combobox, Panel, Table, TableBody, TableHeader, TableRow, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
 import EstimateModal from '@/pages/Logistics/CargoDetailPage/EstimateModal';
+import ConfirmAction from '@/pages/Logistics/components/ConfirmAction';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import ExpenseModal from '@/pages/Logistics/components/ExpenseModal';
@@ -28,6 +29,7 @@ import { formatCount, formatYuanRate, toDollarPerYuan } from '@/pages/Logistics/
 import { CARGO_STATES, PAYER_OPTIONS } from '@/pages/Logistics/options';
 import { CARGO_LIST_PATH, openedFrom } from '@/pages/Logistics/useGoBack';
 import { useCargoQuery, useSetShortagePayerMutation } from '@/services/logistics/logistics.queries';
+import { logisticsService } from '@/services/logistics/logistics.service';
 import type { CargoItem, ShortagePayer } from '@/services/logistics/logistics.types';
 
 export default function CargoDetailPage() {
@@ -46,6 +48,7 @@ export default function CargoDetailPage() {
 	if (!cargo) return <PageStatus query={query} backTo={CARGO_LIST_PATH} />;
 
 	const { items } = cargo;
+	const rate = toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? cargo.rate);
 	const total = (key: 'quantity' | 'stock_quantity' | 'sent_quantity' | 'lost_quantity') =>
 		items.reduce((sum, item) => sum + Number(item[key]), 0);
 	const isCounted = cargo.counted_at !== null;
@@ -74,6 +77,11 @@ export default function CargoDetailPage() {
 				title={
 					<BackTitle fallback={CARGO_LIST_PATH}>
 						Yuk {cargo.number} <StateBadge state={cargo.state} styles={CARGO_STATES} label={cargo.state_display} onHeader />
+						{cargo.trip_state === 'review' && (
+							<Badge variant='primary' className='ml-1.5 px-2.5 py-1 text-xs ring-1 ring-white/80'>
+								Tasdiq kutmoqda
+							</Badge>
+						)}
 					</BackTitle>
 				}
 				actions={
@@ -92,6 +100,33 @@ export default function CargoDetailPage() {
 							>
 								Tahrirlash
 							</Button>
+						)}
+						{canManage && !isAccepted && (
+							<ConfirmAction
+								label="O'chirish"
+								variant='danger'
+								size='sm'
+								heading={`Yukni o'chirish: ${cargo.number}`}
+								confirmLabel="O'chirish"
+								successTitle="Yuk o'chirildi"
+								run={() => logisticsService.deleteCargo(id)}
+								onDone={() => navigate(CARGO_LIST_PATH, { replace: true })}
+							>
+								<p>{cargo.trip ? "Yuk va u bilan ochilgan reys o'chiriladi." : "Yuk butunlay o'chiriladi."}</p>
+							</ConfirmAction>
+						)}
+						{canManage && isCounted && cargo.logistics_warehouse && (
+							<ConfirmAction
+								label='Qabulni bekor qilish'
+								variant='danger'
+								size='sm'
+								heading={`Qabulni bekor qilish: ${cargo.number}`}
+								confirmLabel='Qabulni bekor qilish'
+								successTitle='Qabul bekor qilindi'
+								run={() => logisticsService.deleteCargoCount(id)}
+							>
+								<p>Yuk yana yo'lda bo'ladi, qaytadan sanab qabul qilinadi.</p>
+							</ConfirmAction>
 						)}
 						{canWrite && !isCounted && cargo.logistics_warehouse && (
 							<Button variant='success' size='sm' onClick={() => navigate(`/logistics/history/cargos/${id}/count`, openedFrom(`/logistics/history/cargos/${id}`))}>
@@ -251,7 +286,11 @@ export default function CargoDetailPage() {
 			</Panel>
 
 			{showMoney && cargo.expenses && (
-				<ExpensesTable expenses={cargo.expenses} onAdd={canManage ? () => setIsAddingExpense(true) : undefined} />
+				<ExpensesTable
+					expenses={cargo.expenses}
+					onAdd={canManage ? () => setIsAddingExpense(true) : undefined}
+					manage={canManage ? { isCounted, rate } : undefined}
+				/>
 			)}
 
 			{isEstimating && <EstimateModal cargo={cargo} onClose={() => setIsEstimating(false)} />}
@@ -261,7 +300,7 @@ export default function CargoDetailPage() {
 					kind='cargo'
 					id={id}
 					number={cargo.number}
-					rate={toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? cargo.rate)}
+					rate={rate}
 					onClose={() => setIsAddingExpense(false)}
 				/>
 			)}

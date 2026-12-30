@@ -176,7 +176,13 @@ export default function TripForm({ trip }: { trip?: TripDetail }) {
 					items,
 				},
 			});
-			notify({ title: trip ? `Reys saqlandi: ${saved.number}` : `Reys ${saved.number} jo'natildi` });
+			notify({
+				title: trip ? `Reys saqlandi: ${saved.number}` : `Reys ${saved.number} jo'natildi`,
+				text:
+					trip?.state === 'review' && saved.state === 'road'
+						? "Tovar qatorlari o'zgargani uchun sanoq o'chdi, qaytadan sanaladi."
+						: undefined,
+			});
 			leaveTo(`/logistics/history/trips/${saved.id}`);
 		} catch (err) {
 			setSaveError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));

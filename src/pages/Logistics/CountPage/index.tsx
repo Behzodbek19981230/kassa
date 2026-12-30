@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { PageStatus } from '@/pages/Logistics/components/shared';
 import CountForm, { type CountDocument } from '@/pages/Logistics/CountPage/CountForm';
-import { initialExpenseRows, type Sum } from '@/pages/Logistics/CountPage/expenseRows';
+import { hasTransport, initialExpenseRows, type Sum } from '@/pages/Logistics/CountPage/expenseRows';
 import { useExpenseCompanyIds } from '@/pages/Logistics/useExpenseCompanyIds';
 import { CARGO_LIST_PATH, TRIP_LIST_PATH } from '@/pages/Logistics/useGoBack';
 import { useCargoQuery, useTripQuery } from '@/services/logistics/logistics.queries';
@@ -57,23 +57,35 @@ export function CargoCountPage() {
 /** What the design fills in for a trip that has no percent yet. */
 const DEFAULT_EXTRA_PERCENT = 5;
 
-/** Receiving a trip into our own sklad: what is counted enters the stock at once. */
+/** Counting a trip into our own sklad: the goods enter the stock once Super Admin confirms the count. */
 export function TripCountPage() {
 	const id = Number(useParams().id);
 	const query = useTripQuery(id);
 	const trip = query.data;
-	const companies = useExpenseCompanyIds(trip?.state === 'road' ? trip.expenses : undefined);
+	const companies = useExpenseCompanyIds(
+		trip?.state === 'road' || trip?.state === 'review' ? trip.expenses : undefined,
+	);
 	if (!trip || !query.isFetchedAfterMount || companies.isLoading) return <PageStatus query={query} backTo={TRIP_LIST_PATH} />;
 
 	const savedPercent = Number(trip.expenses?.find((expense) => expense.kind === 'extra')?.percent ?? 0);
+	const isReview = trip.state === 'review';
+	const expenses = initialExpenseRows(trip, companies.ids);
 	const document: CountDocument = {
 		kind: 'trip',
 		id,
-		title: `Sanab qabul qilish: ${trip.number}`,
+		title: `${isReview ? 'Qayta sanash' : 'Sanab qabul qilish'}: ${trip.number}`,
 		listPath: TRIP_LIST_PATH,
 		detailPath: `/logistics/history/trips/${id}`,
-		isCounted: trip.state !== 'road',
+		isCounted: trip.state !== 'road' && !isReview,
 		recountRequired: trip.recount_required,
+		saved:
+			isReview && !trip.recount_required
+				? {
+						counts: Object.fromEntries(trip.items.map((item) => [item.id, String(Number(item.counted_quantity))])),
+						payer: trip.shortage_payer,
+						noTransport: !hasTransport(expenses),
+					}
+				: undefined,
 		// Only for goods straight from the factory; otherwise the reason is given later under "Skladga kirim".
 		hasPayer: trip.cargo !== null,
 		date: trip.date,
@@ -85,8 +97,9 @@ export function TripCountPage() {
 			['Fura', trip.truck_number],
 		],
 		items: trip.items.map((item) => ({ ...item, max: item.max_counted })),
-		expenses: initialExpenseRows(trip, companies.ids),
-		extraPercent: String(savedPercent || DEFAULT_EXTRA_PERCENT),
+		expenses,
+		// A saved count may well have no percent; only a new one is offered the default.
+		extraPercent: String(isReview ? savedPercent : savedPercent || DEFAULT_EXTRA_PERCENT),
 		goodsLabel: trip.cargo === null ? "Tovar (1-yo'l xarajati bilan)" : 'Kelgan tovar',
 		goodsOf: (quantityOf) =>
 			trip.cargo === null

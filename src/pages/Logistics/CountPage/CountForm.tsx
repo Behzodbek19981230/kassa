@@ -62,6 +62,8 @@ export interface CountDocument {
 	isCounted: boolean;
 	redirectTo?: string;
 	recountRequired: boolean;
+	/** A saved count being corrected before it is confirmed; the form starts with it. */
+	saved?: { counts: Record<number, string>; payer?: ShortagePayer; noTransport: boolean };
 	/** Whether who pays for a shortage is decided here. */
 	hasPayer: boolean;
 	date: string;
@@ -85,15 +87,15 @@ export default function CountForm({ document }: { document: CountDocument }) {
 	const { canWrite, yuanExchangeRate } = useCurrentCompany();
 	const { canManageLogistics, canEditLogisticsProducts } = usePermissions();
 	const mutation = useCountMutation(kind);
-	const [counts, setCounts] = useState<Record<number, string>>({});
-	const [payer, setPayer] = useState<ShortagePayer>('consignor');
+	const [counts, setCounts] = useState<Record<number, string>>(document.saved?.counts ?? {});
+	const [payer, setPayer] = useState<ShortagePayer>(document.saved?.payer ?? 'consignor');
 	/** Set after a count with a difference: the warning text. The next confirmation is then final. */
 	const [recountMessage, setRecountMessage] = useState(document.recountRequired ? RECOUNT_MESSAGE : '');
 	const [linking, setLinking] = useState<CountItem | null>(null);
 	const [formError, setFormError] = useState('');
 	const [expenses, setExpenses] = useState(document.expenses);
 	const [percent, setPercent] = useState(document.extraPercent);
-	const [noTransport, setNoTransport] = useState(false);
+	const [noTransport, setNoTransport] = useState(document.saved?.noTransport ?? false);
 
 	const isFilled = (item: CountItem) => (counts[item.id] ?? '') !== '';
 	const difference = (item: CountItem) => (isFilled(item) ? Number(counts[item.id]) - Number(item.quantity) : null);
@@ -155,11 +157,14 @@ export default function CountForm({ document }: { document: CountDocument }) {
 				window.scrollTo({ top: 0, behavior: 'smooth' });
 				return;
 			}
-			const waiting = result.document.state === 'waiting';
-			notify({
-				title: kind === 'cargo' ? 'Logistika skladiga qabul qilindi' : 'Skladga kirim qilindi',
-				text: waiting ? 'Farqning sababi aniqlanguncha kutadi' : undefined,
-			});
+			notify(
+				kind === 'cargo'
+					? {
+							title: 'Logistika skladiga qabul qilindi',
+							text: result.document.state === 'waiting' ? 'Farqning sababi aniqlanguncha kutadi' : undefined,
+						}
+					: { title: 'Sanoq saqlandi', text: 'Super Admin tasdiqlagach tovar skladga kiradi.' },
+			);
 			leaveTo(detailPath);
 		} catch (err) {
 			setFormError(getApiErrorMessage(err, 'Tasdiqlashda xatolik yuz berdi'));
@@ -293,7 +298,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 					disabled={!canWrite}
 					onClick={handleConfirm}
 				>
-					{kind === 'cargo' ? 'Tasdiqlash' : 'Tasdiqlash va skladga kirim qilish'}
+					{kind === 'cargo' ? 'Tasdiqlash' : 'Sanoqni saqlash'}
 				</Button>
 			</div>
 

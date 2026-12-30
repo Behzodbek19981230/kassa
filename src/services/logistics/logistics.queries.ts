@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logisticsService } from '@/services/logistics/logistics.service';
 import type {
+	AdjustmentListParams,
 	CargoCalculatePayload,
 	CargoListParams,
 	CargoPayload,
@@ -170,6 +171,39 @@ export function useTripCountPreviewQuery(id: number, payload: CountPreviewPayloa
 		enabled: payload !== null,
 		placeholderData: (prev) => (payload ? prev : undefined),
 		retry: false,
+	});
+}
+
+/**
+ * Confirming, cancelling and deleting. The page is reloaded after a refusal too: it usually means someone else has
+ * changed the document meanwhile.
+ */
+export function useLogisticsActionMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (run: () => Promise<unknown>) => run(),
+		onSettled: () => {
+			void invalidateLogistics(queryClient);
+		},
+	});
+}
+
+/** How many trips wait for Super Admin's confirmation (the menu badge). */
+export function useTripReviewCountQuery(enabled: boolean) {
+	return useQuery({
+		queryKey: [KEY, 'trip', 'review-count'],
+		queryFn: () => logisticsService.trips({ state: 'review', limit: 1 }),
+		select: (data) => data.pagination.total,
+		enabled,
+		refetchInterval: 60_000,
+	});
+}
+
+export function useAdjustmentListQuery(params?: AdjustmentListParams) {
+	return useQuery({
+		queryKey: [KEY, 'adjustment', params],
+		queryFn: () => logisticsService.adjustments(params),
+		placeholderData: (prev) => prev,
 	});
 }
 

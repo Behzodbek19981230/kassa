@@ -75,6 +75,13 @@ export const sidebarMenu: SidebarMenuItem[] = [
 				path: '/logistics/debts',
 				requiredPermission: 'isSuperAdmin',
 			},
+			{
+				id: 'logistics-adjustments',
+				icon: 'balance-scale',
+				label: 'Logistika tuzatishi',
+				path: '/logistics/adjustments',
+				requiredPermission: 'isSuperAdmin',
+			},
 		],
 	},
 	{

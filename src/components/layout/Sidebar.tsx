@@ -40,6 +40,7 @@ import {
 import { sidebarMenu } from '@/data/sidebarMenu';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
+import { useTripReviewCountQuery } from '@/services/logistics/logistics.queries';
 import { useDebtRepaymentDraftCountQuery } from '@/services/debt-repayment/debt-repayment.queries';
 import { useOrderAccountHistoryDraftCountQuery } from '@/services/order-account-history/order-account-history.queries';
 import type { SidebarIcon, SidebarMenuItem } from '@/types';
@@ -95,7 +96,7 @@ const iconMap: Record<SidebarIcon, ReactNode> = {
 };
 
 /**
- * Live counts shown as a red badge next to a menu item, by item id (the carts). Kept out of the menu tree itself:
+ * Live counts shown as a red badge next to a menu item, by item id (carts, trips to confirm). Kept out of the menu tree itself:
  * a new menu would reset the opened groups every time a count refreshes.
  */
 const MenuCountsContext = createContext<Record<string, number>>({});
@@ -508,12 +509,14 @@ export default function Sidebar({ minified, mobileOpen, onMinify, onCloseMobile,
 
    const orderDraftCount = useOrderAccountHistoryDraftCountQuery(canManageOrderCart);
    const debtDraftCount = useDebtRepaymentDraftCountQuery(canViewDebtRepaymentDrafts);
+   const tripReviewCount = useTripReviewCountQuery(isSuperAdmin && isLogistika);
    const counts = useMemo(
       () => ({
          'order-cart-drafts': orderDraftCount.data ?? 0,
          'debt-payment-cart-drafts': debtDraftCount.data ?? 0,
+         'logistics-history': tripReviewCount.data ?? 0,
       }),
-      [orderDraftCount.data, debtDraftCount.data],
+      [orderDraftCount.data, debtDraftCount.data, tripReviewCount.data],
    );
 
    const [expanded, setExpanded] = useState<Set<string>>(() => new Set(collectExpandedIds(menu, pathname)));

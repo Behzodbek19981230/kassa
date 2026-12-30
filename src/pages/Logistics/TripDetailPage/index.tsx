@@ -4,6 +4,7 @@ import { Badge, Button, Panel, Table, TableBody, TableHeader, TableRow } from '@
 import { useCurrentCompany } from '@/lib/company';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { usePermissions } from '@/lib/permissions';
+import ConfirmAction from '@/pages/Logistics/components/ConfirmAction';
 import { Difference } from '@/pages/Logistics/components/Difference';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
@@ -19,11 +20,13 @@ import {
 	Th,
 	TOTAL_ROW_CLASS,
 } from '@/pages/Logistics/components/shared';
+import ConfirmTripModal from '@/pages/Logistics/TripDetailPage/ConfirmTripModal';
 import { formatCount, formatYuanRate, toDollarPerYuan } from '@/pages/Logistics/money';
 import { TRIP_STATES } from '@/pages/Logistics/options';
 import { unitCostColumns } from '@/pages/Logistics/unitCosts';
 import { ENTRIES_PATH, openedFrom, TRIP_LIST_PATH } from '@/pages/Logistics/useGoBack';
 import { useTripQuery } from '@/services/logistics/logistics.queries';
+import { logisticsService } from '@/services/logistics/logistics.service';
 
 export default function TripDetailPage() {
 	const id = Number(useParams().id);
@@ -33,12 +36,20 @@ export default function TripDetailPage() {
 	const canManage = canManageLogistics && canWrite;
 	const query = useTripQuery(id);
 	const [isAddingExpense, setIsAddingExpense] = useState(false);
+	const [isConfirming, setIsConfirming] = useState(false);
 
 	const trip = query.data;
 	if (!trip) return <PageStatus query={query} backTo={TRIP_LIST_PATH} />;
 
 	const { items } = trip;
 	const isCounted = trip.state !== 'road';
+	const isReview = trip.state === 'review';
+	const isConfirmed = isCounted && !isReview;
+	const rate = toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? trip.rate);
+	const countPath = `/logistics/history/trips/${id}/count`;
+	const openCount = () => navigate(countPath, openedFrom(`/logistics/history/trips/${id}`));
+	// Goods that came straight from the factory are edited and deleted through their cargo.
+	const editPath = trip.cargo ? `/logistics/history/cargos/${trip.cargo}/edit` : `/logistics/history/trips/${id}/edit`;
 	const showMoney = hasField(items, 'unit_total', false);
 	const unitColumns = showMoney ? unitCostColumns(items) : [];
 	const total = (key: 'quantity' | 'counted_quantity' | 'entered_quantity') =>
@@ -63,9 +74,71 @@ export default function TripDetailPage() {
 							</Button>
 						)}
 						{canWrite && !isCounted && (
-							<Button variant='success' size='sm' onClick={() => navigate(`/logistics/history/trips/${id}/count`, openedFrom(`/logistics/history/trips/${id}`))}>
+							<Button variant='success' size='sm' onClick={openCount}>
 								Sanab qabul qilish
 							</Button>
+						)}
+						{canManage && isReview && (
+							<Button variant='success' size='sm' onClick={() => setIsConfirming(true)}>
+								Tasdiqlash
+							</Button>
+						)}
+						{canWrite && isReview && (
+							<Button variant='white' size='sm' onClick={openCount}>
+								Qayta sanash
+							</Button>
+						)}
+						{canManage && isReview && (
+							<ConfirmAction
+								label="Sanoqni o'chirish"
+								variant='danger'
+								size='sm'
+								heading={`Sanoqni o'chirish: ${trip.number}`}
+								confirmLabel="O'chirish"
+								successTitle="Sanoq o'chirildi"
+								run={() => logisticsService.deleteTripCount(id)}
+							>
+								<p>Reys yana yo'lda bo'ladi, qaytadan sanaladi.</p>
+							</ConfirmAction>
+						)}
+						{canManage && !isConfirmed && (
+							<>
+								<Button variant='warning' size='sm' onClick={() => navigate(editPath, openedFrom(`/logistics/history/trips/${id}`))}>
+									Tahrirlash
+								</Button>
+								<ConfirmAction
+									label="O'chirish"
+									variant='danger'
+									size='sm'
+									heading={`Reysni o'chirish: ${trip.number}`}
+									confirmLabel="O'chirish"
+									successTitle="Reys o'chirildi"
+									run={() => (trip.cargo ? logisticsService.deleteCargo(trip.cargo) : logisticsService.deleteTrip(id))}
+									onDone={() => navigate(TRIP_LIST_PATH, { replace: true })}
+								>
+									<p>
+										{trip.cargo
+											? "Bu reys zavoddan to'g'ri kelgan: uning yuki ham o'chiriladi."
+											: "Tovar logistika skladiga qaytadi."}
+									</p>
+								</ConfirmAction>
+							</>
+						)}
+						{canManage && isConfirmed && (
+							<ConfirmAction
+								label='Tasdiqni bekor qilish'
+								variant='danger'
+								size='sm'
+								heading={`Tasdiqni bekor qilish: ${trip.number}`}
+								confirmLabel='Tasdiqni bekor qilish'
+								successTitle='Tasdiq bekor qilindi'
+								run={() => logisticsService.unconfirmTrip(id)}
+							>
+								<p>
+									Tovar skladdan chiqadi va sotuvdan yopiladi. Asl narx kirimdan oldingisiga qaytadi. Sanoq saqlanib
+									qoladi.
+								</p>
+							</ConfirmAction>
 						)}
 						{canWrite && canResolveLogisticsShortage && trip.state === 'waiting' && (
 							<Button variant='danger' size='sm' onClick={() => navigate(`${ENTRIES_PATH}?trip=${id}`, openedFrom(`/logistics/history/trips/${id}`))}>
@@ -84,7 +157,10 @@ export default function TripDetailPage() {
 						['Fura', trip.truck_number],
 						["Jo'natilgan sana", formatDate(trip.date)],
 						...(trip.driver_phone ? ([['Haydovchi telefoni', trip.driver_phone]] as [string, string][]) : []),
-						...(trip.counted_at ? ([['Sanalgan', formatDateTime(trip.counted_at)]] as [string, string][]) : []),
+						...(trip.review_at ? ([['Sanalgan', formatDateTime(trip.review_at)]] as [string, string][]) : []),
+						...(trip.counted_by_name ? ([['Sanagan', trip.counted_by_name]] as [string, string][]) : []),
+						...(trip.counted_at ? ([['Skladga kirgan', formatDateTime(trip.counted_at)]] as [string, string][]) : []),
+						...(trip.confirmed_by_name ? ([['Tasdiqlagan', trip.confirmed_by_name]] as [string, string][]) : []),
 						...(trip.rate ? ([['Kurs', formatYuanRate(trip.rate)]] as [string, string][]) : []),
 						...(trip.note ? ([['Izoh', trip.note]] as [string, string][]) : []),
 					]}
@@ -92,6 +168,12 @@ export default function TripDetailPage() {
 			</Panel>
 
 			<Panel title='Tovarlar'>
+				{isReview && (
+					<p className='mb-3 text-xs font-semibold text-ca-heading'>
+						Sanoq Super Admin tasdiqlashini kutmoqda, tovar hali skladga kirmagan.
+						{showMoney && " Asl narxlar jo'natilgan son bo'yicha ko'rsatilgan."}
+					</p>
+				)}
 				<div className='overflow-x-auto'>
 					<Table>
 						<TableHeader>
@@ -103,8 +185,12 @@ export default function TripDetailPage() {
 									<>
 										<Th num>Sanaldi</Th>
 										<Th num>Farq</Th>
-										<Th>Farq natijasi</Th>
-										<Th num>Skladga kirdi</Th>
+										{isConfirmed && (
+											<>
+												<Th>Farq natijasi</Th>
+												<Th num>Skladga kirdi</Th>
+											</>
+										)}
 									</>
 								)}
 								{unitColumns.map((column) => (
@@ -134,33 +220,54 @@ export default function TripDetailPage() {
 											<Td num strong>
 												<Difference value={item.difference} />
 											</Td>
-											<Td>
-												<div className='flex flex-col items-start gap-1'>
-													{Number(item.waiting_quantity) > 0 && (
-														<Badge variant='danger'>Kutmoqda {formatCount(item.waiting_quantity)}</Badge>
-													)}
-													{Number(item.surplus_quantity) > 0 && (
-														<Badge variant='danger'>Ortiqcha {formatCount(item.surplus_quantity)}</Badge>
-													)}
-													{(item.resolutions ?? []).map((resolution) => (
-														<span
-															key={`${resolution.created_time}-${resolution.reason_display}-${resolution.quantity}`}
-															title={[
-																resolution.created_by_name,
-																formatDateTime(resolution.created_time),
-																resolution.note,
-															]
-																.filter(Boolean)
-																.join(', ')}
-														>
-															{resolution.reason_display} {formatCount(resolution.quantity)}
-														</span>
-													))}
-												</div>
-											</Td>
-											<Td num strong>
-												{formatCount(item.entered_quantity)}
-											</Td>
+											{isConfirmed && (
+												<>
+													<Td>
+														<div className='flex flex-col items-start gap-1'>
+															{Number(item.waiting_quantity) > 0 && (
+																<Badge variant='danger'>Kutmoqda {formatCount(item.waiting_quantity)}</Badge>
+															)}
+															{Number(item.surplus_quantity) > 0 && (
+																<Badge variant='danger'>Ortiqcha {formatCount(item.surplus_quantity)}</Badge>
+															)}
+															{(item.resolutions ?? []).map((resolution) => (
+																<span
+																	key={resolution.id}
+																	className='flex items-center gap-1.5'
+																	title={[
+																		resolution.created_by_name,
+																		formatDateTime(resolution.created_time),
+																		resolution.note,
+																	]
+																		.filter(Boolean)
+																		.join(', ')}
+																>
+																	{resolution.reason_display} {formatCount(resolution.quantity)}
+																	{canManage && (
+																		<ConfirmAction
+																			label='Bekor qilish'
+																			variant='white'
+																			size='xs'
+																			heading={`${item.code}: ${resolution.reason_display}`}
+																			confirmLabel='Sababni bekor qilish'
+																			successTitle='Sabab bekor qilindi'
+																			run={() => logisticsService.deleteResolution(resolution.id)}
+																		>
+																			<p>
+																				{formatCount(resolution.quantity)} ta farq yana "Kutayotganlar" ro'yxatiga qaytadi, boshqa
+																				sabab tanlash mumkin.
+																			</p>
+																		</ConfirmAction>
+																	)}
+																</span>
+															))}
+														</div>
+													</Td>
+													<Td num strong>
+														{formatCount(item.entered_quantity)}
+													</Td>
+												</>
+											)}
 										</>
 									)}
 									{unitColumns.map((column) => (
@@ -189,8 +296,12 @@ export default function TripDetailPage() {
 										<Td num>
 											<Difference value={trip.difference} />
 										</Td>
-										<Td />
-										<Td num>{formatCount(total('entered_quantity'))}</Td>
+										{isConfirmed && (
+											<>
+												<Td />
+												<Td num>{formatCount(total('entered_quantity'))}</Td>
+											</>
+										)}
 									</>
 								)}
 								{showMoney && (
@@ -208,15 +319,21 @@ export default function TripDetailPage() {
 			</Panel>
 
 			{showMoney && trip.expenses && (
-				<ExpensesTable expenses={trip.expenses} onAdd={canManage ? () => setIsAddingExpense(true) : undefined} />
+				<ExpensesTable
+					expenses={trip.expenses}
+					onAdd={canManage ? () => setIsAddingExpense(true) : undefined}
+					manage={canManage ? { isCounted: trip.counted_at !== null, rate } : undefined}
+				/>
 			)}
+
+			{isConfirming && isReview && <ConfirmTripModal trip={trip} onClose={() => setIsConfirming(false)} />}
 
 			{isAddingExpense && (
 				<ExpenseModal
 					kind='trip'
 					id={id}
 					number={trip.number}
-					rate={toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? trip.rate)}
+					rate={rate}
 					onClose={() => setIsAddingExpense(false)}
 				/>
 			)}

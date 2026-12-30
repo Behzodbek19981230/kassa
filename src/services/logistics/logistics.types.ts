@@ -10,7 +10,8 @@ export interface MoneyPair {
 }
 
 export type CargoState = 'road' | 'stock' | 'to_uz' | 'partial' | 'waiting' | 'done';
-export type TripState = 'road' | 'waiting' | 'done';
+/** `review`: counted, waiting for Super Admin to confirm; our stock and costs are untouched until then. */
+export type TripState = 'road' | 'review' | 'waiting' | 'done';
 export type ShortagePayer = 'consignor' | 'transport';
 export type ExpenseKind = 'transport' | 'customs' | 'extra' | 'other';
 export type ResolveReason = 'found' | 'undersent' | 'lost' | 'oversent' | 'miscount';
@@ -136,6 +137,8 @@ export interface CargoListItem extends DocumentBase {
 	consignor_name: string;
 	/** Trip opened together with a cargo that goes straight to Uzbekistan. */
 	trip: number | null;
+	/** State of that trip; null for the other cargos. */
+	trip_state: TripState | null;
 	shortage_quantity: number | null;
 	shortage_yuan?: string;
 	shortage_dollar?: string;
@@ -253,6 +256,16 @@ export interface ExpensePayload {
 	request_key: string;
 }
 
+/** PATCH: only the changed fields. The "extra" row takes `percent` and `note` only. */
+export interface ExpenseUpdatePayload {
+	kind?: Exclude<ExpenseKind, 'extra'>;
+	logistics_company?: number | null;
+	amount_yuan?: string;
+	amount_dollar?: string;
+	percent?: string;
+	note?: string;
+}
+
 // ---------- Counting ----------
 
 export interface CountExpensePayload {
@@ -282,6 +295,12 @@ export interface CountPreviewPayload extends CountExpenseFields {
 
 export interface CountPayload extends CountPreviewPayload {
 	recount?: boolean;
+	shortage_payer?: ShortagePayer;
+}
+
+export interface ConfirmTripPayload {
+	/** The saved counts as shown; refused if they were recounted meanwhile. */
+	items: CountPreviewPayload['items'];
 	shortage_payer?: ShortagePayer;
 }
 
@@ -315,9 +334,14 @@ export interface TripListItem extends DocumentBase {
 	/** Counted minus sent; null until counted. */
 	difference: number | null;
 	shortage_payer?: ShortagePayer;
+	/** When it was counted; `counted_at` is when the count was confirmed. These four are null on older trips. */
+	review_at: string | null;
+	counted_by_name: string | null;
+	confirmed_by_name: string | null;
 }
 
 export interface TripResolution {
+	id: number;
 	reason_display: string;
 	quantity: number;
 	created_by_name: string;
@@ -473,6 +497,33 @@ export interface EntryListParams extends ListParams {
 	type_sklad?: number;
 	trip?: number;
 	basis?: EntryBasis;
+	date_from?: string;
+	date_to?: string;
+}
+
+// ---------- "Logistika tuzatishi" ----------
+
+/** Expense differences that fell on goods already sold or lost. Positive: a loss; negative: money back. */
+export interface LogisticsAdjustment {
+	id: number;
+	date: string;
+	cargo: number | null;
+	trip: number | null;
+	document: string;
+	amount_yuan: string;
+	amount_dollar: string;
+	created_time: string;
+	created_by_name: string;
+}
+
+export interface LogisticsAdjustmentResponse extends PaginatedResponse<LogisticsAdjustment> {
+	/** Over every page. */
+	total?: { amount_sum: MoneyPair };
+}
+
+export interface AdjustmentListParams extends ListParams {
+	cargo?: number;
+	trip?: number;
 	date_from?: string;
 	date_to?: string;
 }

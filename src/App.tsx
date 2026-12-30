@@ -98,6 +98,7 @@ import LogisticsCostPage from '@/pages/Logistics/CostPage';
 import LogisticsProductsPage from '@/pages/Logistics/ProductsPage';
 import LogisticsFirmsPage from '@/pages/Logistics/FirmsPage';
 import LogisticsDebtsPage from '@/pages/Logistics/DebtsPage';
+import LogisticsAdjustmentsPage from '@/pages/Logistics/AdjustmentPage';
 import StockCheckPage from '@/pages/StockCheck';
 import StockCheckDetailPage from '@/pages/StockCheck/CheckPage';
 import StockCheckModelPage from '@/pages/StockCheck/ModelPage';
@@ -150,6 +151,7 @@ export default function App() {
 							<Route path='logistics/history/trips/:id/edit' element={<TripFormPage />} />
 							<Route path='logistics/entries/cost/:warehouseId' element={<LogisticsCostPage />} />
 							<Route path='logistics/debts' element={<LogisticsDebtsPage />} />
+							<Route path='logistics/adjustments' element={<LogisticsAdjustmentsPage />} />
 							{/* Debts to China consignors kept before /logistics/debt/; not in the menu any more. */}
 							<Route path='two-stage-import/china-debts' element={<ChinaDebtPage />} />
 						</Route>

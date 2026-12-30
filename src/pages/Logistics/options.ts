@@ -48,6 +48,7 @@ export const CARGO_STATES: Record<CargoState, StateStyle> = {
 
 export const TRIP_STATES: Record<TripState, StateStyle> = {
 	road: { label: "Yo'lda", variant: 'warning' },
+	review: { label: 'Tasdiq kutmoqda', variant: 'primary' },
 	waiting: { label: 'Kamomad aniqlanmoqda', variant: 'danger' },
 	done: { label: "Skladga qo'shilgan", variant: 'success' },
 };
@@ -72,7 +73,7 @@ export const ENTRY_BASIS_OPTIONS = toOptions<EntryBasis>({
 	count: 'Sanash',
 	found: 'Topildi',
 	surplus: "Ko'p yuborilgan",
-	expense: "Xarajat qo'shildi",
+	expense: "Xarajat o'zgardi",
 });
 
 export const DEBT_TYPE_LABELS: Record<DebtPartyType, string> = {

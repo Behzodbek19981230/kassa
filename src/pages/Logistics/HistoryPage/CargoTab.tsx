@@ -135,6 +135,11 @@ export default function CargoTab() {
 								)}
 								<Td>
 									<StateBadge state={cargo.state} styles={CARGO_STATES} label={cargo.state_display} />
+									{cargo.trip_state === 'review' && (
+										<div className='mt-1'>
+											<Badge variant='primary'>Tasdiq kutmoqda</Badge>
+										</div>
+									)}
 								</Td>
 								<Td>
 									<div className='flex gap-1.5'>
