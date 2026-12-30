@@ -177,6 +177,9 @@ export function usePermissions() {
 	// yuborishlar" tab; the same on "Vozvrat buyurtmalar tarixi"): Super Admin + Admin + Manager (the API answers 403 to anyone else).
 	const canSendTelegramReceipts = isSuperAdmin || isAdmin || isManager;
 
+	// "Ko'rib chiqdim" on a vozvrat: Super Admin + Admin (the API answers 403 to anyone else).
+	const canReviewVozvrat = isSuperAdmin || isAdmin;
+
 	// "Kassa" (joriy kassa, harakatlar, topshirish, tarix): Super Admin + Admin. Cancelling a closing: Super Admin only.
 	// Only users with `is_kassa`.
 	const canViewKassa = isKassaUser && (isSuperAdmin || isAdmin);
@@ -279,6 +282,7 @@ export function usePermissions() {
 		isStaff,
 		canViewCatalog,
 		canSendTelegramReceipts,
+		canReviewVozvrat,
 		canViewKassa,
 		canViewAllKassaTypes,
 		canViewPaymentCards,

@@ -1,6 +1,6 @@
 import { createColumnHelper, type PaginationState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
-import { FaCheck, FaEdit, FaExclamationTriangle, FaFilePdf, FaTrash } from 'react-icons/fa';
+import { FaCheck, FaEdit, FaExclamationTriangle, FaFilePdf, FaPaperPlane, FaTrash } from 'react-icons/fa';
 import {
 	Button,
 	buttonProps,
@@ -16,6 +16,7 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	Tooltip,
 	useNotification,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
@@ -33,6 +34,7 @@ import DebtRepaymentFormModal from '@/pages/settings/DebtRepaymentPage/component
 import DebtRepaymentReadConfirmModal from '@/pages/settings/DebtRepaymentPage/components/DebtRepaymentReadConfirmModal';
 import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
 import { ReceiptStatusCell } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { useSendReceiptNow } from '@/pages/TelegramReceiptsPage/components/useSendReceiptNow';
 import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import { RECEIPT_STATE_OPTIONS, type TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 
@@ -88,9 +90,10 @@ function toDebtRepayment(item: DebtRepaymentGroupedItem): DebtRepayment {
 export default function DebtRepaymentPage() {
 	const { canWrite } = useCurrentCompany();
 	const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
-	// Everyone can view the list (the server sends each role its own payments); add / confirm are Super Admin only.
+	// Everyone can view the list (the server sends each role its own payments); confirming is Super Admin only.
 	const canManage = canWrite && isSuperAdmin;
 	const { notify } = useNotification();
+	const { sendNow, dialogs: sendNowDialogs } = useSendReceiptNow();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
 	const [draftFilters, setDraftFilters] = useState<FilterState>(emptyFilters);
 	const [appliedFilters, setAppliedFilters] = useState<FilterState>(emptyFilters);
@@ -243,11 +246,25 @@ export default function DebtRepaymentPage() {
 			size: 220,
 			cell: ({ row }) => {
 				const item = row.original;
+				const receipt = canSendTelegramReceipts ? telegramById?.get(item.id) : undefined;
 				const record = { created_by: item.created_by, created_time: item.created_time ?? item.datetime };
 				const canEditPayment = canWrite && canEditRecord(record);
 				const canDeletePayment = canWrite && canDeleteRecord(record);
 				return (
 					<div className='flex items-center justify-end gap-1'>
+						{receipt?.state === 'waiting' && receipt.can_send && canWrite && (
+							<Tooltip content='Hozir yuborish'>
+								<Button
+									type='button'
+									variant='primary'
+									size='icon'
+									aria-label='Hozir yuborish'
+									onClick={() => sendNow(receipt)}
+								>
+									<FaPaperPlane />
+								</Button>
+							</Tooltip>
+						)}
 						{canManage && !item.is_read && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
@@ -278,7 +295,7 @@ export default function DebtRepaymentPage() {
 									'aria-label': 'Tahrirlash',
 								}}
 								dialog={DebtRepaymentFormModal}
-								dialogProps={{ mode: 'edit' as const, item: toDebtRepayment(item) }}
+								dialogProps={{ item: toDebtRepayment(item) }}
 							/>
 						)}
 						{canDeletePayment && (
@@ -303,19 +320,7 @@ export default function DebtRepaymentPage() {
 
 			<Panel
 				title="Ro'yxat"
-				actions={
-					<>
-						{canSendTelegramReceipts && <SendReceiptsButton defaultType='debt' />}
-						{canManage && (
-							<OpenDialogButton
-								element={(props) => <Button {...props} />}
-								elementProps={buttonProps("Qo'shish +", 'info', 'sm')}
-								dialog={DebtRepaymentFormModal}
-								dialogProps={{ mode: 'create' as const }}
-							/>
-						)}
-					</>
-				}
+				actions={canSendTelegramReceipts && <SendReceiptsButton defaultType='debt' />}
 				onReload={() => refetch()}
 			>
 				<div className='mb-4 flex flex-wrap items-end gap-2'>
@@ -400,6 +405,7 @@ export default function DebtRepaymentPage() {
 					emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 				/>
 			</Panel>
+			{sendNowDialogs}
 		</>
 	);
 }

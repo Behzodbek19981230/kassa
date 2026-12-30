@@ -134,6 +134,7 @@ export function useMarkTypeSkladReadyMutation() {
 		mutationFn: ({ orderId, part }: { orderId: number; part: OrderTypeSkladStatusPart }) =>
 			orderAccountHistoryService.markTypeSkladReady(orderId, part.type_sklad),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});
@@ -145,6 +146,7 @@ export function useReopenTypeSkladMutation() {
 		mutationFn: ({ orderId, part }: { orderId: number; part: OrderTypeSkladStatusPart }) =>
 			orderAccountHistoryService.reopenTypeSklad(orderId, part.type_sklad),
 		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
 			queryClient.invalidateQueries({ queryKey: orderAccountHistoryKeys.all });
 		},
 	});

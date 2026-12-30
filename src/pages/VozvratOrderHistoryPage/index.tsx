@@ -10,14 +10,16 @@ import {
    DataTable,
    Panel,
    Tooltip,
+   useNotification,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
+import { formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { clientService } from '@/services/client/client.service';
-import { useVozvratOrderListQuery } from '@/services/vozvrat/vozvrat.queries';
+import { useReviewVozvratOrderMutation, useVozvratOrderListQuery } from '@/services/vozvrat/vozvrat.queries';
 import type { VozvratOrderListItem } from '@/services/vozvrat/vozvrat.types';
 import { userService } from '@/services/user/user.service';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
@@ -28,6 +30,7 @@ import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgres
 import {
    ReceiptStatusCell,
    receiptStateFilterOptions,
+   sendActionLabel,
 } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
 import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
@@ -42,7 +45,9 @@ const userLabel = (u: { username: string; first_name: string; last_name: string 
 export default function VozvratOrderHistoryPage() {
    const navigate = useNavigate();
    const { canWrite } = useCurrentCompany();
-   const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
+   const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts, canReviewVozvrat } = usePermissions();
+   const { notify } = useNotification();
+   const reviewMutation = useReviewVozvratOrderMutation();
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
    const [deletingItem, setDeletingItem] = useState<VozvratOrderListItem | null>(null);
@@ -53,6 +58,7 @@ export default function VozvratOrderHistoryPage() {
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
 
+   const needsReviewFilter = columnFilters.some((f) => f.id === 'needs_review' && f.value === 'true');
    const telegramFilter = columnFilters.find((f) => f.id === 'telegram')?.value as TelegramReceiptState | undefined;
 
    const { data, isLoading, isFetching, isError, error, refetch } = useVozvratOrderListQuery({
@@ -60,6 +66,7 @@ export default function VozvratOrderHistoryPage() {
       limit: pagination.pageSize,
       client: clientFilter ? Number(clientFilter) : undefined,
       created_by: createdByFilter ? Number(createdByFilter) : undefined,
+      needs_review: needsReviewFilter || undefined,
       telegram_status: canSendTelegramReceipts && telegramFilter ? telegramFilter : undefined,
    });
 
@@ -77,6 +84,15 @@ export default function VozvratOrderHistoryPage() {
 
    const startJob = (jobId: number, receipt: TelegramReceiptRow) =>
       setJob({ id: jobId, date: receipt.datetime.slice(0, 10) });
+
+   async function handleReview(id: number) {
+      try {
+         await reviewMutation.mutateAsync(id);
+         notify({ title: "Vozvrat ko'rib chiqildi" });
+      } catch (err) {
+         notify({ title: getApiErrorMessage(err, 'Xatolik yuz berdi') });
+      }
+   }
 
    const loadClientOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
       const result = await clientService.list({ search: search || undefined, page, limit: 20 });
@@ -147,6 +163,40 @@ export default function VozvratOrderHistoryPage() {
          header: 'Izoh',
          enableColumnFilter: false,
       }),
+      columnHelper.accessor('needs_review', {
+         header: "Ko'rib chiqish",
+         size: 150,
+         cell: ({ row }) => {
+            const item = row.original;
+            if (item.needs_review) {
+               if (!canReviewVozvrat || !canWrite) return <span className='text-ca-orange'>Ko'rib chiqilmagan</span>;
+               return (
+                  <Button
+                     type='button'
+                     variant='success'
+                     size='xs'
+                     loading={reviewMutation.isPending && reviewMutation.variables === item.id}
+                     disabled={reviewMutation.isPending}
+                     onClick={() => handleReview(item.id)}
+                  >
+                     Ko'rib chiqdim
+                  </Button>
+               );
+            }
+            if (!item.reviewed_at) return '—';
+            return (
+               <div>
+                  {item.reviewed_by_detail && <div>{userLabel(item.reviewed_by_detail)}</div>}
+                  <div className='text-[11px]'>{formatDateTime(item.reviewed_at)}</div>
+               </div>
+            );
+         },
+         meta: {
+            filterVariant: 'select',
+            filterOptions: [{ value: 'true', label: "Ko'rib chiqilmagan" }],
+            filterPlaceholder: 'Barchasi',
+         },
+      }),
       ...(canSendTelegramReceipts
          ? [
             // An accessor (not a display column) so the column gets a filter; the filter goes to the API.
@@ -172,11 +222,13 @@ export default function VozvratOrderHistoryPage() {
          enableColumnFilter: false,
          cell: ({ row }) => {
             const receipt = canSendTelegramReceipts ? telegramById?.get(row.original.id) : undefined;
-            const sendLabel = receipt?.state === 'sent' ? 'Telegramga qayta yuborish' : 'Telegramga yuborish';
+            let sendLabel = 'Telegramga yuborish';
+            if (receipt?.state === 'waiting') sendLabel = sendActionLabel(receipt.state);
+            else if (receipt?.state === 'sent') sendLabel = 'Telegramga qayta yuborish';
             return (
                <div className='flex justify-end gap-1'>
                   {receipt && canWrite && (
-                     <Tooltip content={receipt.can_send ? sendLabel : receipt.cannot_send_reason || 'Chek navbatda'}>
+                     <Tooltip content={receipt.can_send ? sendLabel : receipt.cannot_send_reason || receipt.waiting_reason || 'Chek navbatda'}>
                         <Button
                            type='button'
                            variant='primary'

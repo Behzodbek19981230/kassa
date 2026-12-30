@@ -14,7 +14,7 @@ import {
 import { getApiErrorMessage } from '@/lib/errors';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
-import { receiptStateLabels } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { receiptStateLabels, WAITING_SEND_WARNING } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import { useSendTelegramReceiptsMutation } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
 	receiptKey,
@@ -33,7 +33,7 @@ interface ResendReceiptsModalProps {
 	onSent: (response: TelegramReceiptJobResponse) => void;
 }
 
-/** "Qayta yuborish" (or the first send): the receipt is rebuilt from current data and sent. */
+/** "Qayta yuborish" (or the first send, or "Hozir yuborish" of a waiting receipt): the receipt is rebuilt from current data and sent. */
 export default function ResendReceiptsModal({
 	open,
 	setOpen,
@@ -45,7 +45,11 @@ export default function ResendReceiptsModal({
 	const [replacePrevious, setReplacePrevious] = useState(true);
 	const sendMutation = useSendTelegramReceiptsMutation();
 	const hasSent = items.some((i) => i.state === 'sent');
-	const actionLabel = items.every((i) => i.state === 'not_sent') ? 'Yuborish' : 'Qayta yuborish';
+	const hasWaiting = items.some((i) => i.state === 'waiting');
+	const isResend = items.some((i) => i.state !== 'not_sent' && i.state !== 'waiting');
+	let actionLabel = 'Yuborish';
+	if (isResend) actionLabel = 'Qayta yuborish';
+	else if (items.every((i) => i.state === 'waiting')) actionLabel = 'Hozir yuborish';
 	// No answer from Telegram last time: the receipt may already be in the chat.
 	const toCheck = items.filter((i) => i.state === 'failed' && i.needs_check);
 
@@ -70,12 +74,12 @@ export default function ResendReceiptsModal({
 			<ModalContent className='max-w-[480px]'>
 				<ModalHeader className='bg-ca-primary text-white'>
 					<ModalTitle className='flex items-center gap-2 text-white'>
-						<FaRedo /> {actionLabel}
+						{isResend ? <FaRedo /> : <FaPaperPlane />} {actionLabel}
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
 					<p className='mb-2 text-sm text-ca-heading'>
-						{items.length} ta chek {actionLabel === 'Yuborish' ? '' : 'qayta '}yuborilsinmi?
+						{items.length} ta chek {isResend ? 'qayta ' : ''}yuborilsinmi?
 					</p>
 					<div className='mb-3 max-h-60 overflow-y-auto rounded-[3px] border border-ca-border'>
 						{items.map((item) => (
@@ -94,6 +98,11 @@ export default function ResendReceiptsModal({
 						<div className='mb-3 max-h-[45vh] overflow-y-auto'>
 							<ReceiptPreview receipt={toReceiptRef(items[0])} />
 						</div>
+					)}
+					{hasWaiting && (
+						<p className='mb-3 flex items-center gap-1.5 font-semibold text-[#f59e0b]'>
+							<FaExclamationTriangle className='shrink-0' /> {WAITING_SEND_WARNING}
+						</p>
 					)}
 					{toCheck.length > 0 && (
 						<div className='mb-3 rounded-[3px] border border-[#f87171]/50 bg-[#f87171]/10 p-2.5'>

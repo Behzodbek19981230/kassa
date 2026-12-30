@@ -10,6 +10,11 @@ import {
    type ComboboxLoadResult,
    FormField,
    Input,
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
    Skeleton,
    Textarea,
    useNotification,
@@ -17,7 +22,7 @@ import {
 import { resolveMediaUrl } from '@/lib/media';
 import { formatUzPhone, UZ_PHONE_REGEX } from '@/lib/phone';
 import { useCreateCompanyMutation, useUpdateCompanyMutation } from '@/services/company/company.queries';
-import type { Company, CompanyPayload } from '@/services/company/company.types';
+import { RECEIPT_SEND_MODE_OPTIONS, type Company, type CompanyPayload } from '@/services/company/company.types';
 import { districtService } from '@/services/district/district.service';
 import { regionService } from '@/services/region/region.service';
 
@@ -50,9 +55,8 @@ const companyFormSchema = z.object({
    address: z.string().min(1, 'Manzil kiritilishi shart'),
    active: z.boolean(),
    is_logistika: z.boolean(),
-   is_order_sent_avto_telegram: z.boolean(),
-   is_order_debt_sent_avto_telegram: z.boolean(),
-   is_vozvrat_sent_avto_telegram: z.boolean(),
+   receipt_send_mode: z.enum(['manual', 'auto', 'scheduled']),
+   receipt_send_time: z.string(),
    telegram_bot_username: z.string(),
    telegram_channel_url: z.string(),
    instagram_url: z.string(),
@@ -60,14 +64,10 @@ const companyFormSchema = z.object({
    employee_responsibilities: z
       .string()
       .max(MAX_RESPONSIBILITIES_LENGTH, "Matn juda uzun: formatlash bilan birga 20 000 belgidan oshmasligi kerak"),
+}).refine((v) => v.receipt_send_mode !== 'scheduled' || v.receipt_send_time !== '', {
+   path: ['receipt_send_time'],
+   message: 'Yuborish soati kiritilishi shart',
 });
-
-/** Receipts the client may get through the Telegram bot without anyone pressing "Yuborish". */
-const AUTO_TELEGRAM_FIELDS = [
-   { name: 'is_order_sent_avto_telegram', label: 'Buyurtma chekini avtomatik yuborish' },
-   { name: 'is_order_debt_sent_avto_telegram', label: "Qarz to'lovi chekini avtomatik yuborish" },
-   { name: 'is_vozvrat_sent_avto_telegram', label: 'Vozvrat chekini avtomatik yuborish' },
-] as const;
 
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
@@ -124,9 +124,8 @@ export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
                address: item.address,
                active: item.is_active,
                is_logistika: item.is_logistika ?? true,
-               is_order_sent_avto_telegram: item.is_order_sent_avto_telegram ?? false,
-               is_order_debt_sent_avto_telegram: item.is_order_debt_sent_avto_telegram ?? false,
-               is_vozvrat_sent_avto_telegram: item.is_vozvrat_sent_avto_telegram ?? false,
+               receipt_send_mode: item.receipt_send_mode ?? 'manual',
+               receipt_send_time: item.receipt_send_time?.slice(0, 5) ?? '',
                telegram_bot_username: item.telegram_bot_username ?? '',
                telegram_channel_url: item.telegram_channel_url ?? '',
                instagram_url: item.instagram_url ?? '',
@@ -147,9 +146,8 @@ export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
                address: '',
                active: true,
                is_logistika: true,
-               is_order_sent_avto_telegram: false,
-               is_order_debt_sent_avto_telegram: false,
-               is_vozvrat_sent_avto_telegram: false,
+               receipt_send_mode: 'manual',
+               receipt_send_time: '',
                telegram_bot_username: '',
                telegram_channel_url: '',
                instagram_url: '',
@@ -159,6 +157,7 @@ export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
    });
 
    const regionValue = watch('region');
+   const isScheduled = watch('receipt_send_mode') === 'scheduled';
 
    const createMutation = useCreateCompanyMutation();
    const updateMutation = useUpdateCompanyMutation();
@@ -220,9 +219,8 @@ export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
          address: values.address.trim(),
          is_active: values.active,
          is_logistika: values.is_logistika,
-         is_order_sent_avto_telegram: values.is_order_sent_avto_telegram,
-         is_order_debt_sent_avto_telegram: values.is_order_debt_sent_avto_telegram,
-         is_vozvrat_sent_avto_telegram: values.is_vozvrat_sent_avto_telegram,
+         receipt_send_mode: values.receipt_send_mode,
+         receipt_send_time: values.receipt_send_mode === 'scheduled' ? values.receipt_send_time : undefined,
          telegram_bot_username: values.telegram_bot_username.trim(),
          telegram_channel_url: values.telegram_channel_url.trim(),
          instagram_url: values.instagram_url.trim(),
@@ -396,19 +394,48 @@ export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
 
          <SectionTitle>Cheklarni mijozga avtomatik yuborish</SectionTitle>
          <div className='mb-4'>
-            {AUTO_TELEGRAM_FIELDS.map(({ name, label }) => (
-               <Controller
-                  key={name}
-                  name={name}
-                  control={control}
-                  render={({ field }) => (
-                     <Checkbox label={label} checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
-                  )}
-               />
-            ))}
-            <p className='text-[11px] text-ca-text'>
-               Faqat botga ulangan va tasdiqlangan mijozlarga boradi. Yoqilguncha yaratilgan yozuvlar o'zi
-               yuborilmaydi.
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+               <FormField
+                  label='Yuborish rejimi'
+                  error={errors.receipt_send_mode?.message}
+                  horizontal={false}
+                  className='mb-0'
+               >
+                  <Controller
+                     name='receipt_send_mode'
+                     control={control}
+                     render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                           <SelectTrigger>
+                              <SelectValue />
+                           </SelectTrigger>
+                           <SelectContent>
+                              {RECEIPT_SEND_MODE_OPTIONS.map((o) => (
+                                 <SelectItem key={o.value} value={o.value}>
+                                    {o.label}
+                                 </SelectItem>
+                              ))}
+                           </SelectContent>
+                        </Select>
+                     )}
+                  />
+               </FormField>
+               {isScheduled && (
+                  <FormField
+                     label='Yuborish soati (Toshkent vaqti)'
+                     error={errors.receipt_send_time?.message}
+                     required
+                     horizontal={false}
+                     className='mb-0'
+                  >
+                     <Input type='time' {...register('receipt_send_time')} />
+                     <p className='mt-1 text-[11px] text-ca-text'>Har kuni shu soatdan 24:00 gacha yuboriladi.</p>
+                  </FormField>
+               )}
+            </div>
+            <p className='mt-2 text-[11px] text-ca-text'>
+               Faqat botga ulangan mijozlarga boradi. Yoqilguncha yaratilgan yozuvlar o'zi yuborilmaydi. Qo'lda
+               rejimga o'tilsa, kutayotgan cheklar bekor bo'ladi.
             </p>
          </div>
 

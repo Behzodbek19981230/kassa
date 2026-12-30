@@ -16,27 +16,29 @@ export const receiptStateLabels = new Map(RECEIPT_STATE_OPTIONS.map((o) => [o.va
 
 /**
  * Text colors, from the API document; "Navbatda" and the delete states get their own color instead of its grey so
- * each state can be told apart at a glance.
+ * each state can be told apart at a glance ("O'chirilgan" is pink because the document gives violet to "Kutilmoqda").
  */
 export const receiptStateClass: Record<TelegramReceiptState, string> = {
 	not_sent: 'text-[#94a3b8]',
 	not_connected: 'text-[#f59e0b]',
+	waiting: 'text-[#a78bfa]',
 	queued: 'text-[#38bdf8]',
 	sent: 'text-[#22c55e]',
 	failed: 'text-[#f87171]',
 	deleting: 'text-[#c4b5fd]',
-	deleted: 'text-[#a78bfa]',
+	deleted: 'text-[#f472b6]',
 };
 
 /** The same colors as a tinted badge (background + border), for the day list and the receipt drawer. */
 const receiptStateBadgeClass: Record<TelegramReceiptState, string> = {
 	not_sent: 'border-[#94a3b8]/40 bg-[#94a3b8]/15 text-[#94a3b8]',
 	not_connected: 'border-[#f59e0b]/40 bg-[#f59e0b]/15 text-[#f59e0b]',
+	waiting: 'border-[#a78bfa]/40 bg-[#a78bfa]/15 text-[#a78bfa]',
 	queued: 'border-[#38bdf8]/40 bg-[#38bdf8]/15 text-[#38bdf8]',
 	sent: 'border-[#22c55e]/40 bg-[#22c55e]/15 text-[#22c55e]',
 	failed: 'border-[#f87171]/40 bg-[#f87171]/15 text-[#f87171]',
 	deleting: 'border-[#c4b5fd]/40 bg-[#c4b5fd]/15 text-[#c4b5fd]',
-	deleted: 'border-[#a78bfa]/40 bg-[#a78bfa]/15 text-[#a78bfa]',
+	deleted: 'border-[#f472b6]/40 bg-[#f472b6]/15 text-[#f472b6]',
 };
 
 const BADGE =
@@ -68,11 +70,23 @@ function shortDateTime(value: string) {
 	return match ? `${match[1]} ${match[2]}` : full;
 }
 
-/** Why the receipt is in its state, for a tooltip: the error, or why it cannot be sent. */
-export function receiptStateReason(row: Pick<TelegramReceiptRow, 'state' | 'error' | 'cannot_send_reason'>) {
+/** Why the receipt is in its state, for a tooltip: the error, what it waits for, or why it cannot be sent. */
+export function receiptStateReason(
+	row: Pick<TelegramReceiptRow, 'state' | 'error' | 'cannot_send_reason' | 'waiting_reason'>,
+) {
+	if (row.state === 'waiting') return row.waiting_reason || undefined;
 	if (row.state === 'not_connected') return row.cannot_send_reason || undefined;
 	return row.error || undefined;
 }
+
+/** What the send button does for a receipt in this state. */
+export function sendActionLabel(state: TelegramReceiptState) {
+	if (state === 'waiting') return 'Hozir yuborish';
+	return state === 'not_sent' ? 'Yuborish' : 'Qayta yuborish';
+}
+
+/** Sending a waiting receipt also sends the ones the client's queue holds before it. */
+export const WAITING_SEND_WARNING = "Mijozning oldingi kutayotgan cheklari ham yuboriladi";
 
 /**
  * "Telegram" cell of the order, debt-payment and vozvrat lists. `row` undefined: the state is still loading (or the
@@ -97,7 +111,7 @@ export function ReceiptStateText({
 	row,
 	className,
 }: {
-	row: Pick<TelegramReceiptRow, 'state' | 'error' | 'cannot_send_reason' | 'needs_check'>;
+	row: Pick<TelegramReceiptRow, 'state' | 'error' | 'cannot_send_reason' | 'waiting_reason' | 'needs_check'>;
 	className?: string;
 }) {
 	const label = receiptStateLabels.get(row.state) ?? row.state;

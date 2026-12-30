@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
-import { ReceiptStatusCell } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { ReceiptStatusCell, WAITING_SEND_WARNING } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import {
 	useSendTelegramReceiptsMutation,
 	useTelegramReceiptListQuery,
@@ -114,6 +114,7 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 
 	const selectableRows = rows.filter((row) => row.can_send);
 	const allSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(receiptKey(row)));
+	const hasWaitingSelected = rows.some((row) => row.state === 'waiting' && selected.has(receiptKey(row)));
 	const resendCount = Array.from(selected.values()).filter((item) => item.resend).length;
 
 	// Preview: the row clicked last, else the first ticked one, else the first row.
@@ -296,6 +297,11 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 									<span className='font-bold text-[#f59e0b]'>{counts?.not_connected ?? 0} ta</span>
 								</div>
 							</div>
+							{hasWaitingSelected && (
+								<p className='mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-[#f59e0b]'>
+									<FaExclamationTriangle className='shrink-0' /> {WAITING_SEND_WARNING}
+								</p>
+							)}
 							{resendCount > 0 && (
 								<div className='mt-3'>
 									<Checkbox

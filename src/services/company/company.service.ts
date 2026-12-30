@@ -21,10 +21,8 @@ function buildCompanyFormData(payload: CompanyPayload, logo?: File | null) {
   formData.append('super_admin_phone', payload.super_admin_phone ?? '')
   formData.append('admin_name', payload.admin_name ?? '')
   formData.append('admin_phone', payload.admin_phone ?? '')
-  // Always sent: the backend reads a checkbox missing from a multipart form as false.
-  formData.append('is_order_sent_avto_telegram', String(payload.is_order_sent_avto_telegram))
-  formData.append('is_order_debt_sent_avto_telegram', String(payload.is_order_debt_sent_avto_telegram))
-  formData.append('is_vozvrat_sent_avto_telegram', String(payload.is_vozvrat_sent_avto_telegram))
+  formData.append('receipt_send_mode', payload.receipt_send_mode)
+  if (payload.receipt_send_time) formData.append('receipt_send_time', payload.receipt_send_time)
   if (payload.employee_responsibilities !== undefined) {
     formData.append('employee_responsibilities', payload.employee_responsibilities)
   }

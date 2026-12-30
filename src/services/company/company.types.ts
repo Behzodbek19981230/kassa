@@ -1,5 +1,17 @@
 import type { ListParams } from '@/services/api/types'
 
+/**
+ * How order, debt-payment and vozvrat receipts reach the client's Telegram: only by "Yuborish", as soon as the receipt
+ * is ready, or every day from `receipt_send_time` until midnight.
+ */
+export type ReceiptSendMode = 'manual' | 'auto' | 'scheduled'
+
+export const RECEIPT_SEND_MODE_OPTIONS: { value: ReceiptSendMode; label: string }[] = [
+  { value: 'manual', label: "Qo'lda" },
+  { value: 'auto', label: 'Avtomatik' },
+  { value: 'scheduled', label: 'Belgilangan soatda' },
+]
+
 export interface Company {
   id: number
   created_time: string
@@ -29,10 +41,9 @@ export interface Company {
   admin_phone?: string | null
   /** HTML printed in the employee's PDF sheet ("Mas'uliyatlar"); the backend cleans it on save. */
   employee_responsibilities?: string | null
-  /** The client gets the receipt through the Telegram bot by itself, without "Yuborish". */
-  is_order_sent_avto_telegram?: boolean
-  is_order_debt_sent_avto_telegram?: boolean
-  is_vozvrat_sent_avto_telegram?: boolean
+  receipt_send_mode?: ReceiptSendMode
+  /** Tashkent time, "21:00:00"; used only in the `scheduled` mode. */
+  receipt_send_time?: string | null
 }
 
 export interface CompanyPayload {
@@ -53,9 +64,9 @@ export interface CompanyPayload {
   super_admin_phone?: string
   admin_name?: string
   admin_phone?: string
-  is_order_sent_avto_telegram: boolean
-  is_order_debt_sent_avto_telegram: boolean
-  is_vozvrat_sent_avto_telegram: boolean
+  receipt_send_mode: ReceiptSendMode
+  /** "21:00"; required in the `scheduled` mode, left out otherwise. */
+  receipt_send_time?: string
   /** Omit to leave it untouched (a new company starts with the backend's default text). */
   employee_responsibilities?: string
 }

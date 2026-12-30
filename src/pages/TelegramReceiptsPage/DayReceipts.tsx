@@ -24,7 +24,11 @@ import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteR
 import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptDetailDrawer from '@/pages/TelegramReceiptsPage/components/ReceiptDetailDrawer';
-import { ReceiptStateText, ReceiptTypeNumber } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import {
+	ReceiptStateText,
+	ReceiptTypeNumber,
+	sendActionLabel,
+} from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
 import {
 	useSendTelegramReceiptsMutation,
@@ -85,6 +89,15 @@ const STAT_CARDS: StatCard[] = [
 	},
 ];
 
+/** Shown only when the backend counts waiting receipts. */
+const WAITING_CARD: StatCard = {
+	status: 'waiting',
+	label: 'Kutilmoqda',
+	hint: "Tayyor bo'lgach o'zi ketadi",
+	valueClass: 'text-[#a78bfa]',
+	value: (c) => c.waiting ?? 0,
+};
+
 /** One day of "Mijoz telegramiga yuborishlar": every receipt of that day with its Telegram state. */
 export default function DayReceipts({ date, onBack }: { date: string; onBack: () => void }) {
 	const { notify } = useNotification();
@@ -112,6 +125,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 
 	const rows = useMemo(() => data?.results ?? [], [data]);
 	const counts = data?.counts;
+	const statCards = counts?.waiting === undefined ? STAT_CARDS : [...STAT_CARDS, WAITING_CARD];
 	const dayNotSent = data?.day_not_sent ?? 0;
 
 	// A ticked row shows its latest data when it is on the page (its state may have changed since).
@@ -228,9 +242,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 						<Tooltip
 							content={
 								item.can_send
-									? item.state === 'not_sent'
-										? 'Yuborish'
-										: 'Qayta yuborish'
+									? sendActionLabel(item.state)
 									: item.cannot_send_reason || "Yuborib bo'lmaydi"
 							}
 						>
@@ -239,11 +251,11 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 									type='button'
 									variant='primary'
 									size='icon'
-									aria-label='Qayta yuborish'
+									aria-label={sendActionLabel(item.state)}
 									disabled={!item.can_send}
 									onClick={() => setResendItems([item])}
 								>
-									{item.state === 'not_sent' || item.state === 'not_connected' ? <FaPaperPlane /> : <FaRedo />}
+									{['not_sent', 'not_connected', 'waiting'].includes(item.state) ? <FaPaperPlane /> : <FaRedo />}
 								</Button>
 							</span>
 						</Tooltip>
@@ -313,8 +325,13 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 				}
 				className='mb-0'
 			>
-				<div className='mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6'>
-					{STAT_CARDS.map((card) => (
+				<div
+					className={cn(
+						'mb-4 grid grid-cols-2 gap-3 md:grid-cols-3',
+						statCards.length > 6 ? 'xl:grid-cols-7' : 'xl:grid-cols-6',
+					)}
+				>
+					{statCards.map((card) => (
 						<button
 							key={card.status}
 							type='button'

@@ -1,11 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ReactNode } from 'react';
-import { FaEye, FaRedo, FaTimes, FaTrash } from 'react-icons/fa';
+import { FaEye, FaPaperPlane, FaRedo, FaTimes, FaTrash } from 'react-icons/fa';
 import { Button } from '@/components/ui';
 import { formatDateTime } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
-import { ReceiptStateText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { ReceiptStateText, sendActionLabel } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import { useTelegramReceiptDetailQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
 	receiptLabel,
@@ -84,7 +84,8 @@ export default function ReceiptDetailDrawer({ open, setOpen, row, onResend, onDe
 						)}
 						{receipt.can_send && (
 							<Button type='button' variant='primary' onClick={() => onResend(receipt)}>
-								<FaRedo className='mr-1.5' /> {receipt.state === 'not_sent' ? 'Yuborish' : 'Qayta yuborish'}
+								{receipt.state === 'waiting' ? <FaPaperPlane className='mr-1.5' /> : <FaRedo className='mr-1.5' />}
+								{sendActionLabel(receipt.state)}
 							</Button>
 						)}
 					</div>

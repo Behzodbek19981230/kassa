@@ -16,13 +16,7 @@ import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { resolveMediaUrl } from '@/lib/media';
 import { useCompanyQuery } from '@/services/company/company.queries';
-
-/** Receipts the Telegram bot may send to the client by itself. */
-const AUTO_RECEIPTS = [
-   { key: 'is_order_sent_avto_telegram', label: 'Buyurtma cheki' },
-   { key: 'is_order_debt_sent_avto_telegram', label: "Qarz to'lovi cheki" },
-   { key: 'is_vozvrat_sent_avto_telegram', label: 'Vozvrat cheki' },
-] as const;
+import { RECEIPT_SEND_MODE_OPTIONS } from '@/services/company/company.types';
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
    return <div className='mb-3 text-[11px] font-semibold tracking-wide text-ca-theme uppercase'>{children}</div>;
@@ -93,6 +87,7 @@ export default function AboutPage() {
    const { companyId, isSuperAdmin } = useCurrentCompany();
    const { data: company, isLoading, isFetching, isError, error, refetch } = useCompanyQuery(companyId);
 
+   const sendMode = company?.receipt_send_mode ?? 'manual';
    const region = company?.region_detail?.name;
    const district = company?.district_detail?.name;
    const location = [region, district].filter(Boolean).join(', ');
@@ -221,15 +216,14 @@ export default function AboutPage() {
 
                   <div className='mt-6 border-t border-ca-border pt-5'>
                      <SectionTitle>Cheklarni mijozga avtomatik yuborish</SectionTitle>
-                     <div className='flex flex-wrap gap-x-8 gap-y-3'>
-                        {AUTO_RECEIPTS.map(({ key, label }) => (
-                           <div key={key} className='flex items-center gap-2 text-sm text-ca-heading'>
-                              {label}
-                              <Badge variant={company[key] ? 'success' : 'danger'}>
-                                 {company[key] ? 'Yoqilgan' : "O'chirilgan"}
-                              </Badge>
-                           </div>
-                        ))}
+                     <div className='flex items-center gap-2 text-sm text-ca-heading'>
+                        Yuborish rejimi
+                        <Badge variant={sendMode === 'manual' ? 'default' : 'success'}>
+                           {RECEIPT_SEND_MODE_OPTIONS.find((o) => o.value === sendMode)?.label ?? sendMode}
+                        </Badge>
+                        {sendMode === 'scheduled' && company.receipt_send_time && (
+                           <span>har kuni {company.receipt_send_time.slice(0, 5)} dan</span>
+                        )}
                      </div>
                   </div>
 

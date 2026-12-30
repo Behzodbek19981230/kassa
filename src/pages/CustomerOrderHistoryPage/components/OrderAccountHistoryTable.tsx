@@ -1,6 +1,6 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { FaCheck, FaClipboardCheck, FaEdit, FaExchangeAlt, FaExclamationTriangle, FaExpand, FaPrint, FaTimesCircle, FaTrash, FaUserPlus } from 'react-icons/fa';
+import { FaCheck, FaClipboardCheck, FaEdit, FaExchangeAlt, FaExclamationTriangle, FaExpand, FaPaperPlane, FaPrint, FaTimesCircle, FaTrash, FaUserPlus } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
    Button,
@@ -32,6 +32,7 @@ import {
    ReceiptStatusCell,
    receiptStateFilterOptions,
 } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { useSendReceiptNow } from '@/pages/TelegramReceiptsPage/components/useSendReceiptNow';
 import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import type { TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
 import { cn } from '@/lib/utils';
@@ -83,6 +84,8 @@ export default function OrderAccountHistoryTable({
    } = usePermissions();
    // "Telegram" column: on "Buyurtmalar" only (not "Mijozdan qarzdorlik").
    const showTelegram = canSendTelegramReceipts && !isDebtorOnly;
+
+   const { sendNow, dialogs: sendNowDialogs } = useSendReceiptNow();
 
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -397,9 +400,23 @@ export default function OrderAccountHistoryTable({
             // Ready/update-confirm actions are hidden until the order itself is confirmed.
             const isConfirmed = Boolean(item.order_account_status);
             const canView = item.can_view !== false;
+            const receipt = showTelegram ? telegramById?.get(item.id) : undefined;
             const printSkladUrl = item.actions?.print_sklad_url;
             return (
                <div className='flex justify-end gap-1'>
+                  {receipt?.state === 'waiting' && receipt.can_send && canWrite && (
+                     <Tooltip content='Hozir yuborish'>
+                        <Button
+                           type='button'
+                           variant='primary'
+                           size='icon'
+                           aria-label='Hozir yuborish'
+                           onClick={() => sendNow(receipt)}
+                        >
+                           <FaPaperPlane />
+                        </Button>
+                     </Tooltip>
+                  )}
                   {canWrite &&
                      assignActions.map(({ isSklad, isAssigned }) => {
                         const label = isAssigned ? 'Hodimni almashtirish' : 'Hodimga biriktirish';
@@ -547,6 +564,7 @@ export default function OrderAccountHistoryTable({
             emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Ma'lumot topilmadi"}
             emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
          />
+         {sendNowDialogs}
          {assignOrder && (
             <AssignOrderEmployeesModal
                order={assignOrder.item}

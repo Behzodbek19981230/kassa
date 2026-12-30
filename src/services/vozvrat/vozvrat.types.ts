@@ -209,6 +209,11 @@ export interface VozvratOrderListItem {
 	is_delete: number;
 	comment: string;
 	update_status: number | null;
+	/** true: an Admin has not looked at it yet, so its receipt waits. Only a mark: debt and stock don't depend on it. */
+	needs_review?: boolean;
+	reviewed_by?: number | null;
+	reviewed_by_detail?: VozvratOrderUserDetail | null;
+	reviewed_at?: string | null;
 	created_by: number;
 	updated_by: number | null;
 	company: number;
@@ -219,6 +224,7 @@ export interface VozvratOrderListParams extends ListParams {
 	client?: number;
 	created_by?: number;
 	date?: string;
+	needs_review?: boolean;
 	telegram_status?: TelegramReceiptState;
 }
 

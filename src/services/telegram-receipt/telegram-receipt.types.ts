@@ -6,10 +6,14 @@ export type TelegramReceiptType = 'order' | 'debt' | 'vozvrat'
 /** `all` is accepted by the list endpoints as "every type". */
 export type TelegramReceiptTypeFilter = TelegramReceiptType | 'all'
 
-/** A receipt's Telegram state. `not_connected`: the client has no confirmed bot chat (see `cannot_send_reason`). */
+/**
+ * A receipt's Telegram state. `not_connected`: the client has no confirmed bot chat (see `cannot_send_reason`).
+ * `waiting`: goes out by itself once what it waits for happens (see `waiting_reason`).
+ */
 export type TelegramReceiptState =
   | 'not_sent'
   | 'not_connected'
+  | 'waiting'
   | 'queued'
   | 'sent'
   | 'failed'
@@ -31,6 +35,7 @@ export const RECEIPT_TYPE_SHORT_LABELS: Record<TelegramReceiptType, string> = {
 export const RECEIPT_STATE_OPTIONS: { value: TelegramReceiptState; label: string }[] = [
   { value: 'not_sent', label: 'Yuborilmagan' },
   { value: 'not_connected', label: 'Botga ulanmagan' },
+  { value: 'waiting', label: 'Kutilmoqda' },
   { value: 'queued', label: 'Navbatda' },
   { value: 'sent', label: 'Yuborildi' },
   { value: 'failed', label: 'Xato' },
@@ -56,6 +61,8 @@ export interface TelegramReceiptRow extends TelegramReceiptRef {
   paid: string
   remaining_debt: string
   state: TelegramReceiptState
+  /** What a `waiting` receipt waits for, e.g. "Soat 21:00 da yuboriladi"; empty in other states. */
+  waiting_reason?: string
   /** Why it failed; on a `sent` receipt: it is in the chat but could not be deleted. */
   error: string
   /** `failed` without a Telegram answer: the receipt may have reached the client after all. */
@@ -74,6 +81,8 @@ export interface TelegramReceiptCounts {
   total: number
   not_sent: number
   not_connected: number
+  /** Missing when the backend does not count waiting receipts separately. */
+  waiting?: number
   queued: number
   sent: number
   failed: number
@@ -124,6 +133,7 @@ export interface TelegramReceiptDatesResponse {
 export type TelegramReceiptHistoryEvent =
   | 'sent'
   | 'failed'
+  | 'waiting'
   | 'queued'
   | 'cancelled'
   | 'deleted'

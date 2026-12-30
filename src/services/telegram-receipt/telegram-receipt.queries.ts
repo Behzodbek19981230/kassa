@@ -34,7 +34,8 @@ const AUTO_SEND_DELAY_MS = 4000
 
 /**
  * For after an order, debt payment or vozvrat changes. The server messages the client by itself: a new receipt when the
- * company has automatic sending on, and any edit, deletion or restore of a record whose receipt the client already has.
+ * company's `receipt_send_mode` is not `manual`, and in any mode the edit or final deletion of a record whose receipt the
+ * client already has (moving it to the cart and back sends nothing).
  * So nothing is asked or sent from here; the "Telegram" columns are read again now and once more when the message has
  * had time to go out.
  */
