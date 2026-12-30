@@ -233,10 +233,27 @@ export const SKIP_REASON_LABELS: Record<TelegramReceiptSkipReason, string> = {
   no_message: "chatda xabar yo'q",
 }
 
+/**
+ * An unapproved debt payment or vozvrat that holds back the client's receipts. The `url` and `review_url` it comes with
+ * are the records' usual endpoints, so they are not used.
+ */
+export interface TelegramReceiptBlocker extends TelegramReceiptRef {
+  date?: string
+  datetime?: string
+  client?: number
+  client_name?: string
+  client_phone?: string
+  /** Money paid, or the returned products' total for a vozvrat. */
+  amount?: string
+  debt_before?: string
+  debt_after?: string
+  created_by?: string | null
+}
+
 export interface TelegramReceiptJobResponse {
   job: TelegramReceiptJob
   /** `blocked_by`: the unapproved debt payment or vozvrat, for `not_approved`. */
-  skipped: (TelegramReceiptRef & { reason: TelegramReceiptSkipReason; blocked_by?: TelegramReceiptRef | null })[]
+  skipped: (TelegramReceiptRef & { reason: TelegramReceiptSkipReason; blocked_by?: TelegramReceiptBlocker | null })[]
 }
 
 /** A receipt's own state inside a job. `unknown`: no answer from Telegram, needs checking. */

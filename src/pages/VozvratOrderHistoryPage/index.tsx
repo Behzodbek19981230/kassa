@@ -27,6 +27,7 @@ import ConfirmVozvratOrderModal from '@/pages/VozvratOrderHistoryPage/components
 import ConfirmVozvratUpdateModal from '@/pages/VozvratOrderHistoryPage/components/ConfirmVozvratUpdateModal';
 import DeleteVozvratOrderModal from '@/pages/VozvratOrderHistoryPage/components/DeleteVozvratOrderModal';
 import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteReceiptsModal';
+import { skippedBlockers } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
 import {
    ReceiptStatusCell,
@@ -36,7 +37,12 @@ import {
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
 import SendReceiptsButton from '@/pages/TelegramReceiptsPage/components/SendReceiptsButton';
 import { useTelegramReceiptStatusesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
-import type { TelegramReceiptRow, TelegramReceiptState } from '@/services/telegram-receipt/telegram-receipt.types';
+import type {
+   TelegramReceiptBlocker,
+   TelegramReceiptJobResponse,
+   TelegramReceiptRow,
+   TelegramReceiptState,
+} from '@/services/telegram-receipt/telegram-receipt.types';
 
 const columnHelper = createColumnHelper<VozvratOrderListItem>();
 
@@ -55,7 +61,7 @@ export default function VozvratOrderHistoryPage() {
    const [deletingItem, setDeletingItem] = useState<VozvratOrderListItem | null>(null);
    const [sendReceipt, setSendReceipt] = useState<TelegramReceiptRow | null>(null);
    const [deleteReceipt, setDeleteReceipt] = useState<TelegramReceiptRow | null>(null);
-   const [job, setJob] = useState<{ id: number; date: string } | null>(null);
+   const [job, setJob] = useState<{ id: number; date: string; blockers: TelegramReceiptBlocker[] } | null>(null);
 
    const clientFilter = columnFilters.find((f) => f.id === 'client')?.value as string | undefined;
    const createdByFilter = columnFilters.find((f) => f.id === 'created_by')?.value as string | undefined;
@@ -84,8 +90,8 @@ export default function VozvratOrderHistoryPage() {
       canSendTelegramReceipts,
    );
 
-   const startJob = (jobId: number, receipt: TelegramReceiptRow) =>
-      setJob({ id: jobId, date: receipt.datetime.slice(0, 10) });
+   const startJob = ({ job, skipped }: TelegramReceiptJobResponse, receipt: TelegramReceiptRow) =>
+      setJob({ id: job.id, date: receipt.datetime.slice(0, 10), blockers: skippedBlockers(skipped) });
 
    async function handleReview(id: number) {
       try {
@@ -383,7 +389,7 @@ export default function VozvratOrderHistoryPage() {
                setOpen={(open) => !open && setSendReceipt(null)}
                items={[sendReceipt]}
                withPreview
-               onSent={(response) => startJob(response.job.id, sendReceipt)}
+               onSent={(response) => startJob(response, sendReceipt)}
             />
          )}
          {deleteReceipt && (
@@ -391,10 +397,10 @@ export default function VozvratOrderHistoryPage() {
                open
                setOpen={(open) => !open && setDeleteReceipt(null)}
                items={[deleteReceipt]}
-               onStarted={(response) => startJob(response.job.id, deleteReceipt)}
+               onStarted={(response) => startJob(response, deleteReceipt)}
             />
          )}
-         {job && <JobProgressModal open setOpen={(open) => !open && setJob(null)} jobId={job.id} date={job.date} />}
+         {job && <JobProgressModal open setOpen={(open) => !open && setJob(null)} jobId={job.id} date={job.date} blockers={job.blockers} />}
       </>
    );
 }

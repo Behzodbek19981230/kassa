@@ -11,8 +11,8 @@ import {
 	ModalTitle,
 	useNotification,
 } from '@/components/ui';
-import { getApiErrorMessage } from '@/lib/errors';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
+import { SendErrorNotice } from '@/pages/TelegramReceiptsPage/components/ReceiptBlockers';
 import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
 import { receiptStateLabels, WAITING_SEND_WARNING } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import { useSendTelegramReceiptsMutation } from '@/services/telegram-receipt/telegram-receipt.queries';
@@ -64,8 +64,8 @@ export default function ResendReceiptsModal({
 			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
 			setOpen(false);
 			onSent(response);
-		} catch (err) {
-			notify({ title: getApiErrorMessage(err, "Yuborib bo'lmadi") });
+		} catch {
+			// Shown in this window by SendErrorNotice.
 		}
 	}
 
@@ -78,6 +78,7 @@ export default function ResendReceiptsModal({
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
+					{sendMutation.isError && <SendErrorNotice error={sendMutation.error} />}
 					<p className='mb-2 text-sm text-ca-heading'>
 						{items.length} ta chek {isResend ? 'qayta ' : ''}yuborilsinmi?
 					</p>

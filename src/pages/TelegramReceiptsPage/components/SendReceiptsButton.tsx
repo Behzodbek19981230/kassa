@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { FaPaperPlane, FaSpinner } from 'react-icons/fa';
 import { Button } from '@/components/ui';
 import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
+import { skippedBlockers } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import SendReceiptsModal from '@/pages/TelegramReceiptsPage/components/SendReceiptsModal';
 import { useActiveTelegramReceiptJobsQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
-import type { TelegramReceiptType } from '@/services/telegram-receipt/telegram-receipt.types';
+import type { TelegramReceiptBlocker, TelegramReceiptType } from '@/services/telegram-receipt/telegram-receipt.types';
 
 /**
  * "Telegramga yuborish" in a list's panel header: pick receipts, send them, watch the progress. A job still running
@@ -12,7 +13,7 @@ import type { TelegramReceiptType } from '@/services/telegram-receipt/telegram-r
  */
 export default function SendReceiptsButton({ defaultType }: { defaultType: TelegramReceiptType }) {
 	const [sendOpen, setSendOpen] = useState(false);
-	const [job, setJob] = useState<{ id: number; date: string | null } | null>(null);
+	const [job, setJob] = useState<{ id: number; date: string | null; blockers?: TelegramReceiptBlocker[] } | null>(null);
 	const { data: activeJobs } = useActiveTelegramReceiptJobsQuery(true);
 	const runningJob = activeJobs?.find((j) => j.status === 'running');
 
@@ -33,11 +34,11 @@ export default function SendReceiptsButton({ defaultType }: { defaultType: Teleg
 					open={sendOpen}
 					setOpen={setSendOpen}
 					defaultType={defaultType}
-					onSent={(response, date) => setJob({ id: response.job.id, date })}
+					onSent={(response, date) => setJob({ id: response.job.id, date, blockers: skippedBlockers(response.skipped) })}
 				/>
 			)}
 			{job && (
-				<JobProgressModal open setOpen={(open) => !open && setJob(null)} jobId={job.id} date={job.date} />
+				<JobProgressModal open setOpen={(open) => !open && setJob(null)} jobId={job.id} date={job.date} blockers={job.blockers} />
 			)}
 		</>
 	);

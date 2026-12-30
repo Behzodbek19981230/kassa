@@ -1,5 +1,6 @@
 import { createColumnHelper, type PaginationState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { FaCheck, FaEdit, FaExclamationTriangle, FaFilePdf, FaPaperPlane, FaTrash } from 'react-icons/fa';
 import {
 	Button,
@@ -95,8 +96,15 @@ export default function DebtRepaymentPage() {
 	const { notify } = useNotification();
 	const { sendNow, dialogs: sendNowDialogs } = useSendReceiptNow();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
-	const [draftFilters, setDraftFilters] = useState<FilterState>(emptyFilters);
-	const [appliedFilters, setAppliedFilters] = useState<FilterState>(emptyFilters);
+	// A link to one payment ("Ochish" on what holds a Telegram receipt back): its day and client, and the row to mark.
+	const [searchParams] = useSearchParams();
+	const [linkedFilters] = useState<FilterState>(() => {
+		const day = searchParams.get('payment_date') ?? '';
+		return { ...emptyFilters, client: searchParams.get('payment_client') ?? '', startDate: day, endDate: day };
+	});
+	const linkedPayment = Number(searchParams.get('payment')) || null;
+	const [draftFilters, setDraftFilters] = useState<FilterState>(linkedFilters);
+	const [appliedFilters, setAppliedFilters] = useState<FilterState>(linkedFilters);
 	const [printingId, setPrintingId] = useState<number | null>(null);
 
 	const hasAppliedFilters = Object.values(appliedFilters).some(Boolean);
@@ -342,6 +350,7 @@ export default function DebtRepaymentPage() {
 						<Combobox
 							clearable
 							value={draftFilters.client}
+							selectedLabel={results.find((r) => String(r.client) === draftFilters.client)?.client_name}
 							onChange={(v) => setDraftFilters((f) => ({ ...f, client: v }))}
 							loadOptions={loadClientOptions}
 							placeholder='Mijoz tanlang'
@@ -399,6 +408,7 @@ export default function DebtRepaymentPage() {
 					enableColumnFilters={false}
 					enableColumnVisibility
 					columnVisibilityKey='debt-repayments'
+					getRowClassName={(row) => (row.id === linkedPayment ? 'bg-ca-orange/10' : undefined)}
 					enableStriping
 					isLoading={isLoading || isFetching}
 					emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Ma'lumot topilmadi"}

@@ -62,9 +62,8 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 		e.stopPropagation();
 		if (!values.consignor) return setFormError("Yuk jo'natuvchini tanlang");
 		if (!values.code.trim()) return setFormError('Tovar kodini kiriting');
-		if (values.type_count && !(Number(values.type_count) >= 1)) {
-			return setFormError("1 karobkadagi soni 1 dan kam bo'lmasligi kerak");
-		}
+		if (!values.type) return setFormError('Turini tanlang');
+		if (!(Number(values.type_count) >= 1)) return setFormError('1 karobkada nechta ekanini kiriting (kamida 1)');
 		if (SIZE_FIELDS.some(([key]) => !(Number(values[key]) > 0))) {
 			return setFormError("Eni, bo'yi, balandligi va kg 0 dan katta bo'lishi kerak");
 		}
@@ -76,8 +75,8 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 					...values,
 					consignor: Number(values.consignor),
 					code: values.code.trim(),
-					type: values.type ? Number(values.type) : null,
-					type_count: values.type_count ? Number(values.type_count) : null,
+					type: Number(values.type),
+					type_count: Number(values.type_count),
 					warehouse: values.warehouse ? Number(values.warehouse) : null,
 				},
 			});
@@ -116,16 +115,15 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									onChange={(e) => set({ code: e.target.value })}
 								/>
 							</FormField>
-							<FormField label='Turi' horizontal={false} className='col-span-2 mb-0'>
+							<FormField label='Turi' required horizontal={false} className='col-span-2 mb-0'>
 								<Combobox
 									value={values.type}
 									selectedLabel={product?.type_name ?? undefined}
 									onChange={(value) => set({ type: value })}
 									loadOptions={loadProductTypeOptions}
-									clearable
 								/>
 							</FormField>
-							<FormField label='1 karobkada nechta' htmlFor='product-type-count' horizontal={false} className='col-span-2 mb-0'>
+							<FormField label='1 karobkada nechta' required htmlFor='product-type-count' horizontal={false} className='col-span-2 mb-0'>
 								<PriceInput
 									id='product-type-count'
 									decimals={0}

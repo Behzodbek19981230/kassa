@@ -18,6 +18,7 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
+import ReceiptBlockers from '@/pages/TelegramReceiptsPage/components/ReceiptBlockers';
 import { JobItemStatusText } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import {
 	useStopTelegramReceiptJobMutation,
@@ -26,6 +27,7 @@ import {
 import {
 	receiptKey,
 	receiptLabel,
+	type TelegramReceiptBlocker,
 	type TelegramReceiptJobItemStatus,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
@@ -57,10 +59,12 @@ interface JobProgressModalProps {
 	date?: string | null;
 	/** The client whose receipts are being viewed, so that "Yuborilganlarni ko'rish" stays on them. */
 	client?: number;
+	/** Records to approve before the receipts left out of this job can go. */
+	blockers?: TelegramReceiptBlocker[];
 }
 
 /** Live progress of a send or delete job. Closing it does not stop the job. */
-export default function JobProgressModal({ open, setOpen, jobId, date, client }: JobProgressModalProps) {
+export default function JobProgressModal({ open, setOpen, jobId, date, client, blockers = [] }: JobProgressModalProps) {
 	const navigate = useNavigate();
 	const { notify } = useNotification();
 	const { data } = useTelegramReceiptJobQuery(jobId);
@@ -105,6 +109,12 @@ export default function JobProgressModal({ open, setOpen, jobId, date, client }:
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>
+					{blockers.length > 0 && (
+						<ReceiptBlockers
+							blockers={blockers}
+							doneText="Tasdiqlandi. O'tkazib yuborilgan cheklar navbati bilan o'zi ketadi."
+						/>
+					)}
 					<div className='mb-2 flex flex-wrap items-baseline gap-x-5 gap-y-1'>
 						<span className='text-2xl font-bold text-ca-heading'>
 							{processed} / {total}

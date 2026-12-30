@@ -30,6 +30,7 @@ import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { cn } from '@/lib/utils';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
+import { SendErrorNotice } from '@/pages/TelegramReceiptsPage/components/ReceiptBlockers';
 import ReceiptPreview from '@/pages/TelegramReceiptsPage/components/ReceiptPreview';
 import { ReceiptStatusCell, WAITING_SEND_WARNING } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import {
@@ -151,8 +152,8 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
 			setOpen(false);
 			onSent(response, date);
-		} catch (err) {
-			notify({ title: getApiErrorMessage(err, "Cheklarni yuborib bo'lmadi") });
+		} catch {
+			// Shown in this window by SendErrorNotice.
 		}
 	}
 
@@ -165,6 +166,11 @@ export default function SendReceiptsModal({ open, setOpen, defaultType, onSent }
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody className='p-0'>
+					{sendMutation.isError && (
+						<div className='px-[15px] pt-[15px]'>
+							<SendErrorNotice error={sendMutation.error} />
+						</div>
+					)}
 					<div className='grid grid-cols-1 lg:grid-cols-[1fr_320px]'>
 						<div className='min-w-0 p-[15px]'>
 							{/* Above the table: inside a modal the select menu opens in place and must not slide under it. */}

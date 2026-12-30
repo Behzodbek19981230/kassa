@@ -23,13 +23,14 @@ import { cn } from '@/lib/utils';
 import ClientFilter from '@/pages/TelegramReceiptsPage/components/ClientFilter';
 import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteReceiptsModal';
 import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
-import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
+import { skippedBlockers, skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
 import ReceiptDetailDrawer from '@/pages/TelegramReceiptsPage/components/ReceiptDetailDrawer';
 import {
 	ReceiptStateText,
 	ReceiptTypeNumber,
 	sendActionLabel,
 } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
+import { SendErrorModal } from '@/pages/TelegramReceiptsPage/components/ReceiptBlockers';
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
 import { ALL_DAYS } from '@/pages/TelegramReceiptsPage/utils';
 import {
@@ -41,6 +42,7 @@ import {
 	RECEIPT_TYPE_OPTIONS,
 	receiptKey,
 	type TelegramReceiptCounts,
+	type TelegramReceiptBlocker,
 	type TelegramReceiptJobResponse,
 	type TelegramReceiptRow,
 	type TelegramReceiptState,
@@ -126,6 +128,9 @@ export default function DayReceipts({ date, client, onClientChange, onBack }: Da
 	const [resendItems, setResendItems] = useState<TelegramReceiptRow[] | null>(null);
 	const [deleteItems, setDeleteItems] = useState<TelegramReceiptRow[] | null>(null);
 	const [jobId, setJobId] = useState<number | null>(null);
+	const [jobBlockers, setJobBlockers] = useState<TelegramReceiptBlocker[]>([]);
+	/** Why "Yuborilmaganlarni yuborish" sent nothing. */
+	const [sendError, setSendError] = useState<unknown>(null);
 	const [loadingNotSent, setLoadingNotSent] = useState(false);
 
 	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptListQuery({
@@ -157,6 +162,7 @@ export default function DayReceipts({ date, client, onClientChange, onBack }: Da
 		setSelected(new Map());
 		setDrawerRow(null);
 		setJobId(response.job.id);
+		setJobBlockers(skippedBlockers(response.skipped));
 	}
 
 	function toggleRow(row: TelegramReceiptRow, checked: boolean) {
@@ -202,7 +208,7 @@ export default function DayReceipts({ date, client, onClientChange, onBack }: Da
 			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
 			startJob(response);
 		} catch (err) {
-			notify({ title: getApiErrorMessage(err, "Cheklarni yuborib bo'lmadi") });
+			setSendError(err);
 		}
 	}
 
@@ -490,8 +496,16 @@ export default function DayReceipts({ date, client, onClientChange, onBack }: Da
 				/>
 			)}
 			{jobId != null && (
-				<JobProgressModal open setOpen={(open) => !open && setJobId(null)} jobId={jobId} date={date ?? ALL_DAYS} client={client} />
+				<JobProgressModal
+					open
+					setOpen={(open) => !open && setJobId(null)}
+					jobId={jobId}
+					date={date ?? ALL_DAYS}
+					client={client}
+					blockers={jobBlockers}
+				/>
 			)}
+			{sendError != null && <SendErrorModal error={sendError} onClose={() => setSendError(null)} />}
 		</>
 	);
 }
