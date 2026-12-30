@@ -86,11 +86,13 @@ export function useUpdateDebtRepaymentMutation() {
   })
 }
 
-export function useSetDebtRepaymentReadMutation() {
+export function useReviewDebtRepaymentMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, isRead }: { id: number; isRead: boolean }) => debtRepaymentService.setRead(id, isRead),
+    mutationFn: (id: number) => debtRepaymentService.review(id),
     onSuccess: () => {
+      // The payment's receipt may have been waiting for this.
+      refreshReceiptStatuses(queryClient)
       queryClient.invalidateQueries({ queryKey: debtRepaymentKeys.all })
     },
   })

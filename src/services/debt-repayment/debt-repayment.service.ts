@@ -44,8 +44,9 @@ export const debtRepaymentService = {
     const { data } = await apiClient.put<DebtRepayment>(`/debt-repayment/${id}/`, payload)
     return data
   },
-  setRead: async (id: number, isRead: boolean) => {
-    const { data } = await apiClient.patch<DebtRepayment>(`/debt-repayment/${id}/`, { is_read: isRead })
+  /** Confirms the payment (`is_read: true`); Admin / Super Admin only (403 for others), repeating it is harmless. */
+  review: async (id: number) => {
+    const { data } = await apiClient.post<DebtRepayment>(`/debt-repayment/${id}/review/`)
     return data
   },
   listDraftGrouped: async (params?: DebtRepaymentDraftListParams) => {

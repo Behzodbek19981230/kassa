@@ -130,6 +130,7 @@ export interface DebtRepaymentGroupedItem {
   zdacha_dollar: string
   text: string
   print_url: string
+  /** false: not confirmed by an Admin / Super Admin yet, so its receipt waits. Debt and kassa don't depend on it. */
   is_read: boolean
 }
 

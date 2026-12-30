@@ -9,13 +9,12 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
-import { useSetDebtRepaymentReadMutation } from '@/services/debt-repayment/debt-repayment.queries';
+import { useReviewDebtRepaymentMutation } from '@/services/debt-repayment/debt-repayment.queries';
 
 interface DebtRepaymentReadConfirmModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	id: number;
-	isRead: boolean;
 	clientName?: string;
 }
 
@@ -23,18 +22,17 @@ export default function DebtRepaymentReadConfirmModal({
 	open,
 	setOpen,
 	id,
-	isRead,
 	clientName,
 }: DebtRepaymentReadConfirmModalProps) {
 	const { notify } = useNotification();
-	const setReadMutation = useSetDebtRepaymentReadMutation();
+	const reviewMutation = useReviewDebtRepaymentMutation();
 
 	async function handleConfirm() {
 		try {
-			await setReadMutation.mutateAsync({ id, isRead });
+			await reviewMutation.mutateAsync(id);
 			setOpen(false);
 		} catch (err) {
-			notify({ title: 'Xatolik', text: getApiErrorMessage(err, "Holatni o'zgartirib bo'lmadi") });
+			notify({ title: 'Xatolik', text: getApiErrorMessage(err, "To'lovni tasdiqlab bo'lmadi") });
 		}
 	}
 
@@ -54,7 +52,7 @@ export default function DebtRepaymentReadConfirmModal({
 					<Button type='button' variant='white' onClick={() => setOpen(false)}>
 						Bekor qilish
 					</Button>
-					<Button type='button' variant='success' onClick={handleConfirm} loading={setReadMutation.isPending}>
+					<Button type='button' variant='success' onClick={handleConfirm} loading={reviewMutation.isPending}>
 						Tasdiqlash
 					</Button>
 				</ModalFooter>

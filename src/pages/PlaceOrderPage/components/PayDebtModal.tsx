@@ -144,7 +144,7 @@ export default function PayDebtModal({ open, setOpen, companyId, clientId, onPai
 		<Modal open={open} onOpenChange={setOpen}>
 			<ModalContent className='max-w-2xl'>
 				<ModalHeader>
-					<ModalTitle>Qarz to'lash</ModalTitle>
+					<ModalTitle>Qarz to'lash{client?.fio && `: ${client.fio}`}</ModalTitle>
 				</ModalHeader>
 				<form onSubmit={onSubmit} noValidate>
 					<ModalBody>

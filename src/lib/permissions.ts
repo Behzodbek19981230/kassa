@@ -179,6 +179,8 @@ export function usePermissions() {
 
 	// "Ko'rib chiqdim" on a vozvrat: Super Admin + Admin (the API answers 403 to anyone else).
 	const canReviewVozvrat = isSuperAdmin || isAdmin;
+	// "Tasdiqlash" on a debt payment (`is_read`): the same two roles.
+	const canReviewDebtRepayment = isSuperAdmin || isAdmin;
 
 	// "Kassa" (joriy kassa, harakatlar, topshirish, tarix): Super Admin + Admin. Cancelling a closing: Super Admin only.
 	// Only users with `is_kassa`.
@@ -283,6 +285,7 @@ export function usePermissions() {
 		canViewCatalog,
 		canSendTelegramReceipts,
 		canReviewVozvrat,
+		canReviewDebtRepayment,
 		canViewKassa,
 		canViewAllKassaTypes,
 		canViewPaymentCards,

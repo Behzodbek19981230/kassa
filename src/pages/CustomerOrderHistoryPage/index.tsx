@@ -19,7 +19,7 @@ export default function CustomerOrderHistoryPage() {
 	const navigate = useNavigate();
 	const { canWrite } = useCurrentCompany();
 	const {
-		isSuperAdmin,
+		canReviewDebtRepayment,
 		canManageOrderCart,
 		canSendTelegramReceipts,
 		orderStaffIsSklad,
@@ -42,8 +42,8 @@ export default function CustomerOrderHistoryPage() {
 	const { data: cartDraftData } = useOrderCartGroupedListQuery({ is_active: true, limit: 1 }, canManageOrderCart);
 	const cartDraftCount = cartDraftData?.pagination.total ?? 0;
 
-	// Unread count for the "To'langan qarzlar" tab badge (Super Admin only), fetched even while another tab is open.
-	const { data: debtRepaymentData } = useDebtRepaymentGroupedListQuery({ page: 1, limit: 1 }, isSuperAdmin);
+	// Unread count for the "To'langan qarzlar" tab badge (whoever may confirm payments), fetched even while another tab is open.
+	const { data: debtRepaymentData } = useDebtRepaymentGroupedListQuery({ page: 1, limit: 1 }, canReviewDebtRepayment);
 	const debtRepaymentUnread = debtRepaymentData?.unreadTotal ?? 0;
 
 	const { data: newClaimCount = 0 } = useBrokenClaimNewCountQuery(canViewBrokenClaims);
@@ -90,7 +90,7 @@ export default function CustomerOrderHistoryPage() {
 					label: (
 						<span className='flex items-center gap-1.5'>
 							To'langan qarzlar
-							{isSuperAdmin && debtRepaymentUnread > 0 && <Badge variant='danger'>{debtRepaymentUnread}</Badge>}
+							{canReviewDebtRepayment && debtRepaymentUnread > 0 && <Badge variant='danger'>{debtRepaymentUnread}</Badge>}
 						</span>
 					),
 					content: <DebtRepaymentPage />,

@@ -89,9 +89,9 @@ function toDebtRepayment(item: DebtRepaymentGroupedItem): DebtRepayment {
 
 export default function DebtRepaymentPage() {
 	const { canWrite } = useCurrentCompany();
-	const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts } = usePermissions();
-	// Everyone can view the list (the server sends each role its own payments); confirming is Super Admin only.
-	const canManage = canWrite && isSuperAdmin;
+	const { canEditRecord, canDeleteRecord, canReviewDebtRepayment, canSendTelegramReceipts } = usePermissions();
+	// Everyone can view the list (the server sends each role its own payments); confirming is Super Admin + Admin.
+	const canReview = canWrite && canReviewDebtRepayment;
 	const { notify } = useNotification();
 	const { sendNow, dialogs: sendNowDialogs } = useSendReceiptNow();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -265,7 +265,7 @@ export default function DebtRepaymentPage() {
 								</Button>
 							</Tooltip>
 						)}
-						{canManage && !item.is_read && (
+						{canReview && !item.is_read && (
 							<OpenDialogButton
 								element={(props) => <Button {...props} />}
 								elementProps={{
@@ -274,7 +274,7 @@ export default function DebtRepaymentPage() {
 									'aria-label': 'Tasdiqlash',
 								}}
 								dialog={DebtRepaymentReadConfirmModal}
-								dialogProps={{ id: item.id, isRead: true, clientName: item.client_name }}
+								dialogProps={{ id: item.id, clientName: item.client_name }}
 							/>
 						)}
 						<Button
