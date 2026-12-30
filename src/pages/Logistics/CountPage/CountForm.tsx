@@ -28,14 +28,13 @@ import { useLeaveTo } from '@/pages/Logistics/useGoBack';
 import { type LogisticsDocumentKind, useCountMutation } from '@/services/logistics/logistics.queries';
 import type { ShortagePayer } from '@/services/logistics/logistics.types';
 
-/** Tovar kodi, nomi, bizdagi tovar, jo'natilgan, sanaldi, farq */
-const COLUMN_WIDTHS = [110, 200, 220, 100, 140, 90];
+/** Tovar kodi, bizdagi tovar, jo'natilgan, sanaldi, farq */
+const COLUMN_WIDTHS = [160, 300, 100, 140, 90];
 
 interface CountItem {
 	id: number;
 	product: number;
 	code: string;
-	name: string;
 	warehouse: number | null;
 	warehouse_name: string | null;
 	quantity: number;
@@ -154,7 +153,6 @@ export default function CountForm({ document }: { document: CountDocument }) {
 						<TableHeader>
 							<TableRow>
 								<Th>Tovar kodi</Th>
-								<Th>Nomi</Th>
 								<Th>Bizdagi tovar</Th>
 								<Th num>Jo'natilgan</Th>
 								<Th num>Sanaldi</Th>
@@ -165,7 +163,6 @@ export default function CountForm({ document }: { document: CountDocument }) {
 							{items.map((item) => (
 								<TableRow key={item.id}>
 									<Td strong>{item.code}</Td>
-									<Td>{item.name}</Td>
 									<Td>
 										{item.warehouse ? (
 											item.warehouse_name
@@ -197,7 +194,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 								</TableRow>
 							))}
 							<TableRow className={TOTAL_ROW_CLASS}>
-								<Td colSpan={3}>Jami</Td>
+								<Td colSpan={2}>Jami</Td>
 								<Td num>{formatCount(items.reduce((sum, item) => sum + Number(item.quantity), 0))}</Td>
 								<Td num>{formatCount(payload.reduce((sum, item) => sum + item.counted, 0))}</Td>
 								<Td num>
@@ -239,7 +236,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 
 			{linking && (
 				<LinkProductModal
-					product={{ id: linking.product, code: linking.code, name: linking.name }}
+					product={{ id: linking.product, code: linking.code }}
 					onClose={() => setLinking(null)}
 				/>
 			)}

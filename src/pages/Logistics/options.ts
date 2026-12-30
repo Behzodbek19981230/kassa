@@ -7,6 +7,7 @@ import {
 	loadLogisticsCompanyOptions,
 	logisticsWarehouseLabel,
 } from '@/pages/TwoStageImport/options';
+import { brandSizeTypeService } from '@/services/brand-size-type/brand-size-type.service';
 import { consignorService } from '@/services/consignor/consignor.service';
 import { countryService } from '@/services/country/country.service';
 import type {
@@ -196,6 +197,17 @@ export const loadTypeSkladOptions = async ({ search, page }: ComboboxLoadParams)
 	};
 };
 
+/** Types a logistics product may have: only those with "Xitoy import" on. */
+export const loadProductTypeOptions: Loader = async ({ search }) => {
+	const data = await brandSizeTypeService.list({ is_xitoy_import: true, limit: ALL });
+	return {
+		options: data.results
+			.filter((type) => matches(type.name, search))
+			.map((type) => ({ value: String(type.id), label: type.name })),
+		hasMore: false,
+	};
+};
+
 function productLabel(product: Warehouse) {
 	const parts = [
 		product.brand_detail?.name,
@@ -206,20 +218,57 @@ function productLabel(product: Warehouse) {
 	return `#${product.id} ${parts.filter((part) => part !== undefined && part !== null && part !== '').join(' | ')}`;
 }
 
-const createProductLoader =
-	(isXitoyImport?: boolean): Loader =>
-	async ({ search, page }) => {
-		const data = await warehouseService.list({
-			search: search || undefined,
-			page,
-			limit: 30,
-			is_xitoy_import: isXitoyImport,
+/** Lower case, without punctuation: "BBB003" finds "BBB-003". */
+const searchable = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '');
+
+/** Every typed word must be somewhere in the label, in any order. */
+function matchesWords(label: string, search: string) {
+	const text = searchable(label);
+	return searchable(search)
+		.split(/\s+/)
+		.every((word) => text.includes(word));
+}
+
+const PRODUCTS_CACHE_MS = 60_000;
+
+/** `/warehouse/` ignores `search`, so a search loads all the cards (kept for a minute) and filters them here. */
+const createProductLoader = (isXitoyImport?: boolean): Loader => {
+	const toOption = (product: Warehouse) => ({ value: String(product.id), label: productLabel(product) });
+	let cache: { loadedAt: number; options: Promise<ComboboxOption[]> } | undefined;
+
+	async function fetchAll() {
+		const options: ComboboxOption[] = [];
+		for (let page = 1, lastPage = 1; page <= lastPage; page += 1) {
+			const data = await warehouseService.list({ page, limit: ALL, is_xitoy_import: isXitoyImport });
+			options.push(...data.results.map(toOption));
+			lastPage = data.pagination.lastPage;
+		}
+		return options;
+	}
+
+	function loadAll() {
+		if (cache && Date.now() - cache.loadedAt < PRODUCTS_CACHE_MS) return cache.options;
+		const entry = { loadedAt: Date.now(), options: fetchAll() };
+		cache = entry;
+		// A failed load is not kept, so the next search tries again.
+		entry.options.catch(() => {
+			if (cache === entry) cache = undefined;
 		});
+		return entry.options;
+	}
+
+	return async ({ search, page }) => {
+		if (search.trim()) {
+			const options = await loadAll();
+			return { options: options.filter((option) => matchesWords(option.label, search)), hasMore: false };
+		}
+		const data = await warehouseService.list({ page, limit: 30, is_xitoy_import: isXitoyImport });
 		return {
-			options: data.results.map((product) => ({ value: String(product.id), label: productLabel(product) })),
+			options: data.results.map(toOption),
 			hasMore: data.pagination.currentPage < data.pagination.lastPage,
 		};
 	};
+};
 
 /** Our own product cards ("Bizdagi tovar"), for filtering. */
 export const loadWarehouseProductOptions = createProductLoader();

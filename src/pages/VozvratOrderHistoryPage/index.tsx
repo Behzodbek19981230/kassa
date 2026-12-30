@@ -23,6 +23,7 @@ import { useReviewVozvratOrderMutation, useVozvratOrderListQuery } from '@/servi
 import type { VozvratOrderListItem } from '@/services/vozvrat/vozvrat.types';
 import { userService } from '@/services/user/user.service';
 import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
+import ConfirmVozvratOrderModal from '@/pages/VozvratOrderHistoryPage/components/ConfirmVozvratOrderModal';
 import ConfirmVozvratUpdateModal from '@/pages/VozvratOrderHistoryPage/components/ConfirmVozvratUpdateModal';
 import DeleteVozvratOrderModal from '@/pages/VozvratOrderHistoryPage/components/DeleteVozvratOrderModal';
 import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteReceiptsModal';
@@ -45,7 +46,8 @@ const userLabel = (u: { username: string; first_name: string; last_name: string 
 export default function VozvratOrderHistoryPage() {
    const navigate = useNavigate();
    const { canWrite } = useCurrentCompany();
-   const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts, canReviewVozvrat } = usePermissions();
+   const { canEditRecord, canDeleteRecord, isSuperAdmin, canSendTelegramReceipts, canReviewVozvrat, canConfirmVozvrat } =
+      usePermissions();
    const { notify } = useNotification();
    const reviewMutation = useReviewVozvratOrderMutation();
    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
@@ -163,6 +165,27 @@ export default function VozvratOrderHistoryPage() {
          header: 'Izoh',
          enableColumnFilter: false,
       }),
+      ...(canConfirmVozvrat
+         ? [
+            columnHelper.accessor('confirmation', {
+               header: 'Tasdiqlash',
+               size: 130,
+               enableColumnFilter: false,
+               cell: ({ row }) => {
+                  if (row.original.confirmation) return <span className='text-ca-green'>Tasdiqlangan</span>;
+                  if (!canWrite) return <span className='text-ca-orange'>Tasdiqlanmagan</span>;
+                  return (
+                     <OpenDialogButton
+                        element={(props) => <Button {...props} />}
+                        elementProps={buttonProps('Tasdiqlash', 'success', 'xs')}
+                        dialog={ConfirmVozvratOrderModal}
+                        dialogProps={{ id: row.original.id }}
+                     />
+                  );
+               },
+            }),
+         ]
+         : []),
       columnHelper.accessor('needs_review', {
          header: "Ko'rib chiqish",
          size: 150,

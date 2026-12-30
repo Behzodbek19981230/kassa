@@ -24,7 +24,11 @@ export interface LogisticsProduct {
 	consignor: number;
 	consignor_name: string;
 	code: string;
-	name: string;
+	/** Kind of packaging (`/brand-size-type/`); null on products saved before it was added. */
+	type?: number | null;
+	type_name?: string | null;
+	/** How many pieces are in one box. Only information: quantities and prices are not multiplied by it. */
+	type_count?: number | null;
 	/** Centimetres. */
 	width: string;
 	length: string;
@@ -43,7 +47,8 @@ export interface LogisticsProduct {
 export interface LogisticsProductPayload {
 	consignor: number;
 	code: string;
-	name: string;
+	type: number | null;
+	type_count: number | null;
 	width: string;
 	length: string;
 	height: string;
@@ -140,7 +145,6 @@ export interface CargoItem extends DocumentItemMoney {
 	id: number;
 	product: number;
 	code: string;
-	name: string;
 	volume_m3: string;
 	warehouse: number | null;
 	warehouse_name: string | null;
@@ -306,7 +310,6 @@ export interface TripItem extends DocumentItemMoney {
 	cargo_item: number;
 	product: number;
 	code: string;
-	name: string;
 	warehouse: number | null;
 	warehouse_name: string | null;
 	quantity: number;
@@ -367,7 +370,6 @@ export interface LogisticsStockItem {
 	cargo: number;
 	cargo_number: string;
 	code: string;
-	name: string;
 	width: string;
 	length: string;
 	height: string;

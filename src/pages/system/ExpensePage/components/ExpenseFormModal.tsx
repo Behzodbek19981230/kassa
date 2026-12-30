@@ -17,9 +17,11 @@ import {
 	ModalHeader,
 	ModalTitle,
 	PriceInput,
+	Textarea,
 	useNotification,
 } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
+import { nowTimeTashkent, todayTashkent } from '@/lib/date';
 import { formatNumber, roundMoney } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { useCashRegisterSummaryQuery } from '@/services/cash-register/cash-register.queries';
@@ -50,6 +52,8 @@ const expenseFormSchema = z
 		nomi: z.string().min(1, 'Nomi kiritilishi shart'),
 		type: z.string().min(1, 'Turi tanlanishi shart'),
 		date_cr: z.string().min(1, 'Sana kiritilishi shart'),
+		time_cr: z.string(),
+		comment: z.string(),
 		sum_som: z.string(),
 		summ_dollar: z.string(),
 		summ_cart: z.string(),
@@ -98,6 +102,8 @@ export default function ExpenseFormModal({ open, setOpen, mode, item }: ExpenseF
 						nomi: item.nomi,
 						type: String(item.type),
 						date_cr: item.date_cr,
+						time_cr: item.time_cr?.slice(0, 5) ?? '',
+						comment: item.comment ?? '',
 						sum_som: amountOrEmpty(item.sum_som),
 						summ_dollar: amountOrEmpty(item.summ_dollar),
 						summ_cart: amountOrEmpty(item.summ_cart),
@@ -106,7 +112,9 @@ export default function ExpenseFormModal({ open, setOpen, mode, item }: ExpenseF
 				: {
 						nomi: '',
 						type: '',
-						date_cr: new Date().toISOString().slice(0, 10),
+						date_cr: todayTashkent(),
+						time_cr: nowTimeTashkent(),
+						comment: '',
 						sum_som: '',
 						summ_dollar: '',
 						summ_cart: '',
@@ -198,6 +206,8 @@ export default function ExpenseFormModal({ open, setOpen, mode, item }: ExpenseF
 			nomi: values.nomi.trim(),
 			type: Number(values.type),
 			date_cr: values.date_cr,
+			time_cr: values.time_cr || (mode === 'edit' ? null : undefined),
+			comment: values.comment.trim() || null,
 			sum_som: num(values.sum_som),
 			summ_dollar: num(values.summ_dollar),
 			summ_cart: num(values.summ_cart),
@@ -242,8 +252,8 @@ export default function ExpenseFormModal({ open, setOpen, mode, item }: ExpenseF
 						<FormField label='Nomi' error={errors.nomi?.message} required horizontal={false} className='mb-3'>
 							<Input {...register('nomi')} />
 						</FormField>
-						<div className='mb-3 grid grid-cols-2 gap-3'>
-							<FormField label='Turi' error={errors.type?.message} required horizontal={false} className='mb-0'>
+						<div className='mb-3 grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]'>
+							<FormField label='Turi' error={errors.type?.message} required horizontal={false} className='col-span-2 mb-0 sm:col-span-1'>
 								<Controller
 									name='type'
 									control={control}
@@ -265,6 +275,9 @@ export default function ExpenseFormModal({ open, setOpen, mode, item }: ExpenseF
 									control={control}
 									render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} />}
 								/>
+							</FormField>
+							<FormField label='Vaqt' htmlFor='expense-time' horizontal={false} className='mb-0'>
+								<Input id='expense-time' type='time' {...register('time_cr')} />
 							</FormField>
 						</div>
 						<div className='mb-3 grid grid-cols-2 gap-3'>
@@ -326,8 +339,11 @@ export default function ExpenseFormModal({ open, setOpen, mode, item }: ExpenseF
 								</FormField>
 							)}
 						</div>
-						<FormField label='Umumiy summa ($)' horizontal={false} className='mb-0'>
+						<FormField label='Umumiy summa ($)' horizontal={false} className='mb-3'>
 							<PriceInput value={allSummDollar ? allSummDollar.toFixed(2) : ''} placeholder='0' disabled />
+						</FormField>
+						<FormField label='Izoh' htmlFor='expense-comment' horizontal={false} className='mb-0'>
+							<Textarea id='expense-comment' rows={2} {...register('comment')} />
 						</FormField>
 					</ModalBody>
 					<ModalFooter>

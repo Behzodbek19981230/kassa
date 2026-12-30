@@ -97,7 +97,6 @@ export default function TripDetailPage() {
 						<TableHeader>
 							<TableRow>
 								<Th>Tovar kodi</Th>
-								<Th>Nomi</Th>
 								<Th>Bizdagi tovar</Th>
 								<Th num>Jo'natilgan</Th>
 								{isCounted && (
@@ -125,7 +124,6 @@ export default function TripDetailPage() {
 							{items.map((item) => (
 								<TableRow key={item.id}>
 									<Td strong>{item.code}</Td>
-									<Td>{item.name}</Td>
 									<Td>{item.warehouse_name || "Bog'lanmagan"}</Td>
 									<Td num>{formatCount(item.quantity)}</Td>
 									{isCounted && (
@@ -183,7 +181,7 @@ export default function TripDetailPage() {
 								</TableRow>
 							))}
 							<TableRow className={TOTAL_ROW_CLASS}>
-								<Td colSpan={3}>Jami</Td>
+								<Td colSpan={2}>Jami</Td>
 								<Td num>{formatCount(total('quantity'))}</Td>
 								{isCounted && (
 									<>

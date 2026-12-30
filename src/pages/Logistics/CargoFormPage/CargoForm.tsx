@@ -125,7 +125,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 			? cargo.items.map((item) => ({
 					key: String(item.id),
 					product: String(item.product),
-					label: `${item.code}, ${item.name}`,
+					label: item.code,
 					quantity: String(Number(item.quantity)),
 					price: savedAmount(item.price_yuan, item.price_dollar),
 				}))
@@ -151,7 +151,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 	const productById = useMemo(() => new Map((products ?? []).map((p) => [String(p.id), p])), [products]);
 	// One array for every row: a cargo can have hundreds of them.
 	const productOptions = useMemo(
-		() => (products ?? []).map((p) => ({ value: String(p.id), label: `${p.code}, ${p.name}` })),
+		() => (products ?? []).map((p) => ({ value: String(p.id), label: p.code })),
 		[products],
 	);
 	const isDirect = values.route === DIRECT;
@@ -379,7 +379,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 										<Td>
 											<Combobox
 												value={row.product}
-												selectedLabel={product ? `${product.code}, ${product.name}` : row.label}
+												selectedLabel={product?.code ?? row.label}
 												onChange={(value, option) => setRow(row.key, { product: value, label: option?.label ?? '' })}
 												options={productOptions}
 												placeholder={values.consignor ? 'Kodni tanlang' : "Avval jo'natuvchini tanlang"}
@@ -478,7 +478,7 @@ export default function CargoForm({ cargo, customsCompanyId }: CargoFormProps) {
 					consignor={{ id: values.consignor, name: values.consignorName }}
 					onClose={() => setAddingProduct(false)}
 					onSaved={(product) => {
-						const added = { product: String(product.id), label: `${product.code}, ${product.name}` };
+						const added = { product: String(product.id), label: product.code };
 						// Fill the first row still without a product, or append one.
 						setRows((prev) => {
 							const free = prev.findIndex((row) => !row.product);

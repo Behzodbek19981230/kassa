@@ -15,7 +15,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { FormError } from '@/pages/Logistics/components/shared';
-import { loadOutsideConsignorOptions, loadLinkableProductOptions } from '@/pages/Logistics/options';
+import { loadLinkableProductOptions, loadOutsideConsignorOptions, loadProductTypeOptions } from '@/pages/Logistics/options';
 import { useSaveLogisticsProductMutation } from '@/services/logistics/logistics.queries';
 import type { LogisticsProduct } from '@/services/logistics/logistics.types';
 
@@ -44,7 +44,8 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 	const [values, setValues] = useState({
 		consignor: product ? String(product.consignor) : (consignor?.id ?? ''),
 		code: product?.code ?? '',
-		name: product?.name ?? '',
+		type: product?.type ? String(product.type) : '',
+		type_count: product?.type_count ? String(product.type_count) : '',
 		width: plain(product?.width),
 		length: plain(product?.length),
 		height: plain(product?.height),
@@ -60,7 +61,10 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 		// The modal can sit inside the cargo form's page; its submit must not reach anything above.
 		e.stopPropagation();
 		if (!values.consignor) return setFormError("Yuk jo'natuvchini tanlang");
-		if (!values.code.trim() || !values.name.trim()) return setFormError('Tovar kodi va nomini kiriting');
+		if (!values.code.trim()) return setFormError('Tovar kodini kiriting');
+		if (values.type_count && !(Number(values.type_count) >= 1)) {
+			return setFormError("1 karobkadagi soni 1 dan kam bo'lmasligi kerak");
+		}
 		if (SIZE_FIELDS.some(([key]) => !(Number(values[key]) > 0))) {
 			return setFormError("Eni, bo'yi, balandligi va kg 0 dan katta bo'lishi kerak");
 		}
@@ -72,7 +76,8 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 					...values,
 					consignor: Number(values.consignor),
 					code: values.code.trim(),
-					name: values.name.trim(),
+					type: values.type ? Number(values.type) : null,
+					type_count: values.type_count ? Number(values.type_count) : null,
 					warehouse: values.warehouse ? Number(values.warehouse) : null,
 				},
 			});
@@ -103,7 +108,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									disabled={isUsed || consignor !== undefined}
 								/>
 							</FormField>
-							<FormField label='Tovar kodi' required htmlFor='product-code' horizontal={false} className='col-span-2 mb-0'>
+							<FormField label='Tovar kodi' required htmlFor='product-code' horizontal={false} className='col-span-2 mb-0 sm:col-span-4'>
 								<Input
 									id='product-code'
 									value={values.code}
@@ -111,8 +116,23 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									onChange={(e) => set({ code: e.target.value })}
 								/>
 							</FormField>
-							<FormField label='Nomi' required htmlFor='product-name' horizontal={false} className='col-span-2 mb-0'>
-								<Input id='product-name' value={values.name} onChange={(e) => set({ name: e.target.value })} />
+							<FormField label='Turi' horizontal={false} className='col-span-2 mb-0'>
+								<Combobox
+									value={values.type}
+									selectedLabel={product?.type_name ?? undefined}
+									onChange={(value) => set({ type: value })}
+									loadOptions={loadProductTypeOptions}
+									clearable
+								/>
+							</FormField>
+							<FormField label='1 karobkada nechta' htmlFor='product-type-count' horizontal={false} className='col-span-2 mb-0'>
+								<PriceInput
+									id='product-type-count'
+									decimals={0}
+									maxIntegerDigits={6}
+									value={values.type_count}
+									onChange={(value) => set({ type_count: value.replace('.', '') })}
+								/>
 							</FormField>
 							{SIZE_FIELDS.map(([key, label]) => (
 								<FormField key={key} label={label} required htmlFor={`product-${key}`} horizontal={false} className='mb-0'>

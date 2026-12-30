@@ -17,6 +17,9 @@ export interface Expense {
 	payment_card?: number | null;
 	payment_card_detail?: Pick<PaymentCard, 'id' | 'name' | 'last4'> & Partial<Pick<PaymentCard, 'owner_name'>> | null;
 	date_cr: string;
+	/** "14:35", Tashkent time; for display only, the kassa goes by `created_time`. */
+	time_cr?: string | null;
+	comment?: string | null;
 	company: number;
 	type: number;
 	/** The user who wrote the expense; only they may edit / delete it. */
@@ -33,6 +36,9 @@ export interface ExpensePayload {
 	/** Required when `summ_cart` is above 0, otherwise null. */
 	payment_card: number | null;
 	date_cr: string;
+	/** Left out on create, the backend writes the current time. */
+	time_cr?: string | null;
+	comment: string | null;
 	company: number;
 	type: number;
 }

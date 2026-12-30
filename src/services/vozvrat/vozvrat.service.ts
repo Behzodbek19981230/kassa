@@ -57,6 +57,11 @@ export const vozvratService = {
 		const { data } = await apiClient.patch<VozvratOrderListItem>(`/vozvrat-order/${id}/`, payload);
 		return data;
 	},
+	/** Sets `confirmation`; a confirmed vozvrat is never reverted. */
+	confirmOrder: async (id: number) => {
+		const { data } = await apiClient.patch<VozvratOrderListItem>(`/vozvrat-order/${id}/`, { confirmation: true });
+		return data;
+	},
 	/** Marks the vozvrat as seen by an Admin / Super Admin (403 for others); repeating it is harmless. */
 	review: async (id: number) => {
 		const { data } = await apiClient.post<VozvratOrderListItem>(`/vozvrat-order/${id}/review/`);

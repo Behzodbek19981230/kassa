@@ -53,8 +53,8 @@ export default function LogisticsStockPage() {
 		>
 			<Filters>
 				<RouteFilters value={route} onChange={(value) => list.set({ ...value })} />
-				<Filter label='Tovar kodi yoki nomi'>
-					<SearchInput label='Tovar kodi yoki nomi' value={search} onChange={(value) => list.set({ search: value })} />
+				<Filter label='Tovar kodi'>
+					<SearchInput label='Tovar kodi' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 
@@ -63,7 +63,6 @@ export default function LogisticsStockPage() {
 					<TableHeader>
 						<TableRow>
 							<Th>Tovar kodi</Th>
-							<Th>Nomi</Th>
 							<Th>Bizdagi tovar</Th>
 							<Th>Sklad</Th>
 							<Th>Yuk</Th>
@@ -77,11 +76,10 @@ export default function LogisticsStockPage() {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						<TableStatus query={query} count={rows.length} colSpan={showMoney ? 8 : 6} empty="Qoldiq yo'q" />
+						<TableStatus query={query} count={rows.length} colSpan={showMoney ? 7 : 5} empty="Qoldiq yo'q" />
 						{rows.map((row) => (
 							<TableRow key={row.id}>
 								<Td strong>{row.code}</Td>
-								<Td>{row.name}</Td>
 								<Td>{row.warehouse_name || "Bog'lanmagan"}</Td>
 								<Td>{row.logistics_warehouse_name}</Td>
 								<Td>
@@ -106,7 +104,7 @@ export default function LogisticsStockPage() {
 						))}
 						{total && rows.length > 0 && (
 							<TableRow className={TOTAL_ROW_CLASS}>
-								<Td colSpan={5}>Jami (hamma sahifalar)</Td>
+								<Td colSpan={4}>Jami (hamma sahifalar)</Td>
 								<Td num>{formatCount(total.quantity)}</Td>
 								{showMoney && (
 									<>

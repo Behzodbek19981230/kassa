@@ -75,6 +75,8 @@ interface CompanyFormProps {
    mode: 'create' | 'edit';
    /** The company being edited; its values are read once, when the form mounts. */
    item?: Company;
+   /** Hides "Faol" and "Logistika"; their saved values are sent back unchanged. */
+   hideFlags?: boolean;
    /** Called after a successful save and on cancel. */
    onClose: () => void;
 }
@@ -93,7 +95,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
    );
 }
 
-export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
+export default function CompanyForm({ mode, item, hideFlags, onClose }: CompanyFormProps) {
    const { notify } = useNotification();
    const [formError, setFormError] = useState('');
    const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -460,27 +462,29 @@ export default function CompanyForm({ mode, item, onClose }: CompanyFormProps) {
             )}
          </FormField>
 
-         <div className='flex items-center gap-6'>
-            <Controller
-               name='active'
-               control={control}
-               render={({ field }) => (
-                  <Checkbox inline label='Faol' checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
-               )}
-            />
-            <Controller
-               name='is_logistika'
-               control={control}
-               render={({ field }) => (
-                  <Checkbox
-                     inline
-                     label='Logistika'
-                     checked={field.value}
-                     onCheckedChange={(v) => field.onChange(!!v)}
-                  />
-               )}
-            />
-         </div>
+         {!hideFlags && (
+            <div className='flex items-center gap-6'>
+               <Controller
+                  name='active'
+                  control={control}
+                  render={({ field }) => (
+                     <Checkbox inline label='Faol' checked={field.value} onCheckedChange={(v) => field.onChange(!!v)} />
+                  )}
+               />
+               <Controller
+                  name='is_logistika'
+                  control={control}
+                  render={({ field }) => (
+                     <Checkbox
+                        inline
+                        label='Logistika'
+                        checked={field.value}
+                        onCheckedChange={(v) => field.onChange(!!v)}
+                     />
+                  )}
+               />
+            </div>
+         )}
 
          <div className='mt-5 flex justify-end gap-2 border-t border-ca-border pt-4'>
             <Button type='button' variant='white' onClick={onClose}>

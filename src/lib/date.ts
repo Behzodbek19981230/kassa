@@ -18,6 +18,11 @@ export function todayTashkent(): string {
 	return new Date(Date.now() + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The current time in Tashkent, e.g. "14:35". */
+export function nowTimeTashkent(): string {
+	return new Date(Date.now() + TASHKENT_OFFSET_MS).toISOString().slice(11, 16);
+}
+
 /**
  * Any API date / datetime -> "01.05.2026" (the app-wide display format).
  * A plain "2026-05-01" date is reformatted as-is (no timezone shift); a datetime is shown in Tashkent time.

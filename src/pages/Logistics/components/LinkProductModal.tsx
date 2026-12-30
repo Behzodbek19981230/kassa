@@ -18,7 +18,7 @@ import { useLinkLogisticsProductMutation } from '@/services/logistics/logistics.
 
 interface LinkProductModalProps {
 	/** The logistics product to link to one of our own. */
-	product: { id: number; code: string; name: string };
+	product: { id: number; code: string };
 	onClose: () => void;
 }
 
@@ -45,7 +45,7 @@ export default function LinkProductModal({ product, onClose }: LinkProductModalP
 			<ModalContent>
 				<ModalHeader>
 					<ModalTitle>
-						Tovarga bog'lash: {product.code}, {product.name}
+						Tovarga bog'lash: {product.code}
 					</ModalTitle>
 				</ModalHeader>
 				<ModalBody>

@@ -193,11 +193,12 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 	const filledCards = cardRows.filter((r) => r.filled);
 	const sumCards = (pick: (r: PreviewRow) => number | null) =>
 		filledCards.length ? round2(filledCards.reduce((s, r) => s + (pick(r) ?? 0), 0)) : null;
+	const handedCards = cardRows.filter((r) => r.handedFilled);
 	const cardTotals = {
 		actual: sumCards((r) => r.actual),
 		diff: isInitial ? null : sumCards((r) => r.diff),
-		handed: round2(cardRows.reduce((s, r) => s + r.handed, 0)),
-		rest: sumCards((r) => r.rest),
+		handed: handedCards.length ? round2(handedCards.reduce((s, r) => s + r.handed, 0)) : null,
+		rest: filledCards.some((r) => r.rest !== null) ? sumCards((r) => r.rest) : null,
 	};
 	// Checked per card, not on the sum: −100 on one card and +100 on another is still a difference.
 	const cardHasDiff = cardRows.some((r) => r.diff !== null && r.diff !== 0);
@@ -301,7 +302,7 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 					<PriceInput
 						value={r.input.actual}
 						onChange={(v) => setLine(ch.code, { actual: v })}
-						placeholder='0'
+						allowNegative
 						maxIntegerDigits={maxDigits}
 						aria-label={`${channelLabel(ch)}: sanalgan summa`}
 						className={cn(
@@ -335,7 +336,7 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 					<PriceInput
 						value={r.input.handed_over}
 						onChange={(v) => setLine(ch.code, { handed_over: v })}
-						placeholder='0'
+						allowNegative
 						maxIntegerDigits={maxDigits}
 						aria-label={`${channelLabel(ch)}: topshirilgan summa`}
 						className={cn(
@@ -445,7 +446,7 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 								</KTh>
 							)}
 							<KTh align='right' className={col.actual}>
-								Qo'limda (sanaldi)
+								Qo'limda (sanaldi) <span className='text-red-500'>*</span>
 							</KTh>
 							{!isInitial && (
 								<KTh align='right' className={col.diff}>
@@ -453,7 +454,7 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 								</KTh>
 							)}
 							<KTh align='right' className={col.handed}>
-								Topshirildi
+								Topshirildi <span className='text-red-500'>*</span>
 							</KTh>
 							<KTh align='right' className={col.rest}>
 								Qoldiq
@@ -524,7 +525,7 @@ function KassaCloseForm({ kassa }: { kassa: KassaTypeState }) {
 									</KTd>
 								)}
 								<KTd align='right' className='font-semibold'>
-									{fmtAmount(cardTotals.handed)}
+									{cardTotals.handed === null ? <span className='text-ca-text/60'>—</span> : fmtAmount(cardTotals.handed)}
 								</KTd>
 								<KTd
 									align='right'

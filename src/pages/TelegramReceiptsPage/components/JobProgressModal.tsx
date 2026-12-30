@@ -29,10 +29,11 @@ import {
 	type TelegramReceiptJobItemStatus,
 } from '@/services/telegram-receipt/telegram-receipt.types';
 
-/** The "Mijoz telegramiga yuborishlar" tab, on the given day when known. */
-export function telegramReceiptsPath(date?: string | null) {
+/** The "Mijoz telegramiga yuborishlar" tab, on the given day and client when known. */
+export function telegramReceiptsPath(date?: string | null, client?: number) {
 	const params = new URLSearchParams({ tab: 'telegram' });
 	if (date) params.set('tg_date', date);
+	if (client) params.set('tg_client', String(client));
 	return `/customer-order-history?${params.toString()}`;
 }
 
@@ -54,10 +55,12 @@ interface JobProgressModalProps {
 	jobId: number;
 	/** The receipts' day, for "Yuborilganlarni ko'rish". */
 	date?: string | null;
+	/** The client whose receipts are being viewed, so that "Yuborilganlarni ko'rish" stays on them. */
+	client?: number;
 }
 
 /** Live progress of a send or delete job. Closing it does not stop the job. */
-export default function JobProgressModal({ open, setOpen, jobId, date }: JobProgressModalProps) {
+export default function JobProgressModal({ open, setOpen, jobId, date, client }: JobProgressModalProps) {
 	const navigate = useNavigate();
 	const { notify } = useNotification();
 	const { data } = useTelegramReceiptJobQuery(jobId);
@@ -90,7 +93,7 @@ export default function JobProgressModal({ open, setOpen, jobId, date }: JobProg
 
 	function handleShow() {
 		setOpen(false);
-		navigate(telegramReceiptsPath(date));
+		navigate(telegramReceiptsPath(date, client));
 	}
 
 	return (

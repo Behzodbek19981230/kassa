@@ -20,6 +20,7 @@ import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { cn } from '@/lib/utils';
+import ClientFilter from '@/pages/TelegramReceiptsPage/components/ClientFilter';
 import DeleteReceiptsModal from '@/pages/TelegramReceiptsPage/components/DeleteReceiptsModal';
 import JobProgressModal from '@/pages/TelegramReceiptsPage/components/JobProgressModal';
 import { skippedSummary } from '@/pages/TelegramReceiptsPage/components/jobNotice';
@@ -30,10 +31,12 @@ import {
 	sendActionLabel,
 } from '@/pages/TelegramReceiptsPage/components/ReceiptStatus';
 import ResendReceiptsModal from '@/pages/TelegramReceiptsPage/components/ResendReceiptsModal';
+import { ALL_DAYS } from '@/pages/TelegramReceiptsPage/utils';
 import {
 	useSendTelegramReceiptsMutation,
 	useTelegramReceiptListQuery,
 } from '@/services/telegram-receipt/telegram-receipt.queries';
+import { telegramReceiptService } from '@/services/telegram-receipt/telegram-receipt.service';
 import {
 	RECEIPT_TYPE_OPTIONS,
 	receiptKey,
@@ -98,8 +101,19 @@ const WAITING_CARD: StatCard = {
 	value: (c) => c.waiting ?? 0,
 };
 
-/** One day of "Mijoz telegramiga yuborishlar": every receipt of that day with its Telegram state. */
-export default function DayReceipts({ date, onBack }: { date: string; onBack: () => void }) {
+/** The backend's largest page. */
+const MAX_LIMIT = 1000;
+
+interface DayReceiptsProps {
+	/** Left out: the client's receipts of every day. */
+	date?: string;
+	client?: number;
+	onClientChange: (client?: number) => void;
+	onBack: () => void;
+}
+
+/** One day (or one client) of "Mijoz telegramiga yuborishlar": every receipt with its Telegram state. */
+export default function DayReceipts({ date, client, onClientChange, onBack }: DayReceiptsProps) {
 	const { notify } = useNotification();
 	const [search, setSearch] = useState('');
 	const debouncedSearch = useDebouncedValue(search.trim());
@@ -112,9 +126,11 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 	const [resendItems, setResendItems] = useState<TelegramReceiptRow[] | null>(null);
 	const [deleteItems, setDeleteItems] = useState<TelegramReceiptRow[] | null>(null);
 	const [jobId, setJobId] = useState<number | null>(null);
+	const [loadingNotSent, setLoadingNotSent] = useState(false);
 
 	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptListQuery({
 		date,
+		client,
 		type: receiptType,
 		status: status === ALL ? undefined : status,
 		search: debouncedSearch || undefined,
@@ -161,10 +177,27 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 		});
 	}
 
-	/** "Yuborilmaganlarni yuborish": every not-sent receipt of the day, whatever the filters. */
+	/**
+	 * "Yuborilmaganlarni yuborish": every not-sent receipt of the day (only the picked client's, if any), whatever the
+	 * other filters. Without a day the API takes only a list of receipts, so they are listed for the user to confirm.
+	 */
 	async function sendAllNotSent() {
+		if (!date) {
+			setLoadingNotSent(true);
+			try {
+				const list = await telegramReceiptService.list({ client, type: 'all', status: 'not_sent', limit: MAX_LIMIT });
+				const items = list.results.filter((r) => r.can_send);
+				if (items.length > 0) setResendItems(items);
+				else notify({ title: 'Yuboriladigan chek topilmadi' });
+			} catch (err) {
+				notify({ title: getApiErrorMessage(err, "Cheklarni yuklab bo'lmadi") });
+			} finally {
+				setLoadingNotSent(false);
+			}
+			return;
+		}
 		try {
-			const response = await sendMutation.mutateAsync({ all: true, date, statuses: ['not_sent'] });
+			const response = await sendMutation.mutateAsync({ all: true, date, client, statuses: ['not_sent'] });
 			const skipped = skippedSummary(response.skipped);
 			if (skipped) notify({ title: `${response.job.total} ta chek navbatga qo'yildi`, text: `O'tkazib yuborildi: ${skipped}` });
 			startJob(response);
@@ -200,6 +233,15 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 			header: 'Chek',
 			cell: ({ row }) => <ReceiptTypeNumber receipt={row.original} />,
 		}),
+		...(date
+			? []
+			: [
+					columnHelper.accessor('datetime', {
+						header: 'Chek sanasi',
+						size: 140,
+						cell: (info) => formatDateTime(info.getValue()),
+					}),
+				]),
 		columnHelper.accessor('paid', {
 			header: "To'langan ($)",
 			cell: ({ row }) => (
@@ -287,7 +329,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 						<Button type='button' variant='warning' size='sm' className='font-semibold' onClick={onBack}>
 							<FaChevronLeft className='mr-1.5' /> Barcha sanalar
 						</Button>
-						<span>{formatDate(date)} cheklari</span>
+						<span>{date ? `${formatDate(date)} cheklari` : 'Mijozning barcha cheklari'}</span>
 					</span>
 				}
 				actions={
@@ -297,7 +339,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 								type='button'
 								variant='white'
 								size='sm'
-								loading={sendMutation.isPending}
+								loading={sendMutation.isPending || loadingNotSent}
 								onClick={sendAllNotSent}
 							>
 								<FaPaperPlane className='mr-1.5' /> Yuborilmaganlarni yuborish ({dayNotSent})
@@ -348,7 +390,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 							<p className={cn('my-1 text-2xl font-bold', card.valueClass)}>
 								{counts ? card.value(counts) : '—'}
 							</p>
-							<p className='text-[11px] text-ca-text'>{card.hint}</p>
+							<p className='text-[11px] text-ca-text'>{card.status === ALL && !date ? 'Butun tarix' : card.hint}</p>
 						</button>
 					))}
 				</div>
@@ -361,8 +403,9 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 				)}
 
 				<div className='mb-4 flex flex-wrap items-end gap-2'>
+					<ClientFilter client={client} onChange={onClientChange} />
 					<div className='w-64'>
-						<p className='mb-1 text-xs text-ca-heading'>Mijozni qidirish</p>
+						<p className='mb-1 text-xs text-ca-heading'>Qidirish</p>
 						<Input
 							value={search}
 							onChange={(e) => {
@@ -447,7 +490,7 @@ export default function DayReceipts({ date, onBack }: { date: string; onBack: ()
 				/>
 			)}
 			{jobId != null && (
-				<JobProgressModal open setOpen={(open) => !open && setJobId(null)} jobId={jobId} date={date} />
+				<JobProgressModal open setOpen={(open) => !open && setJobId(null)} jobId={jobId} date={date ?? ALL_DAYS} client={client} />
 			)}
 		</>
 	);

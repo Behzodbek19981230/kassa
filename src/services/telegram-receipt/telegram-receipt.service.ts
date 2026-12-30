@@ -18,12 +18,12 @@ import type {
 
 /** Sending order / debt-payment / vozvrat receipts to clients through the Telegram bot (super_admin, admin, manager). */
 export const telegramReceiptService = {
-  /** Per-day totals ("Mijoz telegramiga yuborishlar"). Without dates: the last 31 days; at most 93 days. */
+  /** Per-day totals ("Mijoz telegramiga yuborishlar"). Without dates: the last 31 days; at most 93 days (no limit with `client`). */
   listDates: async (params?: TelegramReceiptDatesParams) => {
     const { data } = await apiClient.get<TelegramReceiptDatesResponse>('/telegram/receipts/dates/', { params })
     return data
   },
-  /** Receipts of one day with their Telegram state. */
+  /** Receipts of one day, or of one client, with their Telegram state. */
   list: async (params: TelegramReceiptListParams) => {
     const { data } = await apiClient.get<TelegramReceiptListResponse>('/telegram/receipts/', { params })
     return data

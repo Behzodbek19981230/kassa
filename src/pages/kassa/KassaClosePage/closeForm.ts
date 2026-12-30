@@ -7,13 +7,20 @@ export interface LineInput {
 	handed_over: string;
 }
 
-export const EMPTY_LINE: LineInput = { actual: '', handed_over: '0' };
+/** Both amounts start empty: each must be typed in, even when it is 0. */
+export const EMPTY_LINE: LineInput = { actual: '', handed_over: '' };
+
+/** A typed number; a lone "-" or "." is not one yet. */
+const isFilled = (text: string) => text.trim() !== '' && Number.isFinite(Number(text));
 
 /** One channel of the closing form with the preview the server will compute the same way. */
 export interface PreviewRow {
 	channel: CashRegisterChannel;
 	input: LineInput;
+	/** The counted amount is typed in. */
 	filled: boolean;
+	/** The handed-over amount is typed in. */
+	handedFilled: boolean;
 	opening: number;
 	turnover: number;
 	expected: number | null;
@@ -21,7 +28,7 @@ export interface PreviewRow {
 	handed: number;
 	/** `actual − expected`; null until counted or on the initial closing. */
 	diff: number | null;
-	/** `actual − handed_over`; null until counted. */
+	/** `actual − handed_over`; null until both are typed in. */
 	rest: number | null;
 }
 
@@ -39,7 +46,8 @@ export function buildPreview(current: CashRegisterCurrent, inputs: Record<string
 	const rate = num(current.exchange_rate) || null;
 	const rows: PreviewRow[] = current.channels.map((ch) => {
 		const input = inputs[ch.code] ?? EMPTY_LINE;
-		const filled = input.actual.trim() !== '';
+		const filled = isFilled(input.actual);
+		const handedFilled = isFilled(input.handed_over);
 		const actual = num(input.actual);
 		const handed = num(input.handed_over);
 		const expected = current.is_initial || ch.expected == null ? null : num(ch.expected);
@@ -47,13 +55,14 @@ export function buildPreview(current: CashRegisterCurrent, inputs: Record<string
 			channel: ch,
 			input,
 			filled,
+			handedFilled,
 			opening: num(ch.opening),
 			turnover: num(ch.turnover),
 			expected,
 			actual,
 			handed,
 			diff: filled && expected !== null ? round2(actual - expected) : null,
-			rest: filled ? round2(actual - handed) : null,
+			rest: filled && handedFilled ? round2(actual - handed) : null,
 		};
 	});
 
@@ -92,10 +101,10 @@ export function validate(rows: PreviewRow[], comment: string, receivedBy: string
 	const errors: FormErrors = { general: [], lines: {} };
 	for (const r of rows) {
 		const line: FormErrors['lines'][string] = {};
-		if (!r.filled) line.actual = 'Sanalgan summani kiriting';
-		else if (r.actual < 0) line.actual = "Manfiy bo'lishi mumkin emas";
-		if (r.handed < 0) line.handed_over = "Manfiy bo'lishi mumkin emas";
-		else if (r.filled && r.handed > r.actual) line.handed_over = 'Topshirilgan summa sanalgan summadan katta.';
+		if (!r.filled) line.actual = "Sanalgan summani kiriting (bo'lmasa 0)";
+		// Both may be negative. Only real money is limited: 0 or a minus is fine even when the count is negative.
+		if (!r.handedFilled) line.handed_over = "Topshirilgan summani kiriting (bo'lmasa 0)";
+		else if (r.filled && r.handed > 0 && r.handed > r.actual) line.handed_over = 'Topshirilgan summa sanalgan summadan katta.';
 		if (Object.keys(line).length) errors.lines[r.channel.code] = line;
 	}
 	const hasDiff = !isInitial && rows.some((r) => r.diff !== null && r.diff !== 0);

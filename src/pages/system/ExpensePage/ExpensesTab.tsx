@@ -16,6 +16,7 @@ import {
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
+import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
@@ -129,7 +130,25 @@ export default function ExpensesTab() {
 			enableColumnFilter: false,
 			cell: (info) => <span className='font-semibold'>{formatAmount(info.getValue())}</span>,
 		}),
-		columnHelper.accessor('date_cr', { header: 'Sana', size: 110, enableColumnFilter: false }),
+		columnHelper.accessor('date_cr', {
+			header: 'Sana',
+			size: 130,
+			enableColumnFilter: false,
+			cell: ({ getValue, row }) => (
+				<span className='whitespace-nowrap'>
+					{formatDate(getValue())}
+					{row.original.time_cr && <span className='ml-1.5 text-ca-text'>{row.original.time_cr.slice(0, 5)}</span>}
+				</span>
+			),
+		}),
+		columnHelper.accessor('comment', {
+			header: 'Izoh',
+			size: 200,
+			enableSorting: false,
+			enableColumnFilter: false,
+			meta: { align: 'left' },
+			cell: (info) => <span className='break-words whitespace-pre-line'>{info.getValue() || '—'}</span>,
+		}),
 		columnHelper.display({
 			id: 'actions',
 			header: 'Harakatlar',

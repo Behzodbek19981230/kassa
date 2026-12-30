@@ -5,7 +5,6 @@ import { FaUndo } from 'react-icons/fa';
 import { z } from 'zod';
 import {
 	Button,
-	Checkbox,
 	FormField,
 	Modal,
 	ModalBody,
@@ -29,7 +28,6 @@ const confirmVozvratFormSchema = z.object({
 	sum_cart: z.string().optional(),
 	payment_card: z.string(),
 	comment: z.string().optional(),
-	confirmation: z.boolean(),
 })
 	.superRefine((values, ctx) => {
 		if (needsPaymentCard(values.sum_cart) && !values.payment_card) {
@@ -76,7 +74,6 @@ export default function ConfirmVozvratModal({
 			sum_cart: '',
 			payment_card: '',
 			comment: '',
-			confirmation: true,
 		},
 	});
 
@@ -103,7 +100,8 @@ export default function ConfirmVozvratModal({
 				sum_cart: Number(values.sum_cart) || 0,
 				payment_card: needsPaymentCard(values.sum_cart) ? Number(values.payment_card) : null,
 				comment: values.comment?.trim(),
-				confirmation: values.confirmation,
+				// Saved unconfirmed; it is confirmed later from "Vozvrat buyurtmalar tarixi".
+				confirmation: false,
 				items,
 			});
 			onConfirmed(result.message);
@@ -188,17 +186,9 @@ export default function ConfirmVozvratModal({
 							</FormField>
 						)}
 
-						<FormField label='Izoh' horizontal={false} className='mb-4'>
+						<FormField label='Izoh' horizontal={false} className='mb-0'>
 							<Textarea rows={2} {...register('comment')} />
 						</FormField>
-
-						<Controller
-							name='confirmation'
-							control={control}
-							render={({ field }) => (
-								<Checkbox label='Tasdiqlash:' checked={field.value} onCheckedChange={field.onChange} inline />
-							)}
-						/>
 					</ModalBody>
 					<ModalFooter>
 						<Button type='button' variant='white' onClick={() => setOpen(false)}>

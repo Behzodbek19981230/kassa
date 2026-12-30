@@ -58,7 +58,7 @@ export function useTelegramReceiptListQuery(params: TelegramReceiptListParams, e
     queryKey: telegramReceiptKeys.list(params),
     queryFn: () => telegramReceiptService.list(params),
     placeholderData: (prev) => prev,
-    enabled: enabled && !!params.date,
+    enabled: enabled && (!!params.date || !!params.client),
     refetchInterval: (query) => (hasMovingRows(query.state.data?.results) ? 3000 : false),
   })
 }

@@ -44,7 +44,6 @@ interface Row {
 	/** `cargo_item` */
 	id: number;
 	code: string;
-	name: string;
 	warehouseName: string | null;
 	/** The most that can be sent: the stock, plus what the trip being edited already holds. */
 	max: number;
@@ -61,7 +60,6 @@ function buildRows(stock: LogisticsStockItem[], trip?: TripDetail): Row[] {
 		return {
 			id: item.id,
 			code: item.code,
-			name: item.name,
 			warehouseName: item.warehouse_name,
 			max: own ? Number(own.max_counted ?? Number(own.quantity) + Number(item.stock_quantity)) : Number(item.stock_quantity),
 			stock: item,
@@ -71,7 +69,6 @@ function buildRows(stock: LogisticsStockItem[], trip?: TripDetail): Row[] {
 	const soldOut = [...saved.values()].map((item) => ({
 		id: item.cargo_item,
 		code: item.code,
-		name: item.name,
 		warehouseName: item.warehouse_name,
 		max: Number(item.max_counted ?? item.quantity),
 		unitPrice: item.unit_costs?.goods,
@@ -134,7 +131,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 	const stockQuery = useWarehouseStockQuery(warehouseId);
 	const rows = useMemo(() => buildRows(stockQuery.data ?? [], trip), [stockQuery.data, trip]);
 	const term = search.trim().toLowerCase();
-	const shownRows = term ? rows.filter((row) => `${row.code} ${row.name}`.toLowerCase().includes(term)) : rows;
+	const shownRows = term ? rows.filter((row) => row.code.toLowerCase().includes(term)) : rows;
 	const quantityOf = (row: Row) => Number(quantities[row.id]) || 0;
 	const chosen = rows.filter((row) => quantityOf(row) > 0);
 	const items = chosen.map((row) => ({ cargo_item: row.id, quantity: quantityOf(row) }));
@@ -254,9 +251,9 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 				actions={
 					<>
 						<Input
-							aria-label="Tovar kodi yoki nomi bo'yicha qidirish"
+							aria-label="Tovar kodi bo'yicha qidirish"
 							className='w-[200px]'
-							placeholder='Tovar kodi yoki nomi'
+							placeholder='Tovar kodi'
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 						/>
@@ -311,7 +308,7 @@ export default function TripForm({ trip, customsCompanyId }: TripFormProps) {
 									<TableRow key={row.id}>
 										<Td>{index + 1}</Td>
 										<Td>
-											<span className='font-semibold text-ca-heading'>{row.code}</span>, {row.name}
+											<span className='font-semibold text-ca-heading'>{row.code}</span>
 										</Td>
 										<Td>{row.stock?.cargo_number}</Td>
 										<Td num strong>

@@ -9,14 +9,14 @@ import { useCompanyQuery } from '@/services/company/company.queries';
 import type { Company } from '@/services/company/company.types';
 
 /** Loads the company, then shows its form. */
-function EditCompany({ id, onClose }: { id: number; onClose: () => void }) {
+function EditCompany({ id, hideFlags, onClose }: { id: number; hideFlags: boolean; onClose: () => void }) {
 	const { data, isFetching, isError, error } = useCompanyQuery(id);
 	// The form reads its values once, so it waits for the fresh company instead of starting from a cached one,
 	// and then keeps that company: a later refetch must not reset what the user has typed.
 	const [item, setItem] = useState<Company>();
 	if (!item && data && !isFetching && !isError) setItem(data);
 
-	if (item) return <CompanyForm mode='edit' item={item} onClose={onClose} />;
+	if (item) return <CompanyForm mode='edit' item={item} hideFlags={hideFlags} onClose={onClose} />;
 
 	if (isError && !isFetching) {
 		return (
@@ -67,7 +67,7 @@ export default function CompanyFormPage({ mode }: CompanyFormPageProps) {
 			{mode === 'create' ? (
 				<CompanyForm mode='create' onClose={goBack} />
 			) : editId ? (
-				<EditCompany key={editId} id={editId} onClose={goBack} />
+				<EditCompany key={editId} id={editId} hideFlags={mode === 'about'} onClose={goBack} />
 			) : (
 				<div className='py-10 text-center text-ca-text'>Tashkilot topilmadi</div>
 			)}

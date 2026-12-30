@@ -19,7 +19,10 @@ export interface BrandSizeTypePayload {
   is_xitoy_import?: boolean
 }
 
-export type BrandSizeTypeListParams = ListParams
+export interface BrandSizeTypeListParams extends ListParams {
+  /** Only types with "Xitoy import" on. */
+  is_xitoy_import?: boolean
+}
 
 export interface BrandSizeTypeNextSorting {
   model: string

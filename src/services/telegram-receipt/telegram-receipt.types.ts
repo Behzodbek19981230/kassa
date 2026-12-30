@@ -91,7 +91,9 @@ export interface TelegramReceiptCounts {
 }
 
 export interface TelegramReceiptListParams {
-  date: string
+  /** Required unless `client` is given: then every receipt of the client is listed, newest first. */
+  date?: string
+  client?: number
   type?: TelegramReceiptTypeFilter
   status?: TelegramReceiptState
   /** Client name, phone or receipt number. */
@@ -106,7 +108,7 @@ export interface TelegramReceiptListResponse {
   filters: unknown
   /** KPI cards: follow `type` and `search`, not `status`. */
   counts: TelegramReceiptCounts
-  /** For "Yuborilmaganlarni yuborish (N)"; ignores every filter. */
+  /** For "Yuborilmaganlarni yuborish (N)"; ignores every filter but `client`. */
   day_not_sent: number
 }
 
@@ -121,12 +123,15 @@ export interface TelegramReceiptDate extends TelegramReceiptCounts {
 export interface TelegramReceiptDatesParams {
   start_date?: string
   end_date?: string
+  /** Only this client's receipts; without dates the whole history, and no limit on the range. */
+  client?: number
   type?: TelegramReceiptTypeFilter
 }
 
 export interface TelegramReceiptDatesResponse {
-  start_date: string
-  end_date: string
+  /** null for a client's whole history. */
+  start_date: string | null
+  end_date: string | null
   results: TelegramReceiptDate[]
 }
 
@@ -175,6 +180,8 @@ export interface TelegramReceiptSendItemsPayload {
 export interface TelegramReceiptSendAllPayload {
   all: true
   date: string
+  /** Must be sent when a client is picked, or the whole day's clients get their receipts. */
+  client?: number
   type?: TelegramReceiptTypeFilter
   statuses?: TelegramReceiptState[]
   exclude?: TelegramReceiptRef[]
@@ -185,7 +192,7 @@ export type TelegramReceiptSendPayload = TelegramReceiptSendItemsPayload | Teleg
 
 export type TelegramReceiptDeletePayload =
   | { items: TelegramReceiptRef[] }
-  | { all: true; date: string; type?: TelegramReceiptTypeFilter; exclude?: TelegramReceiptRef[] }
+  | { all: true; date: string; client?: number; type?: TelegramReceiptTypeFilter; exclude?: TelegramReceiptRef[] }
 
 export type TelegramReceiptJobAction = 'send' | 'delete'
 export type TelegramReceiptJobStatus = 'running' | 'done' | 'stopped'
@@ -207,6 +214,7 @@ export interface TelegramReceiptJob {
 export type TelegramReceiptSkipReason =
   | 'not_connected'
   | 'in_progress'
+  | 'waiting'
   | 'already_sent'
   | 'not_found'
   | 'too_old'
@@ -215,6 +223,7 @@ export type TelegramReceiptSkipReason =
 export const SKIP_REASON_LABELS: Record<TelegramReceiptSkipReason, string> = {
   not_connected: 'botga ulanmagan',
   in_progress: 'navbatda turibdi',
+  waiting: 'kutmoqda (faqat Admin yubora oladi)',
   already_sent: 'oldin yuborilgan',
   not_found: 'topilmadi',
   too_old: "48 soatdan o'tgan",

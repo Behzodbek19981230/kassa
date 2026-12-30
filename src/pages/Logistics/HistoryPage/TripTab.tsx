@@ -65,7 +65,7 @@ export default function TripTab() {
 					<DatePicker className={FILTER_FIELD_CLASS} value={dateTo} onChange={(value) => list.set({ date_to: value })} />
 				</Filter>
 				<Filter label='Qidirish'>
-					<SearchInput label='Reys raqami, tovar kodi, nomi yoki fura' placeholder='Reys, tovar kodi, nomi, fura' value={search} onChange={(value) => list.set({ search: value })} />
+					<SearchInput label='Reys raqami, tovar kodi yoki fura' placeholder='Reys, tovar kodi, fura' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 

@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaCalendarAlt, FaExclamationTriangle, FaEye } from 'react-icons/fa';
+import { FaCalendarAlt, FaExclamationTriangle, FaEye, FaListUl } from 'react-icons/fa';
 import {
 	Button,
 	DataTable,
@@ -14,6 +14,8 @@ import {
 } from '@/components/ui';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
+import ClientFilter from '@/pages/TelegramReceiptsPage/components/ClientFilter';
+import { ALL_DAYS } from '@/pages/TelegramReceiptsPage/utils';
 import { todayTashkent } from '@/pages/TwoStageImport/utils';
 import { useTelegramReceiptDatesQuery } from '@/services/telegram-receipt/telegram-receipt.queries';
 import {
@@ -42,19 +44,28 @@ const count = (value: number, className: string) => (
 	<span className={value > 0 ? className : 'text-ca-text'}>{value}</span>
 );
 
+interface DaysListProps {
+	/** Only this client's receipts. */
+	client?: number;
+	onClientChange: (client?: number) => void;
+	/** Called with a day, or with `ALL_DAYS` for all receipts of the picked client. */
+	onOpenDay: (date: string) => void;
+}
+
 /** "Mijoz telegramiga yuborishlar": one row per day that has receipts, with how they went. */
-export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => void }) {
+export default function DaysList({ client, onClientChange, onOpenDay }: DaysListProps) {
 	const today = todayTashkent();
-	// The backend's own default: the last 31 days.
-	const [startDate, setStartDate] = useState(shiftDay(today, -30));
-	const [endDate, setEndDate] = useState(today);
+	// The backend's own defaults: the last 31 days, or the whole history of a picked client.
+	const [startDate, setStartDate] = useState(client ? '' : shiftDay(today, -30));
+	const [endDate, setEndDate] = useState(client ? '' : today);
 	const [receiptType, setReceiptType] = useState<TelegramReceiptTypeFilter>('all');
 
-	const rangeTooLong = !!startDate && !!endDate && daysBetween(startDate, endDate) > MAX_RANGE_DAYS;
+	const rangeTooLong = !client && !!startDate && !!endDate && daysBetween(startDate, endDate) > MAX_RANGE_DAYS;
 
 	const { data, isLoading, isFetching, isError, error } = useTelegramReceiptDatesQuery({
 		start_date: startDate || undefined,
 		end_date: endDate || undefined,
+		client,
 		type: receiptType,
 	});
 
@@ -119,7 +130,7 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 			size: 150,
 			cell: ({ row }) => (
 				<Button type='button' variant='primary' size='xs' onClick={() => onOpenDay(row.original.date)}>
-					<FaEye className='mr-1' /> Mijozlarni ko'rish
+					<FaEye className='mr-1' /> {client ? "Cheklarni ko'rish" : "Mijozlarni ko'rish"}
 				</Button>
 			),
 		}),
@@ -128,6 +139,7 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 	return (
 		<Panel title='Mijoz telegramiga yuborishlar' className='mb-0'>
 			<div className='mb-4 flex flex-wrap items-end gap-2'>
+				<ClientFilter client={client} onChange={onClientChange} />
 				<div className='w-40'>
 					<p className='mb-1 text-xs text-ca-heading'>Sana (dan)</p>
 					<DatePicker value={startDate} onChange={setStartDate} placeholder='Sana (dan)' />
@@ -152,6 +164,11 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 						</SelectContent>
 					</Select>
 				</div>
+				{client && (
+					<Button type='button' variant='primary' onClick={() => onOpenDay(ALL_DAYS)}>
+						<FaListUl className='mr-1.5' /> Mijozning barcha cheklari
+					</Button>
+				)}
 				{rangeTooLong && (
 					<p className='pb-2 text-xs text-[#f87171]'>Oraliq ko'pi bilan {MAX_RANGE_DAYS} kun bo'lishi mumkin</p>
 				)}
@@ -167,7 +184,7 @@ export default function DaysList({ onOpenDay }: { onOpenDay: (date: string) => v
 				columnVisibilityKey='telegram-receipt-days'
 				enableStriping
 				isLoading={isLoading || isFetching}
-				emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : "Bu oraliqda chek yo'q"}
+				emptyMessage={isError ? getApiErrorMessage(error, 'Xatolik yuz berdi') : client ? "Bu mijozda chek yo'q" : "Bu oraliqda chek yo'q"}
 				emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 			/>
 		</Panel>

@@ -69,8 +69,8 @@ export default function LogisticsProductsPage() {
 						clearable
 					/>
 				</Filter>
-				<Filter label='Tovar kodi yoki nomi'>
-					<SearchInput label='Tovar kodi yoki nomi' value={search} onChange={(value) => list.set({ search: value })} />
+				<Filter label='Tovar kodi'>
+					<SearchInput label='Tovar kodi' value={search} onChange={(value) => list.set({ search: value })} />
 				</Filter>
 			</Filters>
 
@@ -79,8 +79,9 @@ export default function LogisticsProductsPage() {
 					<TableHeader>
 						<TableRow>
 							<Th>Tovar kodi</Th>
-							<Th>Nomi</Th>
 							<Th>Jo'natuvchi</Th>
+							<Th>Turi</Th>
+							<Th num>1 karobkada</Th>
 							<Th num>Eni, sm</Th>
 							<Th num>Bo'yi, sm</Th>
 							<Th num>Balandligi, sm</Th>
@@ -91,12 +92,13 @@ export default function LogisticsProductsPage() {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						<TableStatus query={query} count={rows.length} colSpan={canEdit ? 10 : 9} />
+						<TableStatus query={query} count={rows.length} colSpan={canEdit ? 11 : 10} />
 						{rows.map((product) => (
 							<TableRow key={product.id}>
 								<Td strong>{product.code}</Td>
-								<Td>{product.name}</Td>
 								<Td>{product.consignor_name}</Td>
+								<Td>{product.type_name || '—'}</Td>
+								<Td num>{product.type_count ? formatNumber(product.type_count) : '—'}</Td>
 								<Td num>{formatNumber(Number(product.width))}</Td>
 								<Td num>{formatNumber(Number(product.length))}</Td>
 								<Td num>{formatNumber(Number(product.height))}</Td>
@@ -159,7 +161,7 @@ export default function LogisticsProductsPage() {
 						})
 					}
 				>
-					{action.product.code}, {action.product.name} tovarini o'chirmoqchimisiz?
+					{action.product.code} tovarini o'chirmoqchimisiz?
 				</ConfirmModal>
 			)}
 		</Panel>

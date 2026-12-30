@@ -87,6 +87,19 @@ export function useUpdateVozvratOrderStatusMutation() {
 	});
 }
 
+export function useConfirmVozvratOrderMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (id: number) => vozvratService.confirmOrder(id),
+		onSuccess: () => {
+			refreshReceiptStatuses(queryClient);
+			queryClient.invalidateQueries({ queryKey: ['vozvrat'] });
+			queryClient.invalidateQueries({ queryKey: ['clients'] });
+			queryClient.invalidateQueries({ queryKey: ['order-account-history'] });
+		},
+	});
+}
+
 export function useReviewVozvratOrderMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
