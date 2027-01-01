@@ -37,6 +37,13 @@ async function fetchAllListPage(
   return data
 }
 
+// The backend can send a group whose category is null; one such group would crash the whole page, so it is dropped.
+function dropUncategorized(groups: WarehouseAllListBrandGroup[]): WarehouseAllListBrandGroup[] {
+  return groups
+    .map((group) => ({ ...group, product_categories: group.product_categories.filter((c) => c.product_category) }))
+    .filter((group) => group.product_categories.length > 0)
+}
+
 // Reads one page. The promo group has no brand of its own, so its cards are put under their own brands;
 // they stay first and are told apart by `promo`.
 function parseAllListPage(data: AllListResponse, page: number) {
@@ -46,13 +53,13 @@ function parseAllListPage(data: AllListResponse, page: number) {
       ? group.product_categories.map(({ brand, ...category }) => ({ brand, product_categories: [category] }))
       : [group],
   )
-  return { results: groups, nextPage }
+  return { results: dropUncategorized(groups), nextPage }
 }
 
 // A brand or category can be split across pages, so the groups are merged by id.
 export function mergeBrandGroups(groups: WarehouseAllListBrandGroup[]): WarehouseAllListBrandGroup[] {
   const brands = new Map<number, WarehouseAllListBrandGroup>()
-  for (const group of groups) {
+  for (const group of dropUncategorized(groups)) {
     const brand = brands.get(group.brand.id)
     if (!brand) {
       brands.set(group.brand.id, {
