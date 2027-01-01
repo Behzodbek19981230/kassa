@@ -15,7 +15,7 @@ import { catalogCardId } from '@/services/sklad-product/catalog-stock';
 interface WarehouseProductImagesModalProps {
 	open: boolean;
 	setOpen: (open: boolean) => void;
-	item: WarehouseAllListItem;
+	item: Pick<WarehouseAllListItem, 'id' | 'warehouse_id' | 'brand_name' | 'product_category_name' | 'image' | 'type_sklad_id'>;
 }
 
 export default function WarehouseProductImagesModal({ open, setOpen, item }: WarehouseProductImagesModalProps) {

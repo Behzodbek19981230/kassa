@@ -16,6 +16,7 @@ import {
    useNotification,
 } from '@/components/ui';
 import ColumnVisibilityMenu from '@/components/ColumnVisibilityMenu';
+import ProductImageCell from '@/components/ProductImageCell';
 import { useCurrentCompany } from '@/lib/company';
 import { type ColumnVisibilityDef, useColumnVisibility } from '@/lib/useColumnVisibility';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -38,6 +39,7 @@ const DANGER_HEADER = 'bg-[#a94442]';
 
 const PRODUCT_COLUMNS: ColumnVisibilityDef[] = [
    { id: 'index', label: '#', hideable: false },
+   { id: 'image', label: 'Rasm' },
    { id: 'brand', label: 'Model' },
    { id: 'category', label: 'Nomi' },
    { id: 'size', label: "O'lchami" },
@@ -293,6 +295,7 @@ export default function VozvratPage() {
                         <TableHeader>
                            <TableRow>
                               <TableHead className='bg-ca-theme text-white'>#</TableHead>
+                              {productCols.isVisible('image') && <TableHead className='bg-ca-theme text-white'>Rasm</TableHead>}
                               {productCols.isVisible('brand') && <TableHead className='bg-ca-theme text-white'>Model</TableHead>}
                               {productCols.isVisible('category') && <TableHead className='bg-ca-theme text-white'>Nomi</TableHead>}
                               {productCols.isVisible('size') && <TableHead className='bg-ca-theme text-white'>O'lchami</TableHead>}
@@ -364,6 +367,15 @@ export default function VozvratPage() {
                                                 }
                                              >
                                                 <TableCell>{vIndex + 1}</TableCell>
+                                                {productCols.isVisible('image') && (
+                                                   <TableCell>
+                                                      <ProductImageCell
+                                                         warehouseId={variant.rows[0].warehouse}
+                                                         brandName={variant.brandName}
+                                                         categoryName={variant.categoryName}
+                                                      />
+                                                   </TableCell>
+                                                )}
                                                 {productCols.isVisible('brand') && (
                                                    <TableCell>
                                                       {variant.brandName}

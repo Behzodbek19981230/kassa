@@ -2,7 +2,7 @@ import { FaImage } from 'react-icons/fa';
 import type { WarehouseAllListItem } from '@/services/warehouse/warehouse.types';
 
 interface WarehouseProductThumbnailProps {
-	item: WarehouseAllListItem;
+	item: Pick<WarehouseAllListItem, 'image'>;
 	onClick: () => void;
 }
 
@@ -15,7 +15,7 @@ export default function WarehouseProductThumbnail({ item, onClick }: WarehousePr
 		<button
 			type='button'
 			onClick={onClick}
-			className='block h-9 w-9 overflow-hidden rounded border border-ca-border bg-ca-silver'
+			className='block h-9 w-9 cursor-pointer overflow-hidden rounded border border-ca-border bg-ca-silver'
 			aria-label="Rasmlarni ko'rish"
 		>
 			{thumbnailSrc ? (

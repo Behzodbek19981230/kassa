@@ -17,6 +17,7 @@ import {
    useNotification,
 } from '@/components/ui';
 import ColumnVisibilityMenu from '@/components/ColumnVisibilityMenu';
+import ProductImageCell from '@/components/ProductImageCell';
 import OpenDialogButton from '@/components/OpenDialogButton';
 import { useCurrentCompany } from '@/lib/company';
 import { type ColumnVisibilityDef, useColumnVisibility } from '@/lib/useColumnVisibility';
@@ -30,6 +31,7 @@ import type { Client } from '@/services/client/client.types';
 import { useDeleteOrderCartMutation, useOrderCartListQuery } from '@/services/order-cart/order-cart.queries';
 import type { ConfirmSaleSummary } from '@/services/order-cart/order-cart.types';
 import { productCategoryService } from '@/services/product-category/product-category.service';
+import { catalogCardId } from '@/services/sklad-product/catalog-stock';
 import { useWarehouseAllListInfiniteQuery } from '@/services/warehouse/warehouse.queries';
 import type { WarehouseAllListBrandGroup } from '@/services/warehouse/warehouse.types';
 import { cartItemSkladName } from '@/services/order-cart/order-cart.utils';
@@ -44,6 +46,7 @@ const DEFAULT_LOCATION_LABEL = 'Dokon';
 
 const PRODUCT_COLUMNS: ColumnVisibilityDef[] = [
    { id: 'index', label: '#', hideable: false },
+   { id: 'image', label: 'Rasm' },
    { id: 'brand', label: 'Model' },
    { id: 'category', label: 'Nomi' },
    { id: 'size', label: "O'lchami" },
@@ -294,6 +297,7 @@ export default function PlaceOrderPage() {
                         <TableHeader className='sticky top-0 z-10'>
                            <TableRow>
                               <TableHead className='bg-ca-theme text-white'>#</TableHead>
+                              {productCols.isVisible('image') && <TableHead className='bg-ca-theme text-white'>Rasm</TableHead>}
                               {productCols.isVisible('brand') && <TableHead className='bg-ca-theme text-white'>Model</TableHead>}
                               {productCols.isVisible('category') && <TableHead className='bg-ca-theme text-white'>Nomi</TableHead>}
                               {productCols.isVisible('size') && <TableHead className='bg-ca-theme text-white'>O'lchami</TableHead>}
@@ -341,6 +345,8 @@ export default function PlaceOrderPage() {
                                        </TableRow>
                                        {brand.variants.map((variant, vIndex) => {
                                           rowIndex += 1;
+                                          // The same product in another sklad may be the one that has the picture.
+                                          const picture = variant.rows.find((row) => row.image) ?? variant.rows[0];
                                           const stockCount = variant.rows.reduce(
                                              (s, r) => s + r.count,
                                              0,
@@ -358,6 +364,17 @@ export default function PlaceOrderPage() {
                                                 )}
                                              >
                                                 <TableCell>{rowIndex}</TableCell>
+                                                {productCols.isVisible('image') && (
+                                                   <TableCell>
+                                                      <ProductImageCell
+                                                         warehouseId={catalogCardId(picture)}
+                                                         brandName={variant.brandName}
+                                                         categoryName={variant.categoryName}
+                                                         image={picture.image}
+                                                         thumbnail={picture.thumbnail}
+                                                      />
+                                                   </TableCell>
+                                                )}
                                                 {productCols.isVisible('brand') && <TableCell>{variant.brandName}</TableCell>}
                                                 {productCols.isVisible('category') && <TableCell>{variant.categoryName}</TableCell>}
                                                 {productCols.isVisible('size') && <TableCell>{formatNumber(variant.size)}</TableCell>}
