@@ -4,9 +4,9 @@ import { formatNumber } from '@/lib/number';
 export const YUAN_RATE_DECIMALS = 4;
 
 /**
- * Dollars per 1 yuan. The API defines `dollar_per_yuan` that way (0.1379), but the header's rate form used to save yuan
- * per 1 dollar (7.25) into the same field, and old records and the rate history may still hold that. A yuan is worth far less than a dollar and a dollar more than one
- * yuan, so the value itself tells which of the two it is. Returns 0 when there is no rate.
+ * Dollars per 1 yuan, the way the amounts here are converted. The rate form saves yuan per 1 dollar (6.63) into
+ * `dollar_per_yuan`, but older records and documents' rates hold dollars per 1 yuan (0.1508). A yuan is worth far less than a
+ * dollar and a dollar more than one yuan, so the value itself tells which of the two it is. Returns 0 when there is no rate.
  */
 export function toDollarPerYuan(value: string | number | null | undefined): number {
 	const rate = Number(value ?? 0);
@@ -19,9 +19,6 @@ export function toYuanPerDollar(value: string | number | null | undefined): numb
 	const rate = toDollarPerYuan(value);
 	return rate ? Number((1 / rate).toFixed(YUAN_RATE_DECIMALS)) : 0;
 }
-
-/** `dollar_per_yuan` for the API from yuan per 1 dollar: "6.63" -> "0.15082956". */
-export const toRatePayload = (yuanPerDollar: string) => (1 / Number(yuanPerDollar)).toFixed(8);
 
 /** "1 $ = 6,63 ¥", the way the header shows it, from a rate kept either way round. */
 export function formatYuanRate(value: string | number | null | undefined): string {

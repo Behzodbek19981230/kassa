@@ -2,7 +2,7 @@ import type { ListParams } from '@/services/api/types';
 
 export interface YuanExchangeRateItem {
 	id: number;
-	/** Dollars per 1 yuan (0.15082956). Old records may hold yuan per 1 dollar: read it with `toDollarPerYuan`. */
+	/** Yuan per 1 dollar (6.63). Old records may hold dollars per 1 yuan: read it with `toDollarPerYuan` / `toYuanPerDollar`. */
 	dollar_per_yuan: string | number;
 	status: boolean;
 	company: number;

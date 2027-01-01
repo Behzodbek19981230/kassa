@@ -22,7 +22,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
-import { toRatePayload, toYuanPerDollar, YUAN_RATE_DECIMALS } from '@/pages/Logistics/money';
+import { toYuanPerDollar, YUAN_RATE_DECIMALS } from '@/pages/Logistics/money';
 import { useExchangeRateHistoryListQuery } from '@/services/exchange-rate-history/exchange-rate-history.queries';
 import type { ExchangeRateHistoryUserDetail } from '@/services/exchange-rate-history/exchange-rate-history.types';
 import { useSaveExchangeRateMutation } from '@/services/exchange-rate/exchange-rate.queries';
@@ -125,7 +125,7 @@ export default function ExchangeRateEditModal({
 			setError(`${text.name} kursini kiriting`);
 			return;
 		}
-		// The API takes dollars per 1 yuan and refuses 1 and more.
+		// The API takes yuan per 1 dollar, as typed.
 		if (currency === 'yuan' && !(Number(rate) > 1)) {
 			setError("1 dollar 1 yuandan ko'p bo'lishi kerak");
 			return;
@@ -140,7 +140,7 @@ export default function ExchangeRateEditModal({
 			} else {
 				await saveYuanMutation.mutateAsync({
 					id: rateId,
-					payload: { dollar_per_yuan: toRatePayload(rate), status: true, company: companyId },
+					payload: { dollar_per_yuan: rate, status: true, company: companyId },
 				});
 			}
 			notify({ title: `${text.name} kursi yangilandi` });
