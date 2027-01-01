@@ -129,16 +129,6 @@ export function useUpdateWarehouseMutation() {
   })
 }
 
-export function useDeleteWarehouseMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => warehouseService.remove(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: warehouseKeys.all })
-    },
-  })
-}
-
 export function useUpdateWarehousePromoMutation() {
   const queryClient = useQueryClient()
   return useMutation({

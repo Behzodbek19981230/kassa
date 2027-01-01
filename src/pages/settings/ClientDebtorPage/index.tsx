@@ -1,12 +1,13 @@
 import { createColumnHelper, type PaginationState } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaDollarSign, FaExclamationTriangle, FaFilePdf, FaSyncAlt, FaUserClock } from 'react-icons/fa';
+import { FaDollarSign, FaExclamationTriangle, FaFileExcel, FaFilePdf, FaSyncAlt, FaUserClock } from 'react-icons/fa';
 import {
 	Button,
 	Combobox,
 	type ComboboxLoadParams,
 	type ComboboxLoadResult,
 	DataTable,
+	Input,
 	Panel,
 	Select,
 	SelectContent,
@@ -15,20 +16,31 @@ import {
 	SelectValue,
 	useNotification,
 } from '@/components/ui';
-import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
+import { downloadBlob, loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { getApiErrorMessage, getApiErrorMessageAsync } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import StatCard from '@/pages/TwoStageImport/components/StatCard';
 import { clientService } from '@/services/client/client.service';
 import { useClientDebtorListQuery } from '@/services/client-debtor/client-debtor.queries';
 import { clientDebtorService } from '@/services/client-debtor/client-debtor.service';
 import type { ClientDebtor, ClientDebtorFilterParams } from '@/services/client-debtor/client-debtor.types';
 import { CLIENT_TYPE_OPTIONS, type ClientType } from '@/services/client/client.types';
+import { userService } from '@/services/user/user.service';
+import { SYSTEM_USER_PARAMS } from '@/services/user/user.types';
 
 const ALL = 'all';
+const NO_WORKER = 'none';
 
 const columnHelper = createColumnHelper<ClientDebtor>();
+
+/** "1 000." -> "1000"; an empty or unfinished value means no filter. */
+function toMinDebt(value: string) {
+	const digits = value.replace(/\s/g, '');
+	const amount = Number(digits);
+	return digits && Number.isFinite(amount) ? String(amount) : undefined;
+}
 
 function formatDate(value: string | null) {
 	if (!value) return '';
@@ -39,19 +51,24 @@ function formatDate(value: string | null) {
 
 export default function ClientDebtorPage() {
 	const { notify } = useNotification();
-	// Manager sees the list without the total debt card and the PDF export.
-	// PDF export and the total debt sum stay Super Admin only (Manager / Admin get a read-only view).
+	// Manager sees the list without the total debt card and the exports.
+	// PDF / Excel export and the total debt sum stay Super Admin only (Manager / Admin get a read-only view).
 	const { isSuperAdmin } = usePermissions();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 100 });
 	const [type, setType] = useState('');
 	const [client, setClient] = useState('');
-	const [isExporting, setIsExporting] = useState(false);
+	const [worker, setWorker] = useState('');
+	const [minDebt, setMinDebt] = useState('');
+	const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
+	const debouncedMinDebt = useDebouncedValue(minDebt);
 
 	const filterParams: ClientDebtorFilterParams = {
 		type: (type || undefined) as ClientType | undefined,
 		client: client ? Number(client) : undefined,
+		worker_user: worker ? (worker === NO_WORKER ? NO_WORKER : Number(worker)) : undefined,
+		min_debt: toMinDebt(debouncedMinDebt),
 	};
-	const hasFilters = Boolean(type || client);
+	const hasFilters = Boolean(type || client || worker || minDebt);
 
 	const { data, isLoading, isFetching, isError, error, refetch } = useClientDebtorListQuery({
 		...filterParams,
@@ -70,6 +87,16 @@ export default function ClientDebtorPage() {
 		};
 	};
 
+	const loadWorkerOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
+		const result = await userService.list({ ...SYSTEM_USER_PARAMS, search: search || undefined, page, limit: 20 });
+		const options = result.results.map((u) => ({
+			value: String(u.id),
+			label: `${u.last_name} ${u.first_name}`.trim() || u.username,
+		}));
+		if (page === 1 && !search) options.unshift({ value: NO_WORKER, label: "Mas'ul hodimi yo'q" });
+		return { options, hasMore: result.pagination.currentPage < result.pagination.lastPage };
+	};
+
 	function resetPage() {
 		setPagination((p) => ({ ...p, pageIndex: 0 }));
 	}
@@ -77,20 +104,34 @@ export default function ClientDebtorPage() {
 	function handleClear() {
 		setType('');
 		setClient('');
+		setWorker('');
+		setMinDebt('');
 		resetPage();
 	}
 
 	async function handleExportPdf() {
 		const tab = openPendingTab();
-		setIsExporting(true);
+		setExporting('pdf');
 		try {
-			const blob = await clientDebtorService.pdf(filterParams);
+			const blob = await clientDebtorService.pdf({ ...filterParams, min_debt: toMinDebt(minDebt) });
 			loadBlobIntoTab(blob, tab);
 		} catch (err) {
 			tab?.close();
 			notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "PDF yuklab bo'lmadi") });
 		} finally {
-			setIsExporting(false);
+			setExporting(null);
+		}
+	}
+
+	async function handleExportExcel() {
+		setExporting('excel');
+		try {
+			const blob = await clientDebtorService.excel({ ...filterParams, min_debt: toMinDebt(minDebt) });
+			downloadBlob(blob, 'qarzdorlar.xlsx');
+		} catch (err) {
+			notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "Excel yuklab bo'lmadi") });
+		} finally {
+			setExporting(null);
 		}
 	}
 
@@ -111,6 +152,7 @@ export default function ClientDebtorPage() {
 			size: 150,
 			cell: (info) => <span className='font-bold text-ca-red'>{formatNumber(info.getValue(), 2)}</span>,
 		}),
+		columnHelper.accessor('worker_user_name', { header: "Mas'ul hodim", size: 180 }),
 		columnHelper.accessor('last_order_date', {
 			header: 'Oxirgi buyurtma sanasi',
 			size: 170,
@@ -123,9 +165,14 @@ export default function ClientDebtorPage() {
 			title="Qarzdorlar ro'yxati"
 			actions={
 				isSuperAdmin && (
-					<Button type='button' variant='warning' size='sm' disabled={isExporting} onClick={handleExportPdf}>
-						<FaFilePdf className='mr-1.5' /> {isExporting ? 'Yuklanmoqda...' : 'PDF Export qilish'}
-					</Button>
+					<>
+						<Button type='button' variant='success' size='sm' disabled={exporting !== null} onClick={handleExportExcel}>
+							<FaFileExcel className='mr-1.5' /> {exporting === 'excel' ? 'Yuklanmoqda...' : 'Excel Export qilish'}
+						</Button>
+						<Button type='button' variant='warning' size='sm' disabled={exporting !== null} onClick={handleExportPdf}>
+							<FaFilePdf className='mr-1.5' /> {exporting === 'pdf' ? 'Yuklanmoqda...' : 'PDF Export qilish'}
+						</Button>
+					</>
 				)
 			}
 			onReload={() => refetch()}
@@ -165,6 +212,35 @@ export default function ClientDebtorPage() {
 						loadOptions={loadClientOptions}
 						placeholder='Mijozni tanlang'
 						searchPlaceholder='Qidirish...'
+					/>
+				</div>
+				<div className='w-full sm:w-64'>
+					<label className='mb-1 block text-xs font-semibold text-ca-heading'>Mas'ul hodim:</label>
+					<Combobox
+						clearable
+						value={worker}
+						onChange={(v) => {
+							setWorker(v);
+							resetPage();
+						}}
+						loadOptions={loadWorkerOptions}
+						placeholder="Mas'ul hodimni tanlang"
+						searchPlaceholder='Qidirish...'
+					/>
+				</div>
+				<div className='w-full sm:w-48'>
+					<label className='mb-1 block text-xs font-semibold text-ca-heading'>Summadan katta ($):</label>
+					<Input
+						inputMode='decimal'
+						value={minDebt}
+						onChange={(e) => {
+							// The API rejects a comma, so it is typed as a dot.
+							const next = e.target.value.replace(/,/g, '.');
+							if (!/^[\d\s]*\.?\d*$/.test(next)) return;
+							setMinDebt(next);
+							resetPage();
+						}}
+						placeholder='Masalan: 1000'
 					/>
 				</div>
 				<Button type='button' variant='white' size='sm' disabled={!hasFilters} onClick={handleClear}>

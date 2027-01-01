@@ -8,6 +8,10 @@ export interface ClientDebtor {
 	type_name: string;
 	/** Decimal fields are serialized as strings by the API. */
 	total_debt: string;
+	debt_limit: string;
+	/** null / "" when no employee is responsible for the client. */
+	worker_user: number | null;
+	worker_user_name: string;
 	last_order_date: string | null;
 }
 
@@ -27,6 +31,10 @@ export interface ClientDebtorFilterParams {
 	type?: ClientType;
 	client?: number;
 	search?: string;
+	/** Responsible employee; `none` - clients without one. */
+	worker_user?: number | 'none';
+	/** Debt greater than or equal to this amount. Dot as the decimal separator. */
+	min_debt?: string;
 }
 
 export type ClientDebtorListParams = ClientDebtorFilterParams & ListParams;

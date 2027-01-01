@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { FaArrowLeft } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
+import RestoreFromArchive from '@/components/archive/RestoreFromArchive';
 import {
 	Button,
 	DatePicker,
@@ -14,6 +15,7 @@ import {
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
+import { serverRowErrors } from '@/pages/WarehousePage/rowErrors';
 import { generateId } from '@/lib/utils';
 import WarehouseProductRow, {
 	emptyWarehouseRow,
@@ -47,8 +49,9 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 	// One sklad choice for the whole form (create mode): every product below is added to each of them.
 	const [skladIds, setSkladIds] = useState<string[]>([]);
 	const [rows, setRows] = useState<WarehouseRowValue[]>([emptyWarehouseRow()]);
-	const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+	const [rowErrors, setRowErrors] = useState<Record<string | number, string>>({});
 	const [formError, setFormError] = useState('');
+	const [saveError, setSaveError] = useState<unknown>(null);
 	const [duplicateRowKeys, setDuplicateRowKeys] = useState<Record<string | number, boolean>>({});
 
 	const bulkCreateMutation = useBulkCreateWarehouseMutation();
@@ -88,6 +91,8 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 
 	const updateRow = (index: number, next: WarehouseRowValue) => {
 		setRows((prev) => prev.map((row, i) => (i === index ? next : row)));
+		// The row has changed, so what was wrong with it may not be any more.
+		setRowErrors(({ [next.key]: _fixed, ...rest }) => rest);
 	};
 	const addRow = () => setRows((prev) => [...prev, emptyWarehouseRow()]);
 	const removeRow = (index: number) => {
@@ -123,6 +128,7 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 	const handleSubmit = async (e: FormEvent) => {
 		e.preventDefault();
 		setFormError('');
+		setSaveError(null);
 
 		if (!company) {
 			setFormError('Tashkilot topilmadi');
@@ -132,20 +138,18 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 			setFormError('Sana kiritilishi shart');
 			return;
 		}
-		if (hasDuplicate) {
-			setFormError("Bu mahsulot ushbu skladga oldin qo'shilgan");
-			return;
-		}
+		// The duplicated row says so itself.
+		if (hasDuplicate) return;
 
 		if (mode === 'create' && skladIds.length === 0) {
 			setFormError('Kamida bitta sklad tanlang');
 			return;
 		}
 
-		const errors: Record<number, string> = {};
-		rows.forEach((row, i) => {
+		const errors: Record<string | number, string> = {};
+		rows.forEach((row) => {
 			if (!row.brand || !row.product_category || !row.brandSize || !row.price || (mode === 'edit' && !row.type_sklad)) {
-				errors[i] = "Barcha maydonlar to'ldirilishi shart";
+				errors[row.key] = "Barcha maydonlar to'ldirilishi shart";
 			}
 		});
 		if (Object.keys(errors).length) {
@@ -188,7 +192,14 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 			}
 			goBack();
 		} catch (err) {
-			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
+			setSaveError(err);
+			const byIndex = Object.entries(serverRowErrors(err, rows.length));
+			if (byIndex.length > 0) {
+				setRowErrors(Object.fromEntries(byIndex.map(([index, message]) => [rows[Number(index)].key, message])));
+			} else {
+				// Nothing says which row it is about.
+				setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
+			}
 		}
 	};
 
@@ -211,6 +222,16 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 							{formError}
 						</div>
 					)}
+
+					<RestoreFromArchive
+						error={saveError}
+						// The form keeps what was typed, so it can be sent again.
+						onRestored={() => {
+							setSaveError(null);
+							setFormError('');
+							setRowErrors({});
+						}}
+					/>
 
 					<div className='mb-4 flex flex-wrap items-start gap-3'>
 						<div className='w-full max-w-xs'>
@@ -238,7 +259,7 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 							key={row.key}
 							value={row}
 							onChange={(next) => updateRow(index, next)}
-							error={rowErrors[index]}
+							error={rowErrors[row.key]}
 							showAdd={mode === 'create' && index === rows.length - 1}
 							onAdd={addRow}
 							showRemove={mode === 'create' && rows.length > 1}

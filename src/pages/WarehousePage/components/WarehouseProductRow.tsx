@@ -345,7 +345,6 @@ export default function WarehouseProductRow({
 							Summa: <span className='font-semibold text-ca-heading'>{formatNumber(lineTotal, 2)} $</span>
 						</p>
 					)}
-					{error && <p className='mt-1 text-[11px] text-ca-red'>{error}</p>}
 				</div>
 				<div className='w-16 shrink-0'>
 					<label className='mb-1 block text-xs font-semibold text-transparent select-none'>_</label>
@@ -375,6 +374,12 @@ export default function WarehouseProductRow({
 					</div>
 				</div>
 			</div>
+
+			{error && (
+				<p role='alert' className='mt-1 text-[11px] font-semibold text-ca-red'>
+					{error}
+				</p>
+			)}
 
 			{resolveStock &&
 				isVariantComplete &&

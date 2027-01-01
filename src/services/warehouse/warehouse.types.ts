@@ -1,4 +1,5 @@
 import type { ListParams } from '@/services/api/types'
+import type { ArchiveFields, ArchivedFilter } from '@/services/archive/archive.types'
 
 export interface WarehouseBrandDetail {
   id: number
@@ -58,7 +59,7 @@ export interface WarehousePromoConflict {
   promo_status_display?: string
 }
 
-export interface Warehouse extends WarehousePromoFields {
+export interface Warehouse extends WarehousePromoFields, ArchiveFields {
   id: number
   cr_date: string
   size: number
@@ -166,6 +167,7 @@ export interface WarehouseMoneyPayload {
 }
 
 export interface WarehouseListParams extends ListParams {
+  archived?: ArchivedFilter
   /** Only cards whose type has "Xitoy import" on. */
   is_xitoy_import?: boolean
   brand?: number

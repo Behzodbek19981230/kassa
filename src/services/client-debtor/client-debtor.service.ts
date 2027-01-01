@@ -14,4 +14,8 @@ export const clientDebtorService = {
 		const { data } = await apiClient.get('/client/debtors/pdf/', { params, responseType: 'blob' });
 		return data as Blob;
 	},
+	excel: async (params?: ClientDebtorFilterParams) => {
+		const { data } = await apiClient.get('/client/debtors/excel/', { params, responseType: 'blob' });
+		return data as Blob;
+	},
 };

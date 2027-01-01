@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { FaPlus, FaTrash } from 'react-icons/fa';
 import { z } from 'zod';
@@ -20,11 +20,14 @@ import {
 	useNotification,
 	PriceInput,
 } from '@/components/ui';
+import RestoreFromArchive from '@/components/archive/RestoreFromArchive';
 import {
 	useCreateBrandSizeMutation,
-	useDeleteBrandSizeMutation,
 	useUpdateBrandSizeMutation,
 } from '@/services/brand-size/brand-size.queries';
+import { useArchiveMutation } from '@/services/archive/archive.queries';
+import { archiveErrorBody } from '@/services/archive/archive.service';
+import type { ArchivedRef } from '@/services/archive/archive.types';
 import { brandSizeService } from '@/services/brand-size/brand-size.service';
 import type { BrandSizePayload } from '@/services/brand-size/brand-size.types';
 import { useBrandSizeTypeListQuery } from '@/services/brand-size-type/brand-size-type.queries';
@@ -78,7 +81,7 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 		handleSubmit,
 		setValue,
 		watch,
-		formState: { errors },
+		formState: { errors, isSubmitting },
 	} = useForm<CategoryFormValues>({
 		resolver: zodResolver(categoryFormSchema),
 		defaultValues:
@@ -99,7 +102,11 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 	if (selectedBrand) brandNameById.set(selectedBrand.id, selectedBrand.name);
 
 	const [sizeRows, setSizeRows] = useState<SizeRowState[]>([{ ...emptySizeRow }]);
-	const [removedSizeIds, setRemovedSizeIds] = useState<number[]>([]);
+	/** Saved sizes taken out of the form; they are archived on save. */
+	const [removedRows, setRemovedRows] = useState<SizeRowState[]>([]);
+	const [saveError, setSaveError] = useState<unknown>(null);
+	/** Set once a new category is saved, so that retrying after a failed size doesn't create it again. */
+	const createdId = useRef<number | undefined>(undefined);
 	const [formError, setFormError] = useState('');
 	const [sortingHint, setSortingHint] = useState('');
 
@@ -107,7 +114,7 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 	const updateMutation = useUpdateProductCategoryMutation();
 	const createSizeMutation = useCreateBrandSizeMutation();
 	const updateSizeMutation = useUpdateBrandSizeMutation();
-	const deleteSizeMutation = useDeleteBrandSizeMutation();
+	const archiveSizeMutation = useArchiveMutation('brand-size');
 	const isSaving = createMutation.isPending || updateMutation.isPending;
 
 	useEffect(() => {
@@ -162,13 +169,14 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 	const removeSizeRow = (index: number) => {
 		setSizeRows((rows) => {
 			const row = rows[index];
-			if (row.id) setRemovedSizeIds((ids) => [...ids, row.id!]);
+			if (row.id) setRemovedRows((removed) => (removed.includes(row) ? removed : [...removed, row]));
 			return rows.filter((_, i) => i !== index);
 		});
 	};
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		setSaveError(null);
 
 		const validRows = sizeRows.filter((row) => row.type && row.size.trim());
 		if (validRows.length === 0) {
@@ -186,33 +194,63 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 		};
 
 		try {
+			const existingId = mode === 'edit' && item ? item.id : createdId.current;
 			const categoryId =
-				mode === 'edit' && item
-					? (await updateMutation.mutateAsync({ id: item.id, payload })).id
+				existingId !== undefined
+					? (await updateMutation.mutateAsync({ id: existingId, payload })).id
 					: (await createMutation.mutateAsync(payload)).id;
+			createdId.current = categoryId;
 
-			await Promise.all(removedSizeIds.map((id) => deleteSizeMutation.mutateAsync(id)));
+			for (const row of removedRows) {
+				try {
+					await archiveSizeMutation.mutateAsync(row.id!);
+				} catch (err) {
+					if (archiveErrorBody(err)?.code !== 'already_archived') {
+						// It stays: the row comes back, with the reason shown above.
+						setRemovedRows((removed) => removed.filter((other) => other !== row));
+						setSizeRows((rows) => [row, ...rows]);
+						throw err;
+					}
+				}
+				setRemovedRows((removed) => removed.filter((other) => other !== row));
+			}
 
-			await Promise.all(
-				validRows.map((row) => {
-					const sizePayload: BrandSizePayload = {
-						size: row.size.trim(),
-						type: Number(row.type),
-						brand,
-						product_category: categoryId,
-					};
-					return row.id
-						? updateSizeMutation.mutateAsync({ id: row.id, payload: sizePayload })
-						: createSizeMutation.mutateAsync(sizePayload);
-				}),
-			);
+			// One by one, each row keeping its new id: a retry must not create the saved ones again.
+			for (const row of validRows) {
+				const sizePayload: BrandSizePayload = {
+					size: row.size.trim(),
+					type: Number(row.type),
+					brand,
+					product_category: categoryId,
+				};
+				if (row.id) {
+					await updateSizeMutation.mutateAsync({ id: row.id, payload: sizePayload });
+				} else {
+					const { id } = await createSizeMutation.mutateAsync(sizePayload);
+					setSizeRows((rows) => rows.map((other) => (other === row ? { ...other, id } : other)));
+				}
+			}
 
 			notify({ title: mode === 'edit' ? 'Mahsulot toifasi yangilandi' : "Mahsulot toifasi qo'shildi" });
 			setOpen(false);
 		} catch (err) {
+			setSaveError(err);
 			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
 		}
 	});
+
+	function handleRestored(record: ArchivedRef) {
+		setSaveError(null);
+		setFormError('');
+		// A restored category brings its sizes back, so it is edited from the list.
+		if (record.kind !== 'brandsize') return setOpen(false);
+		// The row that asked for the restored size now edits it.
+		const normalize = (size: string) => size.replace(/\s/g, '').toLowerCase();
+		setSizeRows((rows) => {
+			const index = rows.findIndex((row) => !row.id && normalize(row.size) === normalize(record.name));
+			return rows.map((row, i) => (i === index ? { ...row, id: record.id } : row));
+		});
+	}
 
 	return (
 		<Modal open={open} onOpenChange={setOpen}>
@@ -227,6 +265,7 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 								{formError}
 							</div>
 						)}
+						<RestoreFromArchive error={saveError} onRestored={handleRestored} />
 						<FormField label='Model' error={errors.brand?.message} required horizontal={false} className='mb-3'>
 							<Controller
 								name='brand'
@@ -320,7 +359,7 @@ export default function CategoryFormModal({ open, setOpen, mode, item, defaultBr
 						<Button type='button' variant='white' onClick={() => setOpen(false)}>
 							Yopish
 						</Button>
-						<Button type='submit' variant='primary' loading={isSaving}>
+						<Button type='submit' variant='primary' loading={isSaving || isSubmitting}>
 							Saqlash
 						</Button>
 					</ModalFooter>

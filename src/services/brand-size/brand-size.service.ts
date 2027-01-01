@@ -19,7 +19,4 @@ export const brandSizeService = {
     const { data } = await apiClient.put<BrandSize>(`/brand-size/${id}/`, payload)
     return data
   },
-  remove: async (id: number) => {
-    await apiClient.delete(`/brand-size/${id}/`)
-  },
 }

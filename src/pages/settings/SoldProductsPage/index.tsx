@@ -48,21 +48,26 @@ export default function SoldProductsPage() {
 	);
 
 	const brands = useQuery({
-		queryKey: ['brands', 'list', { limit: ALL }],
-		queryFn: () => brandService.list({ limit: ALL }),
+		queryKey: ['brands', 'list', { limit: ALL, archived: 'all' }],
+		queryFn: () => brandService.list({ limit: ALL, archived: 'all' }),
 	});
 	const categories = useQuery({
-		queryKey: ['product-categories', 'list', { brand: draft.brand, limit: ALL }],
-		queryFn: () => productCategoryService.list({ brand: Number(draft.brand), limit: ALL }),
+		queryKey: ['product-categories', 'list', { brand: draft.brand, limit: ALL, archived: 'all' }],
+		queryFn: () => productCategoryService.list({ brand: Number(draft.brand), limit: ALL, archived: 'all' }),
 		enabled: Boolean(draft.brand),
 	});
 	const sizes = useQuery({
-		queryKey: ['brand-sizes', 'list', { brand: draft.brand, product_category: draft.productCategory, limit: ALL }],
+		queryKey: [
+			'brand-sizes',
+			'list',
+			{ brand: draft.brand, product_category: draft.productCategory, limit: ALL, archived: 'all' },
+		],
 		queryFn: () =>
 			brandSizeService.list({
 				brand: Number(draft.brand),
 				product_category: Number(draft.productCategory),
 				limit: ALL,
+				archived: 'all',
 			}),
 		enabled: Boolean(draft.brand && draft.productCategory),
 	});

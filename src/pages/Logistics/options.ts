@@ -233,14 +233,14 @@ function matchesWords(label: string, search: string) {
 const PRODUCTS_CACHE_MS = 60_000;
 
 /** `/warehouse/` ignores `search`, so a search loads all the cards (kept for a minute) and filters them here. */
-const createProductLoader = (isXitoyImport?: boolean): Loader => {
+const createProductLoader = (isXitoyImport?: boolean, archived?: 'all'): Loader => {
 	const toOption = (product: Warehouse) => ({ value: String(product.id), label: productLabel(product) });
 	let cache: { loadedAt: number; options: Promise<ComboboxOption[]> } | undefined;
 
 	async function fetchAll() {
 		const options: ComboboxOption[] = [];
 		for (let page = 1, lastPage = 1; page <= lastPage; page += 1) {
-			const data = await warehouseService.list({ page, limit: ALL, is_xitoy_import: isXitoyImport });
+			const data = await warehouseService.list({ page, limit: ALL, is_xitoy_import: isXitoyImport, archived });
 			options.push(...data.results.map(toOption));
 			lastPage = data.pagination.lastPage;
 		}
@@ -263,7 +263,7 @@ const createProductLoader = (isXitoyImport?: boolean): Loader => {
 			const options = await loadAll();
 			return { options: options.filter((option) => matchesWords(option.label, search)), hasMore: false };
 		}
-		const data = await warehouseService.list({ page, limit: 30, is_xitoy_import: isXitoyImport });
+		const data = await warehouseService.list({ page, limit: 30, is_xitoy_import: isXitoyImport, archived });
 		return {
 			options: data.results.map(toOption),
 			hasMore: data.pagination.currentPage < data.pagination.lastPage,
@@ -272,7 +272,7 @@ const createProductLoader = (isXitoyImport?: boolean): Loader => {
 };
 
 /** Our own product cards ("Bizdagi tovar"), for filtering. */
-export const loadWarehouseProductOptions = createProductLoader();
+export const loadWarehouseProductOptions = createProductLoader(undefined, 'all');
 /** The cards a logistics product may be linked to. */
 export const loadLinkableProductOptions = createProductLoader(true);
 

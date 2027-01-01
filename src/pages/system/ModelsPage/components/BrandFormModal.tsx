@@ -16,6 +16,7 @@ import {
 	useNotification,
 	PriceInput,
 } from '@/components/ui';
+import RestoreFromArchive from '@/components/archive/RestoreFromArchive';
 import { useCreateBrandMutation, useUpdateBrandMutation } from '@/services/brand/brand.queries';
 import { brandService } from '@/services/brand/brand.service';
 import type { Brand, BrandPayload } from '@/services/brand/brand.types';
@@ -39,6 +40,7 @@ interface BrandFormModalProps {
 export default function BrandFormModal({ open, setOpen, mode, item }: BrandFormModalProps) {
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
+	const [saveError, setSaveError] = useState<unknown>(null);
 	const [sortingHint, setSortingHint] = useState('');
 
 	const {
@@ -74,6 +76,7 @@ export default function BrandFormModal({ open, setOpen, mode, item }: BrandFormM
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		setSaveError(null);
 		const payload: BrandPayload = {
 			name: values.name.trim(),
 			sorting: Number(values.sorting) || 0,
@@ -91,6 +94,7 @@ export default function BrandFormModal({ open, setOpen, mode, item }: BrandFormM
 			}
 			setOpen(false);
 		} catch (err) {
+			setSaveError(err);
 			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
 		}
 	});
@@ -108,6 +112,7 @@ export default function BrandFormModal({ open, setOpen, mode, item }: BrandFormM
 								{formError}
 							</div>
 						)}
+						<RestoreFromArchive error={saveError} onRestored={() => setOpen(false)} />
 						<FormField label='Nomi' error={errors.name?.message} required horizontal={false} className='mb-3'>
 							<Input {...register('name')} />
 						</FormField>

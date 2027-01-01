@@ -1,6 +1,6 @@
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaEdit, FaExclamationTriangle, FaTrash } from 'react-icons/fa';
+import { FaArchive, FaEdit, FaExclamationTriangle } from 'react-icons/fa';
 import {
 	Button,
 	buttonProps,
@@ -10,9 +10,10 @@ import {
 	Panel,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
+import ArchiveModal from '@/components/archive/ArchiveModal';
+import { usePermissions } from '@/lib/permissions';
 import { useCurrentCompany } from '@/lib/company';
 import { getApiErrorMessage } from '@/lib/errors';
-import DeleteSizeModal from '@/pages/system/ProductMeasurementPage/components/DeleteSizeModal';
 import SizeFormModal from '@/pages/system/ProductMeasurementPage/components/SizeFormModal';
 import { useBrandSizeListQuery } from '@/services/brand-size/brand-size.queries';
 import type { BrandSize } from '@/services/brand-size/brand-size.types';
@@ -29,6 +30,7 @@ const sizeColumnHelper = createColumnHelper<BrandSize>();
 
 export default function ProductSizesTab() {
 	const { canWrite } = useCurrentCompany();
+	const { isSuperAdmin } = usePermissions();
 	const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: PAGE_SIZE });
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
@@ -145,15 +147,16 @@ export default function ProductSizesTab() {
 							dialogProps={{ mode: 'edit' as const, item: row.original }}
 						/>
 					)}
-					{canWrite && (
+					{canWrite && isSuperAdmin && (
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
-								...buttonProps(<FaTrash />, 'danger', 'icon'),
-								'aria-label': "O'chirish",
+								...buttonProps(<FaArchive />, 'danger', 'icon'),
+								'aria-label': 'Arxivlash',
+								title: 'Arxivlash',
 							}}
-							dialog={DeleteSizeModal}
-							dialogProps={{ item: row.original }}
+							dialog={ArchiveModal}
+							dialogProps={{ resource: 'brand-size' as const, id: row.original.id, name: row.original.size }}
 						/>
 					)}
 				</div>

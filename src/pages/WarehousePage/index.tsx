@@ -5,7 +5,7 @@ import {
    type SortingState,
 } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaEdit, FaExclamationTriangle, FaImages, FaTag, FaTelegramPlane, FaTrash } from 'react-icons/fa';
+import { FaArchive, FaEdit, FaExclamationTriangle, FaImages, FaTag, FaTelegramPlane } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import {
    Badge,
@@ -18,6 +18,9 @@ import {
    Panel,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
+import ArchiveList from '@/components/archive/ArchiveList';
+import ArchiveModal from '@/components/archive/ArchiveModal';
+import ArchiveSwitch from '@/components/archive/ArchiveSwitch';
 import PromoBadge from '@/components/PromoBadge';
 import PromoInfoModal from '@/components/PromoInfoModal';
 import { useCurrentCompany } from '@/lib/company';
@@ -25,7 +28,6 @@ import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
-import DeleteWarehouseModal from '@/pages/WarehousePage/components/DeleteWarehouseModal';
 import WarehouseEditModal from '@/pages/WarehousePage/components/WarehouseEditModal';
 import WarehouseImagesModal from '@/pages/WarehousePage/components/WarehouseImagesModal';
 import WarehousePromoModal from '@/pages/WarehousePage/components/WarehousePromoModal';
@@ -343,11 +345,12 @@ export default function WarehousePage() {
                      <OpenDialogButton
                         element={(props) => <Button {...props} />}
                         elementProps={{
-                           ...buttonProps(<FaTrash />, 'danger', 'icon'),
-                           'aria-label': "O'chirish",
+                           ...buttonProps(<FaArchive />, 'danger', 'icon'),
+                           'aria-label': 'Arxivlash',
+                           title: 'Arxivlash',
                         }}
-                        dialog={DeleteWarehouseModal}
-                        dialogProps={{ item }}
+                        dialog={ArchiveModal}
+                        dialogProps={{ resource: 'warehouse' as const, id: item.id, name: productLabel || `#${item.id}` }}
                      />
                   )}
                </div>
@@ -357,8 +360,19 @@ export default function WarehousePage() {
    ];
 
    return (
-      <>
-
+      <ArchiveSwitch
+         archive={
+            <ArchiveList<Warehouse>
+               resource='warehouse'
+               columns={[
+                  { header: 'Model', value: (row) => row.brand_detail?.name ?? row.brand },
+                  { header: 'Nomi', value: (row) => row.product_category_detail?.name ?? row.product_category },
+                  { header: "O'lchami", value: (row) => formatNumber(row.size) },
+                  { header: 'Tip', value: (row) => row.type_detail?.name ?? '' },
+               ]}
+            />
+         }
+      >
          <Panel
             title="Ro'yxat"
             actions={
@@ -443,6 +457,6 @@ export default function WarehousePage() {
          {promoDialog?.mode === 'edit' && (
             <WarehousePromoModal open setOpen={(open) => !open && setPromoDialog(null)} item={promoDialog.item} />
          )}
-      </>
+      </ArchiveSwitch>
    );
 }

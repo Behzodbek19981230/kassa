@@ -5,14 +5,16 @@ import {
 	type SortingState,
 } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaEdit, FaExclamationTriangle, FaTrash } from 'react-icons/fa';
+import { FaArchive, FaEdit, FaExclamationTriangle } from 'react-icons/fa';
 import { Button, buttonProps, DataTable, Panel } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
+import ArchiveList from '@/components/archive/ArchiveList';
+import ArchiveModal from '@/components/archive/ArchiveModal';
+import ArchiveSwitch from '@/components/archive/ArchiveSwitch';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
 import { getApiErrorMessage } from '@/lib/errors';
 import BrandFormModal from '@/pages/system/ModelsPage/components/BrandFormModal';
-import DeleteBrandModal from '@/pages/system/ModelsPage/components/DeleteBrandModal';
 import { useBrandListQuery } from '@/services/brand/brand.queries';
 import type { Brand } from '@/services/brand/brand.types';
 
@@ -69,11 +71,12 @@ export default function ModelsTab() {
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
-								...buttonProps(<FaTrash />, 'danger', 'icon'),
-								'aria-label': "O'chirish",
+								...buttonProps(<FaArchive />, 'danger', 'icon'),
+								'aria-label': 'Arxivlash',
+								title: 'Arxivlash',
 							}}
-							dialog={DeleteBrandModal}
-							dialogProps={{ item: row.original }}
+							dialog={ArchiveModal}
+							dialogProps={{ resource: 'brand' as const, id: row.original.id, name: row.original.name }}
 						/>
 					)}
 				</div>
@@ -82,7 +85,9 @@ export default function ModelsTab() {
 	];
 
 	return (
-		<>
+		<ArchiveSwitch
+			archive={<ArchiveList<Brand> resource='brand' columns={[{ header: 'Nomi', value: (row) => row.name }]} />}
+		>
 			<Panel
 				title="Ro'yxat"
 				actions={
@@ -125,6 +130,6 @@ export default function ModelsTab() {
 					emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 				/>
 			</Panel>
-		</>
+		</ArchiveSwitch>
 	);
 }

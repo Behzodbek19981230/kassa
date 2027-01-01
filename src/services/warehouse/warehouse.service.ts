@@ -129,9 +129,6 @@ export const warehouseService = {
     const { data } = await apiClient.put<Warehouse>(`/warehouse/${id}/`, payload)
     return data
   },
-  remove: async (id: number) => {
-    await apiClient.delete(`/warehouse/${id}/`)
-  },
   getSkladProducts: async (id: number) => {
     const { data } = await apiClient.get<WarehouseSkladProductsResponse>(`/warehouse/${id}/sklad-products/`)
     return data

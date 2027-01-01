@@ -1,6 +1,7 @@
 import type { ListParams } from '@/services/api/types'
+import type { ArchiveFields, ArchivedFilter } from '@/services/archive/archive.types'
 
-export interface ProductCategory {
+export interface ProductCategory extends ArchiveFields {
   id: number
   created_time: string
   updated_time: string
@@ -23,6 +24,7 @@ export interface ProductCategoryPayload {
 }
 
 export interface ProductCategoryListParams extends ListParams {
+  archived?: ArchivedFilter
   brand?: number
   type_sklad?: number
 }

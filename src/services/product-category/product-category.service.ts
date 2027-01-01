@@ -30,7 +30,4 @@ export const productCategoryService = {
     const { data } = await apiClient.put<ProductCategory>(`/product-category/${id}/`, payload)
     return data
   },
-  remove: async (id: number) => {
-    await apiClient.delete(`/product-category/${id}/`)
-  },
 }

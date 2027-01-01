@@ -35,13 +35,3 @@ export function useUpdateBrandSizeMutation() {
     },
   })
 }
-
-export function useDeleteBrandSizeMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => brandSizeService.remove(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: brandSizeKeys.all })
-    },
-  })
-}

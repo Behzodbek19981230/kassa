@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
-import { FaEdit, FaExclamationTriangle, FaTrash } from 'react-icons/fa';
+import { FaArchive, FaEdit, FaExclamationTriangle } from 'react-icons/fa';
 import {
 	Button,
 	buttonProps,
@@ -10,11 +10,13 @@ import {
 	Panel,
 } from '@/components/ui';
 import OpenDialogButton from '@/components/OpenDialogButton';
+import ArchiveList from '@/components/archive/ArchiveList';
+import ArchiveModal from '@/components/archive/ArchiveModal';
+import ArchiveSwitch from '@/components/archive/ArchiveSwitch';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
 import { getApiErrorMessage } from '@/lib/errors';
 import CategoryFormModal from '@/pages/system/ProductCategoriesPage/components/CategoryFormModal';
-import DeleteCategoryModal from '@/pages/system/ProductCategoriesPage/components/DeleteCategoryModal';
 import { useBrandListQuery } from '@/services/brand/brand.queries';
 import { brandService } from '@/services/brand/brand.service';
 import { useProductCategoryListQuery } from '@/services/product-category/product-category.queries';
@@ -100,11 +102,12 @@ export default function ProductCategoriesTab() {
 						<OpenDialogButton
 							element={(props) => <Button {...props} />}
 							elementProps={{
-								...buttonProps(<FaTrash />, 'danger', 'icon'),
-								'aria-label': "O'chirish",
+								...buttonProps(<FaArchive />, 'danger', 'icon'),
+								'aria-label': 'Arxivlash',
+								title: 'Arxivlash',
 							}}
-							dialog={DeleteCategoryModal}
-							dialogProps={{ item: row.original }}
+							dialog={ArchiveModal}
+							dialogProps={{ resource: 'product-category' as const, id: row.original.id, name: row.original.name }}
 						/>
 					)}
 				</div>
@@ -113,7 +116,17 @@ export default function ProductCategoriesTab() {
 	];
 
 	return (
-		<>
+		<ArchiveSwitch
+			archive={
+				<ArchiveList<ProductCategory>
+					resource='product-category'
+					columns={[
+						{ header: 'Model', value: (row) => row.brand_detail?.name ?? row.brand },
+						{ header: 'Nomi', value: (row) => row.name },
+					]}
+				/>
+			}
+		>
 			<Panel
 				title="Ro'yxat"
 				actions={
@@ -156,6 +169,6 @@ export default function ProductCategoriesTab() {
 					emptyIcon={isError ? <FaExclamationTriangle className='text-4xl text-ca-red' /> : undefined}
 				/>
 			</Panel>
-		</>
+		</ArchiveSwitch>
 	);
 }

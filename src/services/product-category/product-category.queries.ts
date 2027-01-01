@@ -38,13 +38,3 @@ export function useUpdateProductCategoryMutation() {
     },
   })
 }
-
-export function useDeleteProductCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => productCategoryService.remove(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: productCategoryKeys.all })
-    },
-  })
-}

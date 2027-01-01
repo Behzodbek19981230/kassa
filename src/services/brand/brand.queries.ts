@@ -34,13 +34,3 @@ export function useUpdateBrandMutation() {
 		},
 	});
 }
-
-export function useDeleteBrandMutation() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (id: number) => brandService.remove(id),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: brandKeys.all });
-		},
-	});
-}
