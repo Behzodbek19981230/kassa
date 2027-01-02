@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { FaFileExcel } from 'react-icons/fa';
-import { Button, useNotification } from '@/components/ui';
-import { getApiErrorMessage } from '@/lib/errors';
+import { Button, Combobox, Input, useNotification } from '@/components/ui';
+import { getApiErrorMessage, UserFacingError } from '@/lib/errors';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import { ConfirmModal } from '@/pages/Logistics/components/shared';
+import { loadProductTypeOptions } from '@/pages/Logistics/options';
 import { type PackingList, type PackingRow, parsePackingList, readSheet } from '@/pages/Logistics/CargoFormPage/excel';
 import { useSaveLogisticsProductMutation } from '@/services/logistics/logistics.queries';
 import type { LogisticsProduct } from '@/services/logistics/logistics.types';
@@ -40,10 +42,29 @@ export default function ExcelImport({ consignor, products, onImported }: ExcelIm
 	/** Ids by code: the consignor's products and the ones added from this file. */
 	const [ids, setIds] = useState<Record<string, number>>({});
 
-	const isNew = (item: PackingRow) => ids[codeKey(item.code)] === undefined;
-	const newItems = pending
-		? [...new Map(pending.items.filter(isNew).map((item) => [codeKey(item.code), item])).values()]
+	/** What the file doesn't say about a new code: its type and size. */
+	const [details, setDetails] = useState<Record<string, { type: string; size: string }>>({});
+
+	const productsByCode = new Map<string, LogisticsProduct[]>();
+	for (const product of products ?? []) {
+		const key = codeKey(product.code);
+		productsByCode.set(key, [...(productsByCode.get(key) ?? []), product]);
+	}
+	const unknown = pending
+		? [...new Map(pending.items.map((item) => [codeKey(item.code), item])).values()].filter(
+				(item) => ids[codeKey(item.code)] === undefined,
+			)
 		: [];
+	/** A code we have under several types or sizes: the user says which one. */
+	const severalItems = pending
+		? [...new Map(pending.items.map((item) => [codeKey(item.code), item])).values()].filter(
+				(item) => (productsByCode.get(codeKey(item.code))?.length ?? 0) > 1,
+			)
+		: [];
+	const newItems = unknown.filter((item) => !productsByCode.has(codeKey(item.code)));
+	const detailsOf = (key: string) => details[key] ?? { type: '', size: '' };
+	const setDetail = (key: string, patch: Partial<{ type: string; size: string }>) =>
+		setDetails((prev) => ({ ...prev, [key]: { ...(prev[key] ?? { type: '', size: '' }), ...patch } }));
 
 	function finish({ items, date }: PackingList & { date?: string }, productIds: Record<string, number>) {
 		onImported({
@@ -59,7 +80,9 @@ export default function ExcelImport({ consignor, products, onImported }: ExcelIm
 		setLoading(true);
 		try {
 			const list = parsePackingList(await readSheet(file));
-			const byCode = new Map(products.map((product) => [codeKey(product.code), product]));
+			const byCode = new Map(
+				[...productsByCode].flatMap(([code, same]) => (same.length === 1 ? [[code, same[0]] as const] : [])),
+			);
 			const productIds = Object.fromEntries([...byCode].map(([code, product]) => [code, product.id]));
 			const resized = list.items.flatMap((item) => {
 				const product = byCode.get(codeKey(item.code));
@@ -72,6 +95,7 @@ export default function ExcelImport({ consignor, products, onImported }: ExcelIm
 				date: /\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/.exec(file.name)?.[0],
 			};
 			setIds(productIds);
+			setDetails({});
 			setError(null);
 			if (result.warnings.length === 0 && result.items.every((item) => byCode.has(codeKey(item.code)))) finish(result, productIds);
 			else setPending(result);
@@ -84,6 +108,13 @@ export default function ExcelImport({ consignor, products, onImported }: ExcelIm
 
 	async function handleConfirm() {
 		if (!pending || !consignor) return;
+		const unchosen = severalItems.find((item) => ids[codeKey(item.code)] === undefined);
+		if (unchosen) return setError(new UserFacingError(`${unchosen.code}: qaysi tovar ekanini tanlang`));
+		const missing = newItems.find((item) => {
+			const { type, size } = detailsOf(codeKey(item.code));
+			return !type || !size.trim();
+		});
+		if (missing) return setError(new UserFacingError(`${missing.code}: turi va o'lchamini kiriting`));
 		setLoading(true);
 		setError(null);
 		// Kept after a failure, so trying again doesn't add the same code twice.
@@ -94,7 +125,8 @@ export default function ExcelImport({ consignor, products, onImported }: ExcelIm
 					payload: {
 						consignor,
 						code: item.code,
-						type: null,
+						type: Number(detailsOf(codeKey(item.code)).type),
+						size: detailsOf(codeKey(item.code)).size.trim(),
 						type_count: Number(item.pack) || null,
 						width: item.width,
 						length: item.length,
@@ -157,11 +189,53 @@ export default function ExcelImport({ consignor, products, onImported }: ExcelIm
 							<div>
 								<b className='text-ca-heading'>{newItems.length} ta yangi kod Logistika tovarlarga qo'shiladi:</b>
 								<ul className='mt-1 list-disc pl-5'>
-									{newItems.map((item) => (
-										<li key={item.code}>
-											{item.code}: {sizeText(item)}
-										</li>
-									))}
+									{newItems.map((item) => {
+										const key = codeKey(item.code);
+										return (
+											<li key={key}>
+												{item.code}: {sizeText(item)}
+												<div className='my-1 grid grid-cols-2 gap-2'>
+													<Combobox
+														value={detailsOf(key).type}
+														onChange={(type) => setDetail(key, { type })}
+														loadOptions={loadProductTypeOptions}
+														placeholder='Turi'
+													/>
+													<Input
+														aria-label={`${item.code}: o'lchami`}
+														placeholder="O'lchami (12.00, 28 sm)"
+														maxLength={255}
+														value={detailsOf(key).size}
+														onChange={(e) => setDetail(key, { size: e.target.value })}
+													/>
+												</div>
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						)}
+						{severalItems.length > 0 && (
+							<div>
+								<b className='text-ca-heading'>Bu kodlar bir nechta turi yoki o'lchamda bor, qaysi biri?</b>
+								<ul className='mt-1 space-y-1'>
+									{severalItems.map((item) => {
+										const key = codeKey(item.code);
+										return (
+											<li key={key}>
+												{item.code}
+												<Combobox
+													value={ids[key] ? String(ids[key]) : ''}
+													onChange={(id) => id && setIds((prev) => ({ ...prev, [key]: Number(id) }))}
+													options={(productsByCode.get(key) ?? []).map((product) => ({
+														value: String(product.id),
+														label: codeLabel(product),
+													}))}
+													placeholder='Tanlang'
+												/>
+											</li>
+										);
+									})}
 								</ul>
 							</div>
 						)}

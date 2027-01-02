@@ -25,6 +25,10 @@ export interface LogisticsProduct {
 	consignor: number;
 	consignor_name: string;
 	code: string;
+	/** The code with its type and size; the screens show this instead of `code`. */
+	code_label?: string;
+	/** The size in the product's name ("12.00", "28 sm"); empty on products saved before it was added. */
+	size?: string;
 	/** Kind of packaging (`/brand-size-type/`); null on products saved before it was added. */
 	type?: number | null;
 	type_name?: string | null;
@@ -48,6 +52,7 @@ export interface LogisticsProduct {
 export interface LogisticsProductPayload {
 	consignor: number;
 	code: string;
+	size: string;
 	type: number | null;
 	type_count: number | null;
 	width: string;
@@ -109,6 +114,8 @@ export interface DocumentExpense {
 	/** Added later with "+ Xarajat", so it is not one of the form's own fields. */
 	is_added: boolean;
 	note: string;
+	/** Customs counted from the price of 1 kg of each product: the prices are edited, not the sum. */
+	per_kg?: boolean;
 }
 
 export interface UnitCosts {
@@ -149,6 +156,8 @@ export interface CargoItem extends DocumentItemMoney {
 	id: number;
 	product: number;
 	code: string;
+	/** The code with its type and size; the screens show this instead of `code`. */
+	code_label?: string;
 	volume_m3: string;
 	warehouse: number | null;
 	warehouse_name: string | null;
@@ -264,6 +273,8 @@ export interface ExpenseUpdatePayload {
 	amount_dollar?: string;
 	percent?: string;
 	note?: string;
+	/** A `per_kg` customs row: only the changed prices. */
+	items?: { id: number; customs_kg_dollar: string }[];
 }
 
 // ---------- Counting ----------
@@ -278,6 +289,13 @@ export interface CountExpensePayload {
 	amount_dollar?: string;
 }
 
+export interface CountItemPayload {
+	id: number;
+	counted: number;
+	/** Trips only, Super Admin only. */
+	customs_kg_dollar?: string;
+}
+
 /** Sent by Super Admin only; anyone else gets a 403 for them. */
 interface CountExpenseFields {
 	/** The whole list: it replaces the saved one. */
@@ -286,11 +304,13 @@ interface CountExpenseFields {
 	extra_percent?: string;
 	/** Must be true when `expenses` has no transport. */
 	no_transport?: boolean;
+	/** Trips only: who the customs is owed to; left out, the saved one stays. */
+	customs_company?: number;
 }
 
 export interface CountPreviewPayload extends CountExpenseFields {
 	/** `id` is the row of the cargo / trip. Every row must be sent. */
-	items: { id: number; counted: number }[];
+	items: CountItemPayload[];
 }
 
 export interface CountPayload extends CountPreviewPayload {
@@ -302,6 +322,7 @@ export interface ConfirmTripPayload {
 	/** The saved counts as shown; refused if they were recounted meanwhile. */
 	items: CountPreviewPayload['items'];
 	shortage_payer?: ShortagePayer;
+	customs_company?: number;
 }
 
 export type CountResponse<Document> =
@@ -354,6 +375,13 @@ export interface TripItem extends DocumentItemMoney {
 	cargo_item: number;
 	product: number;
 	code: string;
+	/** The code with its type and size; the screens show this instead of `code`. */
+	code_label?: string;
+	/** Of one piece. */
+	weight_kg?: string;
+	unit_volume_m3?: string;
+	/** Customs of 1 kg, dollars; null until it is written. */
+	customs_kg_dollar?: string | null;
 	warehouse: number | null;
 	warehouse_name: string | null;
 	quantity: number;
@@ -416,6 +444,8 @@ export interface LogisticsStockItem {
 	cargo: number;
 	cargo_number: string;
 	code: string;
+	/** The code with its type and size; the screens show this instead of `code`. */
+	code_label?: string;
 	width: string;
 	length: string;
 	height: string;
@@ -447,6 +477,8 @@ export interface LogisticsShortage {
 	trip_number: string;
 	trip_date: string;
 	code: string;
+	/** The code with its type and size; the screens show this instead of `code`. */
+	code_label?: string;
 	warehouse: number | null;
 	warehouse_name: string | null;
 	type_sklad_name: string;
@@ -476,6 +508,8 @@ export interface LogisticsEntry {
 	trip: number;
 	trip_number: string;
 	code: string;
+	/** The code with its type and size; the screens show this instead of `code`. */
+	code_label?: string;
 	warehouse: number;
 	warehouse_name: string;
 	type_sklad: number;
@@ -543,6 +577,8 @@ export interface CostBreakdown {
 
 export interface CostFactoryStep extends CostBreakdown {
 	cargo_number: string;
+	code?: string;
+	code_label?: string;
 	extra_percent: string | null;
 }
 

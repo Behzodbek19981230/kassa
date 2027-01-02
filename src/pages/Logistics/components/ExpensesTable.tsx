@@ -3,17 +3,23 @@ import { FaPen, FaPlus, FaTrash } from 'react-icons/fa';
 import { Button, Panel, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { formatNumber } from '@/lib/number';
 import ConfirmAction from '@/pages/Logistics/components/ConfirmAction';
+import EditCustomsModal from '@/pages/Logistics/components/EditCustomsModal';
 import EditExpenseModal from '@/pages/Logistics/components/EditExpenseModal';
 import { Td, Th } from '@/pages/Logistics/components/shared';
 import { formatDollar, formatYuan } from '@/pages/Logistics/money';
 import { logisticsService } from '@/services/logistics/logistics.service';
-import type { DocumentExpense } from '@/services/logistics/logistics.types';
+import type { DocumentExpense, TripItem } from '@/services/logistics/logistics.types';
 
 interface ExpensesTableProps {
 	expenses: DocumentExpense[];
 	onAdd?: () => void;
 	/** Lets the rows be changed and deleted; `rate`: dollars per 1 yuan. */
-	manage?: { isCounted: boolean; rate: number };
+	manage?: {
+		isCounted: boolean;
+		rate: number;
+		/** Trips only, for a `per_kg` customs row. */
+		trip?: { items: TripItem[]; byCounted: boolean; noCustoms: boolean };
+	};
 }
 
 const RECALCULATION_TEXT =
@@ -29,7 +35,7 @@ export default function ExpensesTable({ expenses, onAdd, manage }: ExpensesTable
 			title='Xarajatlar'
 			actions={
 				onAdd && (
-					<Button type='button' variant='danger' size='sm' onClick={onAdd}>
+					<Button type='button' variant='success' size='sm' onClick={onAdd}>
 						<FaPlus className='mr-1.5' /> Xarajat qo'shish
 					</Button>
 				)
@@ -83,6 +89,7 @@ export default function ExpensesTable({ expenses, onAdd, manage }: ExpensesTable
 											>
 												<FaPen />
 											</Button>
+											{!expense.per_kg && (
 											<ConfirmAction
 												label={<FaTrash />}
 												variant='danger'
@@ -96,6 +103,7 @@ export default function ExpensesTable({ expenses, onAdd, manage }: ExpensesTable
 											>
 												<p>{manage.isCounted ? RECALCULATION_TEXT : "Xarajat o'chiriladi."}</p>
 											</ConfirmAction>
+											)}
 										</div>
 									</Td>
 								)}
@@ -104,11 +112,22 @@ export default function ExpensesTable({ expenses, onAdd, manage }: ExpensesTable
 					</TableBody>
 				</Table>
 			</div>
-			{manage && editing && (
+			{manage && editing && editing.per_kg && manage.trip && (
+				<EditCustomsModal
+					expense={editing}
+					items={manage.trip.items}
+					byCounted={manage.trip.byCounted}
+					isCounted={manage.isCounted}
+					rate={manage.rate}
+					onClose={() => setEditing(null)}
+				/>
+			)}
+			{manage && editing && !editing.per_kg && (
 				<EditExpenseModal
 					expense={editing}
 					isCounted={manage.isCounted}
 					rate={manage.rate}
+					noCustoms={manage.trip?.noCustoms}
 					onClose={() => setEditing(null)}
 				/>
 			)}

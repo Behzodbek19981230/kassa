@@ -19,6 +19,7 @@ import { todayTashkent } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { generateId } from '@/lib/utils';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import CalculationPanel from '@/pages/Logistics/components/CalculationPanel';
 import { Pair, TableStatus, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
@@ -59,7 +60,7 @@ function buildRows(stock: LogisticsStockItem[], trip?: TripDetail): Row[] {
 		saved.delete(item.id);
 		return {
 			id: item.id,
-			code: item.code,
+			code: codeLabel(item),
 			warehouseName: item.warehouse_name,
 			max: own ? Number(own.max_counted ?? Number(own.quantity) + Number(item.stock_quantity)) : Number(item.stock_quantity),
 			stock: item,
@@ -68,7 +69,7 @@ function buildRows(stock: LogisticsStockItem[], trip?: TripDetail): Row[] {
 	});
 	const soldOut = [...saved.values()].map((item) => ({
 		id: item.cargo_item,
-		code: item.code,
+		code: codeLabel(item),
 		warehouseName: item.warehouse_name,
 		max: Number(item.max_counted ?? item.quantity),
 		unitPrice: item.unit_costs?.goods,

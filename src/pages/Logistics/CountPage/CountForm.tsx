@@ -16,13 +16,15 @@ import { useCurrentCompany } from '@/lib/company';
 import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import { Difference } from '@/pages/Logistics/components/Difference';
 import LinkProductModal from '@/pages/Logistics/components/LinkProductModal';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
-import { Filter, FormError, InfoGrid, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
+import { Filter, FormError, InfoGrid, Pair, Td, Th, TOTAL_ROW_CLASS } from '@/pages/Logistics/components/shared';
 import CostPreview from '@/pages/Logistics/CountPage/CostPreview';
 import ExpensesEditor from '@/pages/Logistics/CountPage/ExpensesEditor';
 import {
+	addSums,
 	type ExpenseRow,
 	expenseRowError,
 	hasTransport,
@@ -30,7 +32,9 @@ import {
 	type Sum,
 	toExpensesPayload,
 } from '@/pages/Logistics/CountPage/expenseRows';
+import { customsSum } from '@/pages/Logistics/customs';
 import { formatCount, toDollarPerYuan } from '@/pages/Logistics/money';
+import { formatNumber } from '@/lib/number';
 import { PAYER_OPTIONS } from '@/pages/Logistics/options';
 import { useDebouncedPayload } from '@/pages/Logistics/useCalculation';
 import { useLeaveTo } from '@/pages/Logistics/useGoBack';
@@ -38,12 +42,19 @@ import { type LogisticsDocumentKind, useCountMutation } from '@/services/logisti
 import type { ShortagePayer } from '@/services/logistics/logistics.types';
 
 /** Tovar kodi, bizdagi tovar, jo'natilgan, sanaldi, farq */
-const COLUMN_WIDTHS = [160, 300, 100, 140, 90];
+const COLUMN_WIDTHS = [200, 300, 100, 140, 90];
+/** A trip also shows each product's volume and weight, and for Super Admin its customs. */
+const TRIP_COLUMN_WIDTHS = [200, 250, 100, 100, 100, 120, 90];
+const CUSTOMS_COLUMN_WIDTHS = [200, 220, 100, 100, 100, 120, 130, 110, 120, 80];
 
 interface CountItem {
 	id: number;
 	product: number;
 	code: string;
+	code_label?: string;
+	/** Of one piece; trips only. */
+	weight_kg?: string;
+	unit_volume_m3?: string;
 	warehouse: number | null;
 	warehouse_name: string | null;
 	quantity: number;
@@ -69,6 +80,8 @@ export interface CountDocument {
 	date: string;
 	info: [label: string, value: ReactNode][];
 	items: CountItem[];
+	/** Trips only: the saved customs. `byCounted`: goods straight from the factory are charged by what was counted. */
+	customs?: { perKg: Record<number, string>; company: string; companyName: string; byCounted: boolean };
 	/** What the expense form starts with. */
 	expenses: ExpenseRow[];
 	/** null: a cargo, which has no extra percent. */
@@ -96,6 +109,11 @@ export default function CountForm({ document }: { document: CountDocument }) {
 	const [expenses, setExpenses] = useState(document.expenses);
 	const [percent, setPercent] = useState(document.extraPercent);
 	const [noTransport, setNoTransport] = useState(document.saved?.noTransport ?? false);
+	const [perKg, setPerKg] = useState<Record<number, string>>(document.customs?.perKg ?? {});
+	const [customsCompany, setCustomsCompany] = useState({
+		company: document.customs?.company ?? '',
+		companyName: document.customs?.companyName ?? '',
+	});
 
 	const isFilled = (item: CountItem) => (counts[item.id] ?? '') !== '';
 	const difference = (item: CountItem) => (isFilled(item) ? Number(counts[item.id]) - Number(item.quantity) : null);
@@ -104,10 +122,39 @@ export default function CountForm({ document }: { document: CountDocument }) {
 	const excess = items.find(overLimit);
 	const unlinked = items.find((item) => !item.warehouse);
 	const isReady = allFilled && !excess;
-	const payload = items.map((item) => ({ id: item.id, counted: Number(counts[item.id] || 0) }));
-
 	// Expenses are Super Admin's: from anyone else the backend refuses these fields, and accepts the count without them.
 	const showExpenses = canManageLogistics && canWrite;
+	const isTrip = kind === 'trip';
+	const withCustoms = showExpenses && isTrip;
+	const rate = toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan);
+	const payload = items.map((item) => ({
+		id: item.id,
+		counted: Number(counts[item.id] || 0),
+		...(withCustoms && Number(perKg[item.id]) > 0 && { customs_kg_dollar: String(Number(perKg[item.id])) }),
+	}));
+	const customsQuantity = (item: CountItem) => {
+		if (!document.customs?.byCounted) return Number(item.quantity);
+		return isFilled(item) ? Number(counts[item.id]) : 0;
+	};
+	const rowCustoms = (item: CountItem) => customsSum(perKg[item.id], item.weight_kg, customsQuantity(item), rate);
+	const totalCustoms = addSums(
+		...items.map((item) => {
+			const sum = rowCustoms(item);
+			return { yuan: Number(sum?.yuan ?? 0), dollar: Number(sum?.dollar ?? 0) };
+		}),
+	);
+	/** Per piece and for the whole row. */
+	const size = (unit: string | undefined, quantity: number, decimals: number) =>
+		Number(unit) > 0 ? (
+			<>
+				{formatNumber(Number(unit), 6)}
+				<small className='block text-ca-text'>{formatNumber(Number(unit) * quantity, decimals)}</small>
+			</>
+		) : (
+			'—'
+		);
+	const totalSize = (key: 'weight_kg' | 'unit_volume_m3') =>
+		items.reduce((sum, item) => sum + Number(item[key] ?? 0) * Number(item.quantity), 0);
 	const expensesError = showExpenses
 		? (expenses.map(expenseRowError).find(Boolean) ?? '') || percentError(percent ?? '')
 		: '';
@@ -115,6 +162,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 		expenses: toExpensesPayload(expenses),
 		...(percent !== null && { extra_percent: String(Number(percent) || 0) }),
 		no_transport: !hasTransport(expenses),
+		...(withCustoms && customsCompany.company && { customs_company: Number(customsCompany.company) }),
 	};
 
 	const showPreview = kind === 'trip' && canManageLogistics;
@@ -131,11 +179,18 @@ export default function CountForm({ document }: { document: CountDocument }) {
 
 	async function handleConfirm() {
 		if (!allFilled) return setFormError('Hamma kod sanalishi kerak');
-		if (excess) return setFormError(`${excess.code}: eng ko'pi ${formatCount(excess.max)} ta, ortig'i hujjatda yo'q`);
-		if (unlinked) return setFormError(`${unlinked.code}: avval bizdagi tovarga bog'lang`);
+		if (excess) return setFormError(`${codeLabel(excess)}: eng ko'pi ${formatCount(excess.max)} ta, ortig'i hujjatda yo'q`);
+		if (unlinked) return setFormError(`${codeLabel(unlinked)}: avval bizdagi tovarga bog'lang`);
 		if (expensesError) return setFormError(`Xarajatlar: ${expensesError}`);
 		if (showExpenses && !hasTransport(expenses) && !noTransport) {
 			return setFormError("Transport summasini yozing yoki \"Transport puli yo'q\"ni belgilang");
+		}
+		if (withCustoms) {
+			const unpriced = items.find((item) => !(Number(perKg[item.id]) > 0));
+			if (unpriced) return setFormError(`Rastamojka majburiy, 1 kg narxini yozing: ${codeLabel(unpriced)}`);
+			if (!customsCompany.company && !customsCompany.companyName) {
+				return setFormError("Rastamojka kimga to'lanishini tanlang");
+			}
 		}
 		setFormError('');
 		try {
@@ -191,20 +246,33 @@ export default function CountForm({ document }: { document: CountDocument }) {
 
 			<Panel title={showExpenses ? '1. Tovarni sanash' : 'Tovarlar'}>
 				<div className='overflow-x-auto'>
-					<FixedTable widths={COLUMN_WIDTHS}>
+					<FixedTable widths={withCustoms ? CUSTOMS_COLUMN_WIDTHS : isTrip ? TRIP_COLUMN_WIDTHS : COLUMN_WIDTHS}>
 						<TableHeader>
 							<TableRow>
 								<Th>Tovar kodi</Th>
 								<Th>Bizdagi tovar</Th>
+								{isTrip && (
+									<>
+										<Th num>Hajmi, m³ (1 / jami)</Th>
+										<Th num>Og'irligi, kg (1 / jami)</Th>
+									</>
+								)}
 								<Th num>Jo'natilgan</Th>
 								<Th num>Sanaldi</Th>
+								{withCustoms && (
+									<>
+										<Th num>Rastamojka, 1 kg ($)</Th>
+										<Th num>Rastamojka, 1 tasiga</Th>
+										<Th num>Rastamojka, jami</Th>
+									</>
+								)}
 								<Th num>Farq</Th>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{items.map((item) => (
 								<TableRow key={item.id}>
-									<Td strong>{item.code}</Td>
+									<Td strong>{codeLabel(item)}</Td>
 									<Td>
 										{item.warehouse ? (
 											item.warehouse_name
@@ -216,10 +284,16 @@ export default function CountForm({ document }: { document: CountDocument }) {
 											<span className='text-ca-red'>Bog'lanmagan</span>
 										)}
 									</Td>
+									{isTrip && (
+										<>
+											<Td num>{size(item.unit_volume_m3, Number(item.quantity), 3)}</Td>
+											<Td num>{size(item.weight_kg, Number(item.quantity), 2)}</Td>
+										</>
+									)}
 									<Td num>{formatCount(item.quantity)}</Td>
 									<Td num>
 										<PriceInput
-											aria-label={`${item.code}: sanaldi`}
+											aria-label={`${codeLabel(item)}: sanaldi`}
 											aria-invalid={overLimit(item)}
 											className={overLimit(item) ? 'border-ca-red text-right' : 'text-right'}
 											decimals={0}
@@ -230,6 +304,29 @@ export default function CountForm({ document }: { document: CountDocument }) {
 											<small className='text-ca-red'>eng ko'pi {formatCount(item.max)}</small>
 										)}
 									</Td>
+									{withCustoms && (
+										<>
+											<Td num>
+												<PriceInput
+													aria-label={`${codeLabel(item)}: rastamojka 1 kg narxi`}
+													className='text-right'
+													placeholder='0.00'
+													decimals={4}
+													value={perKg[item.id] ?? ''}
+													onChange={(value) => {
+														setPerKg((prev) => ({ ...prev, [item.id]: value }));
+														setFormError('');
+													}}
+												/>
+											</Td>
+											<Td num>
+												<Pair sum={customsSum(perKg[item.id], item.weight_kg, 1, rate)} />
+											</Td>
+											<Td num>
+												<Pair sum={rowCustoms(item)} />
+											</Td>
+										</>
+									)}
 									<Td num strong>
 										<Difference value={difference(item)} />
 									</Td>
@@ -237,8 +334,23 @@ export default function CountForm({ document }: { document: CountDocument }) {
 							))}
 							<TableRow className={TOTAL_ROW_CLASS}>
 								<Td colSpan={2}>Jami</Td>
+								{isTrip && (
+									<>
+										<Td num>{formatNumber(totalSize('unit_volume_m3'), 3)}</Td>
+										<Td num>{formatNumber(totalSize('weight_kg'), 2)}</Td>
+									</>
+								)}
 								<Td num>{formatCount(items.reduce((sum, item) => sum + Number(item.quantity), 0))}</Td>
 								<Td num>{formatCount(payload.reduce((sum, item) => sum + item.counted, 0))}</Td>
+								{withCustoms && (
+									<>
+										<Td />
+										<Td />
+										<Td num>
+											<Pair sum={{ yuan: String(totalCustoms.yuan), dollar: String(totalCustoms.dollar) }} />
+										</Td>
+									</>
+								)}
 								<Td num>
 									<Difference value={totalDifference} />
 								</Td>
@@ -275,7 +387,19 @@ export default function CountForm({ document }: { document: CountDocument }) {
 						setNoTransport(checked);
 						setFormError('');
 					}}
-					rate={toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan)}
+					rate={rate}
+					customs={
+						withCustoms
+							? {
+									sum: totalCustoms,
+									...customsCompany,
+									onChange: (company, companyName) => {
+										setCustomsCompany({ company, companyName });
+										setFormError('');
+									},
+								}
+							: undefined
+					}
 					goodsLabel={document.goodsLabel}
 					goods={document.goodsOf((itemId) => {
 						// Rows not counted yet stand for what was sent.
@@ -304,7 +428,7 @@ export default function CountForm({ document }: { document: CountDocument }) {
 
 			{linking && (
 				<LinkProductModal
-					product={{ id: linking.product, code: linking.code }}
+					product={{ id: linking.product, code: codeLabel(linking) }}
 					onClose={() => setLinking(null)}
 				/>
 			)}

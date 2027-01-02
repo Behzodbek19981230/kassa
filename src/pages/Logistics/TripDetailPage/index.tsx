@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, Panel, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
+import { Badge, Button, Panel, Table, TableBody, TableHeader, TableRow, useNotification } from '@/components/ui';
+import { loadBlobIntoTab, openPendingTab } from '@/lib/blob';
 import { useCurrentCompany } from '@/lib/company';
 import { formatDate, formatDateTime } from '@/lib/date';
+import { getApiErrorMessageAsync } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import ConfirmAction from '@/pages/Logistics/components/ConfirmAction';
 import { Difference } from '@/pages/Logistics/components/Difference';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
@@ -32,7 +35,9 @@ export default function TripDetailPage() {
 	const id = Number(useParams().id);
 	const navigate = useNavigate();
 	const { canWrite, yuanExchangeRate } = useCurrentCompany();
-	const { canManageLogistics, canResolveLogisticsShortage } = usePermissions();
+	const { canManageLogistics, canResolveLogisticsShortage, isSuperAdmin } = usePermissions();
+	const { notify } = useNotification();
+	const [isReporting, setIsReporting] = useState(false);
 	const canManage = canManageLogistics && canWrite;
 	const query = useTripQuery(id);
 	const [isAddingExpense, setIsAddingExpense] = useState(false);
@@ -46,6 +51,22 @@ export default function TripDetailPage() {
 	const isReview = trip.state === 'review';
 	const isConfirmed = isCounted && !isReview;
 	const rate = toDollarPerYuan(yuanExchangeRate?.dollar_per_yuan ?? trip.rate);
+	// Customs counted per kg is not added by hand; nor is it before the goods are counted.
+	const noCustoms = trip.counted_at === null || (trip.expenses ?? []).some((expense) => expense.per_kg);
+
+	async function openReport() {
+		const tab = openPendingTab();
+		setIsReporting(true);
+		try {
+			loadBlobIntoTab(await logisticsService.tripEstimatePdf(id), tab);
+		} catch (err) {
+			tab?.close();
+			notify({ title: 'Xatolik', text: await getApiErrorMessageAsync(err, "Faylni yuklab bo'lmadi") });
+		} finally {
+			setIsReporting(false);
+		}
+	}
+
 	const countPath = `/logistics/history/trips/${id}/count`;
 	const openCount = () => navigate(countPath, openedFrom(`/logistics/history/trips/${id}`));
 	// Goods that came straight from the factory are edited and deleted through their cargo.
@@ -68,6 +89,11 @@ export default function TripDetailPage() {
 				actions={
 					<div className='flex flex-wrap justify-end gap-2'>
 						<ExportButtons path={`trip/${id}`} name={`reys-${trip.number}`} />
+						{isSuperAdmin && (
+							<Button variant='purple' size='sm' loading={isReporting} onClick={openReport}>
+								Umumiy hisobot PDF
+							</Button>
+						)}
 						{trip.cargo && (
 							<Button variant='white' size='sm' onClick={() => navigate(`/logistics/history/cargos/${trip.cargo}`)}>
 								Yukni ko'rish
@@ -209,7 +235,7 @@ export default function TripDetailPage() {
 						<TableBody>
 							{items.map((item) => (
 								<TableRow key={item.id}>
-									<Td strong>{item.code}</Td>
+									<Td strong>{codeLabel(item)}</Td>
 									<Td>{item.warehouse_name || "Bog'lanmagan"}</Td>
 									<Td num>{formatCount(item.quantity)}</Td>
 									{isCounted && (
@@ -248,7 +274,7 @@ export default function TripDetailPage() {
 																			label='Bekor qilish'
 																			variant='white'
 																			size='xs'
-																			heading={`${item.code}: ${resolution.reason_display}`}
+																			heading={`${codeLabel(item)}: ${resolution.reason_display}`}
 																			confirmLabel='Sababni bekor qilish'
 																			successTitle='Sabab bekor qilindi'
 																			run={() => logisticsService.deleteResolution(resolution.id)}
@@ -322,7 +348,15 @@ export default function TripDetailPage() {
 				<ExpensesTable
 					expenses={trip.expenses}
 					onAdd={canManage ? () => setIsAddingExpense(true) : undefined}
-					manage={canManage ? { isCounted: trip.counted_at !== null, rate } : undefined}
+					manage={
+						canManage
+							? {
+									isCounted: trip.counted_at !== null,
+									rate,
+									trip: { items, byCounted: trip.cargo !== null, noCustoms },
+								}
+							: undefined
+					}
 				/>
 			)}
 
@@ -334,6 +368,7 @@ export default function TripDetailPage() {
 					id={id}
 					number={trip.number}
 					rate={rate}
+					noCustoms={noCustoms}
 					onClose={() => setIsAddingExpense(false)}
 				/>
 			)}

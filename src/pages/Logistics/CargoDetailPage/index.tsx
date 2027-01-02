@@ -5,7 +5,7 @@ import { useCurrentCompany } from '@/lib/company';
 import { formatDate } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
-import EstimateModal from '@/pages/Logistics/CargoDetailPage/EstimateModal';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import ConfirmAction from '@/pages/Logistics/components/ConfirmAction';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
@@ -37,12 +37,11 @@ export default function CargoDetailPage() {
 	const navigate = useNavigate();
 	const { notify } = useNotification();
 	const { canWrite, yuanExchangeRate } = useCurrentCompany();
-	const { canManageLogistics, isSuperAdmin } = usePermissions();
+	const { canManageLogistics } = usePermissions();
 	const canManage = canManageLogistics && canWrite;
 	const query = useCargoQuery(id);
 	const payerMutation = useSetShortagePayerMutation();
 	const [isAddingExpense, setIsAddingExpense] = useState(false);
-	const [isEstimating, setIsEstimating] = useState(false);
 
 	const cargo = query.data;
 	if (!cargo) return <PageStatus query={query} backTo={CARGO_LIST_PATH} />;
@@ -87,11 +86,6 @@ export default function CargoDetailPage() {
 				actions={
 					<div className='flex flex-wrap justify-end gap-2'>
 						<ExportButtons path={`cargo/${id}`} name={`yuk-${cargo.number}`} />
-						{isSuperAdmin && (
-							<Button variant='danger' size='sm' onClick={() => setIsEstimating(true)}>
-								Umumiy hisob PDF
-							</Button>
-						)}
 						{canManage && !isAccepted && (
 							<Button
 								variant='warning'
@@ -140,7 +134,7 @@ export default function CargoDetailPage() {
 						)}
 						{canManage && cargo.logistics_warehouse && total('stock_quantity') > 0 && (
 							<Button
-								variant='danger'
+								variant='success'
 								size='sm'
 								onClick={() => navigate(`/logistics/history/trips/create?warehouse=${cargo.logistics_warehouse}`)}
 							>
@@ -211,7 +205,7 @@ export default function CargoDetailPage() {
 						<TableBody>
 							{items.map((item) => (
 								<TableRow key={item.id}>
-									<Td strong>{item.code}</Td>
+									<Td strong>{codeLabel(item)}</Td>
 									<Td>{item.warehouse_name || "Bog'lanmagan"}</Td>
 									<Td num>{formatCount(item.quantity)}</Td>
 									{hasDifference && (
@@ -292,8 +286,6 @@ export default function CargoDetailPage() {
 					manage={canManage ? { isCounted, rate } : undefined}
 				/>
 			)}
-
-			{isEstimating && <EstimateModal cargo={cargo} onClose={() => setIsEstimating(false)} />}
 
 			{isAddingExpense && (
 				<ExpenseModal

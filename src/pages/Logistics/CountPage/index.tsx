@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
 import { PageStatus } from '@/pages/Logistics/components/shared';
+import { perKgText, savedCustomsCompany } from '@/pages/Logistics/customs';
 import CountForm, { type CountDocument } from '@/pages/Logistics/CountPage/CountForm';
 import { hasTransport, initialExpenseRows, type Sum } from '@/pages/Logistics/CountPage/expenseRows';
 import { useExpenseCompanyIds } from '@/pages/Logistics/useExpenseCompanyIds';
@@ -69,7 +70,7 @@ export function TripCountPage() {
 
 	const savedPercent = Number(trip.expenses?.find((expense) => expense.kind === 'extra')?.percent ?? 0);
 	const isReview = trip.state === 'review';
-	const expenses = initialExpenseRows(trip, companies.ids);
+	const expenses = initialExpenseRows(trip, companies.ids, { skipCustoms: true });
 	const document: CountDocument = {
 		kind: 'trip',
 		id,
@@ -97,6 +98,11 @@ export function TripCountPage() {
 			['Fura', trip.truck_number],
 		],
 		items: trip.items.map((item) => ({ ...item, max: item.max_counted })),
+		customs: {
+			perKg: Object.fromEntries(trip.items.map((item) => [item.id, perKgText(item.customs_kg_dollar)])),
+			...savedCustomsCompany(trip.expenses, companies.ids),
+			byCounted: trip.cargo !== null,
+		},
 		expenses,
 		// A saved count may well have no percent; only a new one is offered the default.
 		extraPercent: String(isReview ? savedPercent : savedPercent || DEFAULT_EXTRA_PERCENT),

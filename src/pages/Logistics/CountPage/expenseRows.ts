@@ -31,10 +31,17 @@ interface ExpenseDocument {
 	expenses?: DocumentExpense[];
 }
 
-/** The count replaces the whole list of expenses, so the form starts from what the document already has. */
-export function initialExpenseRows(document: ExpenseDocument, companyIds: Record<string, number>): ExpenseRow[] {
+/**
+ * The count replaces the whole list of expenses, so the form starts from what the document already has. A trip's
+ * customs isn't one of them: it follows from the price of 1 kg of each product.
+ */
+export function initialExpenseRows(
+	document: ExpenseDocument,
+	companyIds: Record<string, number>,
+	{ skipCustoms = false } = {},
+): ExpenseRow[] {
 	const rows = (document.expenses ?? []).flatMap((expense): ExpenseRow[] => {
-		if (expense.kind === 'extra' || !(Number(expense.amount_yuan) > 0)) return [];
+		if (expense.kind === 'extra' || (skipCustoms && expense.kind === 'customs') || !(Number(expense.amount_yuan) > 0)) return [];
 		const name = expense.logistics_company_name ?? '';
 		const company = expense.logistics_company ?? companyIds[name];
 		return [

@@ -138,7 +138,7 @@ export default function LogisticsCostPage() {
 					{factory.map((step) => (
 						<Card
 							key={step.cargo_number}
-							title={`${step.cargo_number}: ${formatCount(step.quantity)} ta`}
+							title={`${step.cargo_number}${step.code_label ? `, ${step.code_label}` : ''}: ${formatCount(step.quantity)} ta`}
 							resultLabel='1 tasi'
 							result={<Pair sum={step.unit_total} />}
 						>

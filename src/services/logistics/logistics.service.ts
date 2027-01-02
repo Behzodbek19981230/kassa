@@ -97,10 +97,9 @@ export const logisticsService = {
 		return data;
 	},
 
-	/** "Umumiy hisob PDF" of a cargo. Transport and customs are only printed, never saved. */
-	cargoEstimatePdf: async (id: number, params: Record<string, string>) => {
-		const { data } = await apiClient.get<Blob>(`${BASE_PATH}/cargo/${id}/estimate/pdf/`, {
-			params,
+	/** "Umumiy hisobot PDF" of a trip: the whole way from the factory to the cost. Super Admin only. */
+	tripEstimatePdf: async (id: number) => {
+		const { data } = await apiClient.get<Blob>(`${BASE_PATH}/trip/${id}/estimate/pdf/`, {
 			responseType: 'blob',
 			timeout: EXPORT_TIMEOUT_MS,
 		});

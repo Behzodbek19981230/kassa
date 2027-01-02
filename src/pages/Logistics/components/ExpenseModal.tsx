@@ -27,11 +27,13 @@ interface ExpenseModalProps {
 	number: string;
 	/** Today's, dollars per 1 yuan. */
 	rate: number;
+	/** A trip whose customs is counted per kg takes no other customs expense. */
+	noCustoms?: boolean;
 	onClose: () => void;
 }
 
 /** "+ Xarajat qo'shish": an expense that turned up after the document was saved. It changes the goods' cost. */
-export default function ExpenseModal({ kind, id, number, rate, onClose }: ExpenseModalProps) {
+export default function ExpenseModal({ kind, id, number, rate, noCustoms, onClose }: ExpenseModalProps) {
 	const { notify } = useNotification();
 	const mutation = useAddExpenseMutation(kind);
 	const [requestKey] = useState(generateId);
@@ -81,7 +83,7 @@ export default function ExpenseModal({ kind, id, number, rate, onClose }: Expens
 								<Combobox
 									value={expenseKind}
 									onChange={(value) => value && setExpenseKind(value as ExpensePayload['kind'])}
-									options={EXPENSE_KIND_OPTIONS}
+									options={EXPENSE_KIND_OPTIONS.filter((option) => !noCustoms || option.value !== 'customs')}
 								/>
 							</FormField>
 							<FormField label='Kimga' required={companyRequired} horizontal={false} className='mb-0'>

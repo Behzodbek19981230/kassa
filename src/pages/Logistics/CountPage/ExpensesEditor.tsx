@@ -26,7 +26,7 @@ import {
 	type Sum,
 	sumExpenses,
 } from '@/pages/Logistics/CountPage/expenseRows';
-import { formatYuanRate } from '@/pages/Logistics/money';
+import { formatDollar, formatYuan, formatYuanRate } from '@/pages/Logistics/money';
 import { loadActiveCompanyOptions } from '@/pages/Logistics/options';
 
 /** Xarajat, yuan, dollar, kimga, amal */
@@ -63,6 +63,13 @@ interface ExpensesEditorProps {
 	goodsLabel: string;
 	goods: Sum;
 	totalLabel: string;
+	/** Trips only: the customs row, counted from the prices of 1 kg typed in the goods table. */
+	customs?: {
+		sum: Sum;
+		company: string;
+		companyName: string;
+		onChange: (company: string, companyName: string) => void;
+	};
 }
 
 /** The expenses of a cargo or a trip, typed while it is being received. */
@@ -78,13 +85,15 @@ export default function ExpensesEditor({
 	goodsLabel,
 	goods,
 	totalLabel,
+	customs,
 }: ExpensesEditorProps) {
 	const setRow = (key: string, patch: Partial<ExpenseRow>) =>
 		onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 	const add = (kind: ExpenseRow['kind']) => onChange([...rows, newExpenseRow(kind)]);
 
 	const expenses = sumExpenses(rows, rate);
-	const extra = percentOf(addSums(goods, expenses), percent ?? '');
+	const customsSum = customs?.sum ?? { yuan: 0, dollar: 0 };
+	const extra = percentOf(addSums(goods, expenses, customsSum), percent ?? '');
 	const percentMessage = percentError(percent ?? '');
 	const isFull = rows.length >= MAX_EXPENSES;
 
@@ -106,11 +115,11 @@ export default function ExpensesEditor({
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{rows.map((row, index) => {
+						{rows.flatMap((row, index) => {
 							const label = KIND_LABELS[row.kind];
 							const position = `${label}, ${index + 1}-qator`;
 							const error = expenseRowError(row, index);
-							return (
+							const line = (
 								<TableRow key={row.key}>
 									<Td strong className='align-top'>
 										{row.kind === 'other' ? (
@@ -164,6 +173,32 @@ export default function ExpensesEditor({
 									</Td>
 								</TableRow>
 							);
+							if (!customs || index > 0) return [line];
+							return [
+								line,
+								<TableRow key='customs'>
+									<Td strong>
+										Rastamojka
+										<small className='block font-normal text-ca-text'>Yuqoridagi 1 kg narxlaridan yig'iladi</small>
+									</Td>
+									<Td num strong>
+										{formatYuan(customs.sum.yuan)}
+									</Td>
+									<Td num strong>
+										{formatDollar(customs.sum.dollar)}
+									</Td>
+									<Td>
+										<Combobox
+											value={customs.company}
+											selectedLabel={customs.companyName}
+											onChange={(company, option) => customs.onChange(company, option?.label ?? '')}
+											loadOptions={loadActiveCompanyOptions}
+											placeholder={customs.companyName || 'Kimga?'}
+										/>
+									</Td>
+									<Td />
+								</TableRow>,
+							];
 						})}
 						{percent !== null && (
 							<TableRow>
@@ -204,7 +239,7 @@ export default function ExpensesEditor({
 			)}
 
 			<div className='mt-3 flex flex-wrap gap-2'>
-				{!rows.some((row) => row.kind === 'customs') && (
+				{!customs && !rows.some((row) => row.kind === 'customs') && (
 					<Button type='button' variant='white' size='sm' disabled={isFull} onClick={() => add('customs')}>
 						<FaPlus className='mr-1.5' /> Rastamojka
 					</Button>
@@ -217,7 +252,8 @@ export default function ExpensesEditor({
 			<div className='mt-4 flex flex-wrap items-start gap-x-8 gap-y-3 border-t border-ca-border pt-3'>
 				<Total label={goodsLabel} sum={goods} />
 				<Total label='Xarajatlar' sum={addSums(expenses, extra)} />
-				<Total label={totalLabel} sum={addSums(goods, expenses, extra)} big />
+				{customs && <Total label='Rastamojka' sum={customs.sum} />}
+				<Total label={totalLabel} sum={addSums(goods, expenses, customsSum, extra)} big />
 			</div>
 		</Panel>
 	);

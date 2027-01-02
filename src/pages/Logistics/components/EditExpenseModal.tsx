@@ -29,11 +29,13 @@ interface EditExpenseModalProps {
 	isCounted: boolean;
 	/** Dollars per 1 yuan, for an expense whose own rate can't be told from its amounts. */
 	rate: number;
+	/** A trip whose customs is counted per kg takes no other customs expense. */
+	noCustoms?: boolean;
 	onClose: () => void;
 }
 
 /** Changes a saved expense; only the changed fields are sent. */
-export default function EditExpenseModal({ expense, isCounted, rate, onClose }: EditExpenseModalProps) {
+export default function EditExpenseModal({ expense, isCounted, rate, noCustoms, onClose }: EditExpenseModalProps) {
 	const { notify } = useNotification();
 	const mutation = useLogisticsActionMutation();
 	const isExtra = expense.kind === 'extra';
@@ -118,7 +120,7 @@ export default function EditExpenseModal({ expense, isCounted, rate, onClose }: 
 										<Combobox
 											value={kind}
 											onChange={(value) => value && setKind(value as DocumentExpense['kind'])}
-											options={EXPENSE_KIND_OPTIONS}
+											options={EXPENSE_KIND_OPTIONS.filter((option) => !noCustoms || option.value !== 'customs')}
 										/>
 									</FormField>
 									<FormField label='Kimga' required={companyRequired} horizontal={false} className='mb-0'>

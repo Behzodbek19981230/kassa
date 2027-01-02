@@ -3,6 +3,7 @@ import { Button, Combobox, Panel, PriceInput, Table, TableBody, TableHeader, Tab
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
 import { generateId } from '@/lib/utils';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import { ConfirmModal, hasField, Pager, Pair, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
@@ -70,7 +71,7 @@ export default function ShortagesPanel({ trip }: { trip?: number }) {
 			await mutation.mutateAsync({ id: row.id, payload: { reason, quantity, note: '', request_key: requestKey } });
 			setDrafts(({ [row.id]: _done, ...rest }) => rest);
 			setConfirming(null);
-			notify({ title: 'Sababi saqlandi', text: `${row.code}: ${confirming.label}, ${formatCount(quantity)} ta` });
+			notify({ title: 'Sababi saqlandi', text: `${codeLabel(row)}: ${confirming.label}, ${formatCount(quantity)} ta` });
 		} catch {
 			// The dialog stays open and shows mutation.error.
 		}
@@ -121,7 +122,7 @@ export default function ShortagesPanel({ trip }: { trip?: number }) {
 						{rows.map((row) => (
 							<TableRow key={row.id}>
 								<Td strong>{row.trip_number}</Td>
-								<Td strong>{row.code}</Td>
+								<Td strong>{codeLabel(row)}</Td>
 								<Td>{row.warehouse_name}</Td>
 								<Td>{row.type_sklad_name}</Td>
 								<Td num>{formatCount(row.quantity)}</Td>
@@ -139,7 +140,7 @@ export default function ShortagesPanel({ trip }: { trip?: number }) {
 									<>
 										<Td className='w-[100px]'>
 											<PriceInput
-												aria-label={`${row.code}: soni`}
+												aria-label={`${codeLabel(row)}: soni`}
 												className='text-right'
 												decimals={0}
 												value={drafts[row.id]?.quantity ?? String(Number(row.open_quantity))}
@@ -170,7 +171,7 @@ export default function ShortagesPanel({ trip }: { trip?: number }) {
 
 			{confirming && (
 				<ConfirmModal
-					title={`${confirming.row.trip_number}, ${confirming.row.code}: ${confirming.label}`}
+					title={`${confirming.row.trip_number}, ${codeLabel(confirming.row)}: ${confirming.label}`}
 					confirmLabel='Tasdiqlash'
 					variant='success'
 					loading={mutation.isPending}

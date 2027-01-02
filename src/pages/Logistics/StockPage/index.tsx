@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, Panel, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import { SearchInput } from '@/pages/Logistics/components/FilterFields';
 import RouteFilters from '@/pages/Logistics/components/RouteFilters';
@@ -79,7 +80,7 @@ export default function LogisticsStockPage() {
 						<TableStatus query={query} count={rows.length} colSpan={showMoney ? 7 : 5} empty="Qoldiq yo'q" />
 						{rows.map((row) => (
 							<TableRow key={row.id}>
-								<Td strong>{row.code}</Td>
+								<Td strong>{codeLabel(row)}</Td>
 								<Td>{row.warehouse_name || "Bog'lanmagan"}</Td>
 								<Td>{row.logistics_warehouse_name}</Td>
 								<Td>

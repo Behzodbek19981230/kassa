@@ -169,7 +169,7 @@ export default function ClientDebtorPage() {
 						<Button type='button' variant='success' size='sm' disabled={exporting !== null} onClick={handleExportExcel}>
 							<FaFileExcel className='mr-1.5' /> {exporting === 'excel' ? 'Yuklanmoqda...' : 'Excel Export qilish'}
 						</Button>
-						<Button type='button' variant='warning' size='sm' disabled={exporting !== null} onClick={handleExportPdf}>
+						<Button type='button' variant='danger' size='sm' disabled={exporting !== null} onClick={handleExportPdf}>
 							<FaFilePdf className='mr-1.5' /> {exporting === 'pdf' ? 'Yuklanmoqda...' : 'PDF Export qilish'}
 						</Button>
 					</>

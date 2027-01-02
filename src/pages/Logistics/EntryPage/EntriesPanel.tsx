@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, Combobox, DatePicker, Panel, Table, TableBody, TableHeader, TableRow } from '@/components/ui';
 import { formatDate } from '@/lib/date';
 import { usePermissions } from '@/lib/permissions';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
 import { Filter, Filters, hasField, Money, Pager, Pair, TableStatus, Td, Th } from '@/pages/Logistics/components/shared';
@@ -102,7 +103,7 @@ export default function EntriesPanel() {
 										{row.trip_number}
 									</Link>
 								</Td>
-								<Td strong>{row.code}</Td>
+								<Td strong>{codeLabel(row)}</Td>
 								<Td>{row.warehouse_name}</Td>
 								<Td>{row.type_sklad_name}</Td>
 								<Td>{row.basis_display}</Td>

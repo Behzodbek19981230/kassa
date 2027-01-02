@@ -562,7 +562,7 @@ export function DataTable<TData>({
 							{enableExportPdf && (
 								<Button
 									type='button'
-									variant='warning'
+									variant='danger'
 									size='sm'
 									disabled={isExporting}
 									onClick={() => runExport(onExportPdf ?? handleExportPdf)}

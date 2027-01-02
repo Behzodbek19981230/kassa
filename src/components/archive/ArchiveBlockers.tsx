@@ -5,7 +5,7 @@ import type { ArchiveBlocker, ArchiveBlockerItem } from '@/services/archive/arch
 function itemText(item: ArchiveBlockerItem) {
 	return [
 		item.name,
-		item.code,
+		item.code && [item.code, item.code_type, item.code_size && `(${item.code_size})`].filter(Boolean).join(' '),
 		item.size && `o'lcham: ${item.size}`,
 		item.sklad,
 		item.client && `mijoz: ${item.client}`,

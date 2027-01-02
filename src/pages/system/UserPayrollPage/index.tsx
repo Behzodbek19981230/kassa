@@ -343,7 +343,7 @@ export default function UserPayrollPage() {
 							{exportUrl && (
 								<Button
 									type='button'
-									variant='warning'
+									variant='danger'
 									size='lg'
 									onClick={() => handleExportPdf('year')}
 									loading={exportingPdf === 'year'}
@@ -469,7 +469,7 @@ export default function UserPayrollPage() {
 						{exportUrl && (
 								<Button
 									type='button'
-									variant='warning'
+									variant='danger'
 									size='sm'
 									onClick={() => handleExportPdf('month')}
 									loading={exportingPdf === 'month'}

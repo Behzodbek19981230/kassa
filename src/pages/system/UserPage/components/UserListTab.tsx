@@ -361,7 +361,7 @@ export default function UserListTab({ tab }: { tab: UserTab }) {
             actions={
                <div className='flex items-center gap-2'>
                   {exportUrl && (
-                     <Button type='button' variant='warning' size='sm' onClick={() => setPdfOpen(true)}>
+                     <Button type='button' variant='danger' size='sm' onClick={() => setPdfOpen(true)}>
                         <FaFilePdf className='mr-1.5' /> Oylik PDF
                      </Button>
                   )}

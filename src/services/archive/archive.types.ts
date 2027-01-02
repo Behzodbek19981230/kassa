@@ -24,6 +24,9 @@ export interface ArchiveBlockerItem {
 	to_sklad?: string;
 	cargo?: string | number;
 	code?: string;
+	/** Type and size of a `logistics` blocker's product. */
+	code_type?: string | null;
+	code_size?: string | null;
 	logistics_warehouse?: string;
 	stock_check?: string | number;
 	size?: string;

@@ -4,6 +4,7 @@ import { Badge, Button, Combobox, Panel, Table, TableBody, TableHeader, TableRow
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import ExportButtons from '@/pages/Logistics/components/ExportButtons';
 import { FilterCombobox, SearchInput } from '@/pages/Logistics/components/FilterFields';
 import ProductFormModal from '@/pages/Logistics/components/ProductFormModal';
@@ -95,7 +96,7 @@ export default function LogisticsProductsPage() {
 						<TableStatus query={query} count={rows.length} colSpan={canEdit ? 11 : 10} />
 						{rows.map((product) => (
 							<TableRow key={product.id}>
-								<Td strong>{product.code}</Td>
+								<Td strong>{codeLabel(product)}</Td>
 								<Td>{product.consignor_name}</Td>
 								<Td>{product.type_name || '—'}</Td>
 								<Td num>{product.type_count ? formatNumber(product.type_count) : '—'}</Td>
@@ -113,7 +114,7 @@ export default function LogisticsProductsPage() {
 												variant='warning'
 												size='icon'
 												title='Tahrirlash'
-												aria-label={`${product.code}: tahrirlash`}
+												aria-label={`${codeLabel(product)}: tahrirlash`}
 												onClick={() => setAction({ kind: 'edit', product })}
 											>
 												<FaPen />
@@ -124,7 +125,7 @@ export default function LogisticsProductsPage() {
 													variant='danger'
 													size='icon'
 													title="O'chirish"
-													aria-label={`${product.code}: o'chirish`}
+													aria-label={`${codeLabel(product)}: o'chirish`}
 													onClick={() => {
 														deleteMutation.reset();
 														setAction({ kind: 'delete', product });

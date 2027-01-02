@@ -32,7 +32,7 @@ export default function HeaderActions({ kind, filters }: HeaderActionsProps) {
 			<div className='flex flex-wrap justify-end gap-2'>
 				<ExportButtons path={kind} params={filters} name={file} />
 				{canManageLogistics && canWrite && (
-					<Button type='button' variant='danger' size='sm' onClick={() => navigate(createPath)}>
+					<Button type='button' variant='success' size='sm' onClick={() => navigate(createPath)}>
 						<FaPlus className='mr-1.5' /> {createLabel}
 					</Button>
 				)}

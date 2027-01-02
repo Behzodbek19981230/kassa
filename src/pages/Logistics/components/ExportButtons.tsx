@@ -6,8 +6,8 @@ import { getApiErrorMessageAsync } from '@/lib/errors';
 import { type ExportFormat, logisticsService } from '@/services/logistics/logistics.service';
 
 const FORMATS = [
-	{ format: 'pdf', label: 'PDF', Icon: FaFilePdf },
-	{ format: 'xlsx', label: 'Excel', Icon: FaFileExcel },
+	{ format: 'pdf', label: 'PDF', Icon: FaFilePdf, variant: 'danger' },
+	{ format: 'xlsx', label: 'Excel', Icon: FaFileExcel, variant: 'warning' },
 ] as const;
 
 interface ExportButtonsProps {
@@ -43,11 +43,11 @@ export default function ExportButtons({ path, params, name, load = logisticsServ
 
 	return (
 		<>
-			{FORMATS.map(({ format, label, Icon }) => (
+			{FORMATS.map(({ format, label, Icon, variant }) => (
 				<Button
 					key={format}
 					type='button'
-					variant='warning'
+					variant={variant}
 					size='sm'
 					loading={loading === format}
 					disabled={loading !== null}

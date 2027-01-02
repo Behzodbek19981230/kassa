@@ -14,6 +14,7 @@ import {
 	useNotification,
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import { FormError } from '@/pages/Logistics/components/shared';
 import { loadLinkableProductOptions, loadOutsideConsignorOptions, loadProductTypeOptions } from '@/pages/Logistics/options';
 import { useSaveLogisticsProductMutation } from '@/services/logistics/logistics.queries';
@@ -47,6 +48,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 	const [values, setValues] = useState({
 		consignor: product ? String(product.consignor) : (consignor?.id ?? ''),
 		code: product?.code ?? '',
+		size: product?.size ?? '',
 		type: product?.type ? String(product.type) : '',
 		type_count: product?.type_count ? String(product.type_count) : '',
 		width: plain(product?.width),
@@ -66,6 +68,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 		if (!values.consignor) return setFormError("Yuk jo'natuvchini tanlang");
 		if (!values.code.trim()) return setFormError('Tovar kodini kiriting');
 		if (!values.type) return setFormError('Turini tanlang');
+		if (!values.size.trim()) return setFormError("O'lchamini kiriting");
 		if (!(Number(values.type_count) >= 1)) return setFormError('1 karobkada nechta ekanini kiriting (kamida 1)');
 		if (SIZE_FIELDS.some(([key]) => !(Number(values[key]) > 0))) {
 			return setFormError("Eni, bo'yi, balandligi va kg 0 dan katta bo'lishi kerak");
@@ -81,6 +84,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 					...values,
 					consignor: Number(values.consignor),
 					code: values.code.trim(),
+					size: values.size.trim(),
 					type: Number(values.type),
 					type_count: Number(values.type_count),
 					warehouse: values.warehouse ? Number(values.warehouse) : null,
@@ -98,7 +102,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 		<Modal open onOpenChange={(open) => !open && onClose()}>
 			<ModalContent>
 				<ModalHeader>
-					<ModalTitle>{product ? `Logistika tovari: ${product.code}` : 'Yangi logistika tovari'}</ModalTitle>
+					<ModalTitle>{product ? `Logistika tovari: ${codeLabel(product)}` : 'Yangi logistika tovari'}</ModalTitle>
 				</ModalHeader>
 				<form onSubmit={handleSubmit} noValidate>
 					<ModalBody>
@@ -119,6 +123,15 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 									value={values.code}
 									disabled={isUsed}
 									onChange={(e) => set({ code: e.target.value })}
+								/>
+							</FormField>
+							<FormField label="O'lchami" required htmlFor='product-size' horizontal={false} className='col-span-2 mb-0 sm:col-span-4'>
+								<Input
+									id='product-size'
+									maxLength={255}
+									placeholder='12.00, 28 sm'
+									value={values.size}
+									onChange={(e) => set({ size: e.target.value })}
 								/>
 							</FormField>
 							<FormField label='Turi' required horizontal={false} className='col-span-2 mb-0'>

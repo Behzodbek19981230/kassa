@@ -19,6 +19,7 @@ import { todayTashkent } from '@/lib/date';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { generateId } from '@/lib/utils';
+import { codeLabel } from '@/pages/Logistics/codeLabel';
 import { BackTitle } from '@/pages/Logistics/components/BackButton';
 import CalculationPanel from '@/pages/Logistics/components/CalculationPanel';
 import { AmountInput } from '@/pages/Logistics/components/DualAmountInput';
@@ -137,7 +138,7 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 					...emptyRow(),
 					key: String(item.id),
 					product: String(item.product),
-					label: item.code,
+					label: codeLabel(item),
 					quantity: String(Number(item.quantity)),
 					price: savedAmount(item.price_yuan, item.price_dollar),
 				}))
@@ -163,7 +164,7 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 	const productById = useMemo(() => new Map((products ?? []).map((p) => [String(p.id), p])), [products]);
 	// One array for every row: a cargo can have hundreds of them.
 	const productOptions = useMemo(
-		() => (products ?? []).map((p) => ({ value: String(p.id), label: p.code })),
+		() => (products ?? []).map((p) => ({ value: String(p.id), label: codeLabel(p) })),
 		[products],
 	);
 	const packOf = (row: Row) => row.pack ?? String(productById.get(row.product)?.type_count ?? '');
@@ -408,7 +409,7 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 									items.map((item) => ({
 										...emptyRow(),
 										product: String(item.product),
-										label: item.code,
+										label: codeLabel(item),
 										quantity: item.quantity,
 										pack: item.pack,
 										piece: item.piece,
@@ -458,7 +459,7 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 										<Td>
 											<Combobox
 												value={row.product}
-												selectedLabel={product?.code ?? row.label}
+												selectedLabel={product ? codeLabel(product) : row.label}
 												onChange={(value, option) => changeProduct(row, value, option?.label ?? '')}
 												options={productOptions}
 												placeholder={values.consignor ? 'Kodni tanlang' : "Avval jo'natuvchini tanlang"}
@@ -600,7 +601,7 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 					consignor={{ id: values.consignor, name: values.consignorName }}
 					onClose={() => setAddingProduct(false)}
 					onSaved={(product) => {
-						const added = { product: String(product.id), label: product.code };
+						const added = { product: String(product.id), label: codeLabel(product) };
 						// Fill the first row still without a product, or append one.
 						setRows((prev) => {
 							const free = prev.findIndex((row) => !row.product);
