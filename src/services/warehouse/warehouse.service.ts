@@ -1,3 +1,4 @@
+import { sameSize } from '@/lib/number'
 import { apiClient } from '@/services/api/client'
 import { type ListResponse, parseListPage } from '@/services/api/list-page'
 import type { PaginatedResponse } from '@/services/api/types'
@@ -145,7 +146,7 @@ export const warehouseService = {
     return data
   },
   // The product card for a variant (cards no longer carry a sklad), or null when it isn't registered yet.
-  findCard: async (variant: { brand: number; product_category: number; type: number | null; size: number }) => {
+  findCard: async (variant: { brand: number; product_category: number; type: number | null; size: number | string }) => {
     const { data } = await apiClient.get<PaginatedResponse<Warehouse>>('/warehouse/', {
       params: {
         brand: variant.brand,
@@ -154,7 +155,7 @@ export const warehouseService = {
         limit: 100,
       },
     })
-    return data.results.find((w) => Number(w.size) === variant.size) ?? null
+    return data.results.find((w) => sameSize(w.size, variant.size)) ?? null
   },
   updatePromo: async (id: number, payload: WarehousePromoPayload) => {
     await apiClient.patch(`/warehouse/${id}/promo-status/`, payload)

@@ -1,3 +1,4 @@
+import DiscountValue from '@/components/DiscountValue';
 import { FaArrowLeft, FaTrash, FaEdit, FaExclamationTriangle } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, buttonProps, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
@@ -24,7 +25,7 @@ const COLUMNS: ColumnVisibilityDef[] = [
 	{ id: 'index', label: '#', hideable: false },
 	{ id: 'date', label: 'Sana' },
 	{ id: 'total_debt', label: 'Qarz miqdori ($)' },
-	{ id: 'discount', label: 'Chegirma ($)' },
+	{ id: 'discount', label: 'Chegirma' },
 	{ id: 'rate', label: 'Dollar kursi' },
 	{ id: 'total_sum', label: 'Jami summa ($)' },
 	{ id: 'created_by', label: 'Kim tomonidan' },
@@ -98,7 +99,7 @@ export default function MyDebtDetailPage() {
 							<TableHead className='bg-ca-theme text-white'>#</TableHead>
 							{cols.isVisible('date') && <TableHead className='bg-ca-theme text-white'>Sana</TableHead>}
 							{cols.isVisible('total_debt') && <TableHead className='bg-ca-theme text-white'>Qarz miqdori ($)</TableHead>}
-							{cols.isVisible('discount') && <TableHead className='bg-ca-theme text-white'>Chegirma ($)</TableHead>}
+							{cols.isVisible('discount') && <TableHead className='bg-ca-theme text-white'>Chegirma</TableHead>}
 							{cols.isVisible('rate') && <TableHead className='bg-ca-theme text-white'>Dollar kursi</TableHead>}
 							{cols.isVisible('total_sum') && <TableHead className='bg-ca-theme text-white'>Jami summa ($)</TableHead>}
 							{cols.isVisible('created_by') && <TableHead className='bg-ca-theme text-white'>Kim tomonidan</TableHead>}
@@ -124,7 +125,7 @@ export default function MyDebtDetailPage() {
 												{formatNumber(item.total_debt, 2)} $
 											</TableCell>
 										)}
-										{cols.isVisible('discount') && <TableCell>{formatNumber(item.discount_amount, 2)} $</TableCell>}
+										{cols.isVisible('discount') && <TableCell><DiscountValue item={item} /></TableCell>}
 										{cols.isVisible('rate') && <TableCell>{Number(item.exchange_rate) > 0 ? formatNumber(item.exchange_rate, 2) : '-'}</TableCell>}
 										{cols.isVisible('total_sum') && (
 											<TableCell className='font-semibold text-ca-heading'>

@@ -10,7 +10,7 @@ export interface VozvratVariant {
 	key: string;
 	brandName: string;
 	categoryName: string;
-	size: number;
+	size: number | string;
 	typeName: string;
 	orderDateLabel: string;
 	rows: VozvratProductItem[];

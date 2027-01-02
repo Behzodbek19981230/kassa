@@ -19,8 +19,9 @@ import {
 	Textarea,
 	useNotification,
 } from '@/components/ui';
-import { getApiErrorMessage, getBelowWorkerPriceError } from '@/lib/errors';
-import { formatNumber, roundMoney } from '@/lib/number';
+import { type DiscountErrors, getApiErrorMessage, getBelowWorkerPriceError, getDiscountErrors } from '@/lib/errors';
+import { formatNumber } from '@/lib/number';
+import { paymentTotalDollar } from '@/lib/discount';
 import { useConfirmSaleMutation } from '@/services/order-cart/order-cart.queries';
 import type { ConfirmSaleSummary } from '@/services/order-cart/order-cart.types';
 import { useCurrentCompany } from '@/lib/company';
@@ -31,6 +32,7 @@ const confirmSaleFormSchema = z
 	.object({
 	date: z.string().min(1, 'Sana kiritilishi shart'),
 	discount_amount: z.string().optional(),
+	discount_som: z.string().optional(),
 	sum_dollar: z.string().trim().min(1, "To'langan summa ($) kiritilishi shart"),
 	sum_som: z.string().trim().min(1, "Summa so'mda kiritilishi shart"),
 	sum_cart: z.string().trim().min(1, "Summa kartada kiritilishi shart"),
@@ -77,6 +79,7 @@ export default function ConfirmSaleModal({
 }: ConfirmSaleModalProps) {
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
+	const [serverErrors, setServerErrors] = useState<DiscountErrors>({});
 
 	const { exchangeRate, isSuperAdmin } = useCurrentCompany();
 	const rate = Number(exchangeRate?.dollar ?? 0);
@@ -92,6 +95,7 @@ export default function ConfirmSaleModal({
 		defaultValues: {
 			date: new Date().toISOString().slice(0, 10),
 			discount_amount: '0',
+			discount_som: '0',
 			sum_dollar: '',
 			sum_som: '',
 			sum_cart: '',
@@ -107,6 +111,7 @@ export default function ConfirmSaleModal({
 	});
 
 	const discountAmount = watch('discount_amount');
+	const discountSom = watch('discount_som');
 	const sumDollar = watch('sum_dollar');
 	const sumSom = watch('sum_som');
 	const sumCart = watch('sum_cart');
@@ -117,16 +122,23 @@ export default function ConfirmSaleModal({
 
 	// Som, card and transfer amounts are in so'm, so they are converted to dollars by the rate.
 	const somTotal = (Number(sumSom) || 0) + (Number(sumCart) || 0) + (Number(sumTransfers) || 0);
-	const paidDollar = (Number(sumDollar) || 0) + (rate > 0 ? somTotal / rate : 0);
 	// Change handed back to the client was not kept as payment, so it is taken off the covered total.
-	const changeDollar = (Number(zdachaDollar) || 0) + (rate > 0 ? (Number(zdachaSum) || 0) / rate : 0);
-	const coveredDollar = paidDollar + (Number(discountAmount) || 0) - changeDollar;
+	const coveredDollar = paymentTotalDollar({
+		rate,
+		dollar: sumDollar,
+		som: somTotal,
+		changeDollar: zdachaDollar,
+		changeSom: zdachaSum,
+		discountDollar: discountAmount,
+		discountSom,
+	});
 	const remaining = allSummDollar - coveredDollar;
 
 	const confirmSaleMutation = useConfirmSaleMutation();
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		setServerErrors({});
 		if (!rate) {
 			setFormError("Dollar kursi yuklanmoqda, birozdan so'ng qayta urinib ko'ring.");
 			return;
@@ -140,7 +152,8 @@ export default function ConfirmSaleModal({
 				date: values.date,
 				exchange_rate: rate,
 				discount_amount: values.discount_amount || '0',
-				all_summ_dollar: String(roundMoney(coveredDollar)),
+				discount_som: values.discount_som || '0',
+				all_summ_dollar: String(coveredDollar),
 				sum_dollar: values.sum_dollar || '0',
 				sum_som: values.sum_som || '0',
 				sum_cart: values.sum_cart || '0',
@@ -159,6 +172,7 @@ export default function ConfirmSaleModal({
 		} catch (err) {
 			const belowPrice = getBelowWorkerPriceError(err);
 			if (belowPrice) onBelowWorkerPrice(belowPrice.items.flatMap((item) => item.cart_draft ?? []));
+			setServerErrors(getDiscountErrors(err));
 			setFormError(getApiErrorMessage(err, 'Tasdiqlashda xatolik yuz berdi'));
 		}
 	});
@@ -217,18 +231,25 @@ export default function ConfirmSaleModal({
 									)}
 								/>
 							</FormField>
-							<FormField label='Dollar kursi' horizontal={false} className='mb-0'>
+							<FormField label='Dollar kursi' error={serverErrors.exchange_rate} horizontal={false} className='mb-0'>
 								<PriceInput value={rate ? String(rate) : ''} disabled />
 							</FormField>
 						</div>
 
-						<div className='mb-3 grid grid-cols-2 gap-3'>
-							<FormField label='Jami summa ($)' horizontal={false} className='mb-0'>
-								<PriceInput value={String(Number(coveredDollar.toFixed(2)))} disabled />
+						<div className='mb-3 grid grid-cols-3 gap-3'>
+							<FormField label='Jami summa ($)' error={serverErrors.all_summ_dollar} horizontal={false} className='mb-0'>
+								<PriceInput value={String(coveredDollar)} disabled />
 							</FormField>
-							<FormField label='Chegirma ($)' horizontal={false} className='mb-0'>
+							<FormField label='Chegirma ($)' error={serverErrors.discount_amount} horizontal={false} className='mb-0'>
 								<Controller
 									name='discount_amount'
+									control={control}
+									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
+								/>
+							</FormField>
+							<FormField label="Chegirma (so'm)" error={serverErrors.discount_som} horizontal={false} className='mb-0'>
+								<Controller
+									name='discount_som'
 									control={control}
 									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
 								/>

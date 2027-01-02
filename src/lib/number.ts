@@ -10,6 +10,15 @@ export function formatNumber(value: number | string | null | undefined, decimals
 	return decPart !== undefined ? `${grouped}.${decPart}` : grouped;
 }
 
+/**
+ * Whether two product sizes are the same. A size is free text ("24", "60x120", "1(3Litr)"), so it is compared as a
+ * number only when both are numbers ("24" and "24.00").
+ */
+export function sameSize(a: number | string, b: number | string): boolean {
+	const [x, y] = [String(a).trim(), String(b).trim()];
+	return x === y || (x !== '' && y !== '' && Number(x) === Number(y));
+}
+
 /** Rounds a computed money value to 2 decimal places before sending it to the backend. */
 export function roundMoney(value: number): number {
 	return Math.round((value + Number.EPSILON) * 100) / 100;

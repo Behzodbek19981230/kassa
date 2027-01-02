@@ -16,7 +16,7 @@ import {
 	PriceInput,
 	useNotification,
 } from '@/components/ui';
-import { getApiErrorMessage } from '@/lib/errors';
+import { type DiscountErrors, getApiErrorMessage, getDiscountErrors } from '@/lib/errors';
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
 import { usePayMyDebtMutation } from '@/services/my-debt/my-debt.queries';
@@ -27,9 +27,10 @@ const myDebtPayFormSchema = z
 		date: z.string().min(1, 'Sana kiritilishi shart'),
 		all_summ_dollar: z.string().optional(),
 		discount_amount: z.string().optional(),
+		discount_som: z.string().optional(),
 		text: z.string().optional(),
 	})
-	.refine((values) => (Number(values.all_summ_dollar) || 0) > 0 || (Number(values.discount_amount) || 0) > 0, {
+	.refine((values) => [values.all_summ_dollar, values.discount_amount, values.discount_som].some((v) => Number(v) > 0), {
 		message: "To'langan summa yoki chegirma miqdoridan biri kiritilishi shart",
 		path: ['all_summ_dollar'],
 	});
@@ -60,6 +61,7 @@ export default function MyDebtPayModal({
 	const { exchangeRate } = useCurrentCompany();
 	const rate = Number(exchangeRate?.dollar ?? 0);
 	const [formError, setFormError] = useState('');
+	const [serverErrors, setServerErrors] = useState<DiscountErrors>({});
 
 	const {
 		control,
@@ -73,6 +75,7 @@ export default function MyDebtPayModal({
 			date: new Date().toISOString().slice(0, 10),
 			all_summ_dollar: '',
 			discount_amount: '',
+			discount_som: '',
 			text: '',
 		},
 	});
@@ -81,14 +84,16 @@ export default function MyDebtPayModal({
 
 	function handleOpenChange(next: boolean) {
 		if (!next) {
-			reset({ date: new Date().toISOString().slice(0, 10), all_summ_dollar: '', discount_amount: '', text: '' });
+			reset({ date: new Date().toISOString().slice(0, 10), all_summ_dollar: '', discount_amount: '', discount_som: '', text: '' });
 			setFormError('');
+			setServerErrors({});
 		}
 		setOpen(next);
 	}
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		setServerErrors({});
 
 		const payload: MyDebtPayPayload = {
 			company: companyId,
@@ -96,6 +101,7 @@ export default function MyDebtPayModal({
 			date: values.date,
 			all_summ_dollar: Number(values.all_summ_dollar) || 0,
 			discount_amount: Number(values.discount_amount) || 0,
+			discount_som: Number(values.discount_som) || 0,
 			exchange_rate: rate > 0 ? rate : undefined,
 			text: values.text?.trim() ?? '',
 		};
@@ -109,6 +115,7 @@ export default function MyDebtPayModal({
 			handleOpenChange(false);
 			onPaid?.();
 		} catch (err) {
+			setServerErrors(getDiscountErrors(err));
 			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
 		}
 	});
@@ -129,10 +136,10 @@ export default function MyDebtPayModal({
 						<div className='mb-4 rounded border border-ca-theme/30 bg-ca-theme/5 px-4 py-2 text-center text-sm font-semibold text-ca-theme'>
 							Joriy qarz: {formatNumber(currentDebt, 2)} $
 						</div>
-						<div className='mb-3 grid grid-cols-2 gap-3'>
+						<div className='mb-3 grid grid-cols-3 gap-3'>
 							<FormField
 								label="To'langan summa ($)"
-								error={errors.all_summ_dollar?.message}
+								error={errors.all_summ_dollar?.message ?? serverErrors.all_summ_dollar ?? serverErrors.exchange_rate}
 								horizontal={false}
 								className='mb-0'
 							>
@@ -142,9 +149,16 @@ export default function MyDebtPayModal({
 									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
 								/>
 							</FormField>
-							<FormField label='Chegirma ($)' horizontal={false} className='mb-0'>
+							<FormField label='Chegirma ($)' error={serverErrors.discount_amount} horizontal={false} className='mb-0'>
 								<Controller
 									name='discount_amount'
+									control={control}
+									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
+								/>
+							</FormField>
+							<FormField label="Chegirma (so'm)" error={serverErrors.discount_som} horizontal={false} className='mb-0'>
+								<Controller
+									name='discount_som'
 									control={control}
 									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
 								/>

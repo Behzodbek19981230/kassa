@@ -59,6 +59,7 @@ export interface MyDebtPayPayload {
 	date: string;
 	all_summ_dollar?: number;
 	discount_amount?: number;
+	discount_som?: number;
 	exchange_rate?: number;
 	text?: string;
 }
@@ -68,6 +69,7 @@ export interface MyDebtPaySummary {
 	old_my_total_debt: string;
 	paid_amount: string;
 	discount_amount: string;
+	discount_som?: string;
 	my_total_debt: string;
 }
 
@@ -86,6 +88,7 @@ export interface MyDebtPayResultHistory {
 	cr_date_time: string;
 	total_debt: string;
 	discount_amount: string;
+	discount_som?: string;
 	my_total_debt: number;
 	exchange_rate: string;
 	all_summ_dollar: string;
@@ -109,6 +112,7 @@ export interface MyDebtYuanPaymentPayload {
 	/** Dollar equivalent of `paid_yuan`, computed by the frontend; required when `paid_yuan` > 0. */
 	all_summ_dollar: string;
 	discount_amount: string;
+	discount_som?: string;
 	text?: string;
 }
 
@@ -120,6 +124,7 @@ export interface MyDebtYuanPaymentResponse {
 		paid_amount: string;
 		paid_yuan: string;
 		discount_amount: string;
+		discount_som?: string;
 		my_total_debt: string;
 	};
 }

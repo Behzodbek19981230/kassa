@@ -48,6 +48,7 @@ export interface OrderAccountHistoryItem {
 	date: string;
 	exchange_rate: string;
 	discount_amount: string;
+	discount_som?: string;
 	all_summ_dollar: string;
 	all_profit_dollar: string;
 	total_debt: string;
@@ -109,6 +110,7 @@ export interface OrderAccountHistoryItem {
 type HiddenOrderField =
 	| 'exchange_rate'
 	| 'discount_amount'
+	| 'discount_som'
 	| 'all_summ_dollar'
 	| 'all_profit_dollar'
 	| 'total_debt'
@@ -258,6 +260,7 @@ export interface OrderAccountHistoryUpdatePayload {
 	date: string;
 	exchange_rate: string | number;
 	discount_amount: string | number;
+	discount_som?: string | number;
 	all_summ_dollar: string | number;
 	sum_dollar: string | number;
 	sum_som: string | number;
@@ -283,6 +286,7 @@ export interface OrderAccountHistoryUpdateSalePayload {
 	date: string;
 	exchange_rate: string | number;
 	discount_amount: string | number;
+	discount_som?: string | number;
 	all_summ_dollar: string | number;
 	sum_dollar: string | number;
 	sum_som: string | number;
@@ -307,6 +311,7 @@ export interface OrderAccountHistoryUpdateSaleOrder {
 	all_product_sum: string;
 	all_summ_dollar: string;
 	discount_amount: string;
+	discount_som?: string;
 	total_debt_today: string;
 	total_debt: string;
 	update_status: number;
@@ -407,6 +412,7 @@ export interface OrderAccountHistoryProductsReport {
 	sum_cart: number;
 	sum_transfers: number;
 	discount_amount: number;
+	discount_som?: number;
 	total_debt_old: number;
 	total_debt_today: number;
 	remaining_debt: number;
@@ -666,6 +672,7 @@ export interface PayDebtPayload {
 	payment_card: number | null;
 	exchange_rate: number;
 	discount_amount: number;
+	discount_som?: number;
 	zdacha_sum: number;
 	zdacha_dollar: number;
 	is_worker: number;

@@ -1,3 +1,4 @@
+import { discountRows } from '@/lib/discount';
 import { isAxiosError } from 'axios';
 import { type ReactNode, useEffect } from 'react';
 import { FaArrowLeft, FaExclamationTriangle } from 'react-icons/fa';
@@ -106,7 +107,13 @@ export default function DebtRepaymentDeleteHistoryDetailPage() {
 						<InfoRow label='Karta'>{formatNumber(Number(pickField(row, 'summ_cart')) || 0)}</InfoRow>
 						<InfoRow label="O'tkazma">{formatNumber(Number(pickField(row, 'sum_transfers')) || 0)}</InfoRow>
 						<InfoRow label='Kurs'>{rate != null ? formatNumber(Number(rate) || 0) : '-'}</InfoRow>
-						<InfoRow label='Chegirma ($)'>{money('discount_amount')}</InfoRow>
+						{discountRows({ discount_amount: pickField(row, 'discount_amount'), discount_som: pickField(row, 'discount_som') }).map(
+							([label, text]) => (
+								<InfoRow key={label} label={label}>
+									{text}
+								</InfoRow>
+							),
+						)}
 						<InfoRow label='Eski qarz ($)'>{money('total_debt_old')}</InfoRow>
 						<InfoRow label='Qolgan qarz ($)'>
 							<span className={totalDebt > 0 ? 'font-semibold text-ca-red' : 'font-semibold text-ca-green'}>

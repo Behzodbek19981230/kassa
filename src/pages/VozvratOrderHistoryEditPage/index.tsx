@@ -94,7 +94,7 @@ export default function VozvratOrderHistoryEditPage() {
 					brand_name: productItem.brand_name,
 					product_category: productItem.product_category,
 					product_category_name: productItem.product_category_name,
-					size: Number(productItem.size),
+					size: productItem.size,
 					type: productItem.type,
 					type_name: productItem.type_name,
 					type_sklad: productItem.type_sklad,

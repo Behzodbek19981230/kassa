@@ -16,7 +16,8 @@ export interface VozvratProductItem {
 	brand_name: string;
 	product_category: number;
 	product_category_name: string;
-	size: number;
+	/** Free text: "24", "60x120", "1(3Litr)". */
+	size: number | string;
 	type: number;
 	type_name: string;
 	type_sklad: number;
@@ -57,7 +58,7 @@ export interface VozvratCartItemInput {
 	sklad_product: number | null;
 	brand: number;
 	product_category: number;
-	size: number;
+	size: number | string;
 	type: number;
 	type_sklad: number;
 	count: number;

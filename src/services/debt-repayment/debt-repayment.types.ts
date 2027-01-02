@@ -62,6 +62,7 @@ export interface DebtRepayment {
   total_debt: string
   exchange_rate: string
   discount_amount: string
+  discount_som?: string
   all_summ_dollar: string
   total_debt_old: string
   is_delete: number
@@ -84,6 +85,7 @@ export interface DebtRepaymentPayload {
   total_debt: number
   exchange_rate: number
   discount_amount: number
+  discount_som?: number
   all_summ_dollar: number
   total_debt_old: number
   is_delete: 0 | 1
@@ -123,6 +125,7 @@ export interface DebtRepaymentGroupedItem {
   summ_cart: string
   sum_transfers: string
   discount_amount: string
+  discount_som?: string
   total_debt_old: string
   total_debt: string
   exchange_rate: string

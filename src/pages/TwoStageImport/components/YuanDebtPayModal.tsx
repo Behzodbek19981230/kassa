@@ -16,6 +16,7 @@ import {
 } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
+import { useCurrentCompany } from '@/lib/company';
 import { usePayLogisticsDebtInYuanMutation } from '@/services/logistics-debt/logistics-debt.queries';
 import { usePayMyDebtInYuanMutation } from '@/services/my-debt/my-debt.queries';
 import YuanRateHint from '@/pages/TwoStageImport/components/YuanRateHint';
@@ -44,11 +45,13 @@ export default function YuanDebtPayModal({ open, setOpen, target, name, currentD
    const { yuanToDollar, dollarToYuan } = useYuanDollarConversion();
    const consignorPayMutation = usePayMyDebtInYuanMutation();
    const logisticsPayMutation = usePayLogisticsDebtInYuanMutation();
+   const somRate = Number(useCurrentCompany().exchangeRate?.dollar ?? 0);
    const isPending = consignorPayMutation.isPending || logisticsPayMutation.isPending;
 
    const [paidYuan, setPaidYuan] = useState('');
    const [paidDollar, setPaidDollar] = useState('');
    const [discountDollar, setDiscountDollar] = useState('');
+   const [discountSom, setDiscountSom] = useState('');
    const [date, setDate] = useState(todayTashkent);
    const [text, setText] = useState('');
    const [formError, setFormError] = useState('');
@@ -61,11 +64,13 @@ export default function YuanDebtPayModal({ open, setOpen, target, name, currentD
       const yuan = Number(paidYuan) || 0;
       const dollar = Number(paidDollar) || 0;
       const discount = Number(discountDollar) || 0;
+      // Only a supplier's debt takes a so'm discount.
+      const som = target.kind === 'consignor' ? Number(discountSom) || 0 : 0;
       if (!date) {
          setFormError('Sanani tanlang');
          return;
       }
-      if (yuan <= 0 && discount <= 0) {
+      if (yuan <= 0 && discount <= 0 && som <= 0) {
          setFormError("To'langan summa (¥) yoki chegirma kiritilishi shart");
          return;
       }
@@ -86,6 +91,8 @@ export default function YuanDebtPayModal({ open, setOpen, target, name, currentD
             const result = await consignorPayMutation.mutateAsync({
                ...amounts,
                consignor: target.consignorId,
+               // `exchange_rate` is the so'm rate, not the yuan one.
+               ...(som > 0 && { discount_som: som.toFixed(2), exchange_rate: somRate }),
                text: text.trim() || undefined,
             });
             remainingDollar = result.summary.my_total_debt;
@@ -159,6 +166,11 @@ export default function YuanDebtPayModal({ open, setOpen, target, name, currentD
                      <FormField label='Chegirma ($)' horizontal={false} className='mb-0'>
                         <PriceInput value={discountDollar} onChange={setDiscountDollar} />
                      </FormField>
+                     {target.kind === 'consignor' && (
+                        <FormField label="Chegirma (so'm)" horizontal={false} className='mb-0'>
+                           <PriceInput value={discountSom} onChange={setDiscountSom} />
+                        </FormField>
+                     )}
                      <FormField label='Sana' required horizontal={false} className='mb-0'>
                         <DatePicker value={date} onChange={setDate} />
                      </FormField>

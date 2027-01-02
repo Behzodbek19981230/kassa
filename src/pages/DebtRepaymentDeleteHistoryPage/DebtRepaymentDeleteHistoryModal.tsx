@@ -1,3 +1,4 @@
+import { discountRows } from '@/lib/discount';
 import { isAxiosError } from 'axios';
 import type { ReactNode } from 'react';
 import {
@@ -177,7 +178,11 @@ export default function DebtRepaymentDeleteHistoryModal({ open, setOpen, row: li
 									<AmountItem label='Karta' value={sum('summ_cart')} />
 									<AmountItem label="O'tkazma" value={sum('sum_transfers')} />
 									<AmountItem label='Kurs' value={rate != null ? formatNumber(Number(rate) || 0) : '-'} />
-									<AmountItem label='Chegirma ($)' value={money('discount_amount')} />
+									{discountRows({ discount_amount: pickField(row, 'discount_amount'), discount_som: pickField(row, 'discount_som') }).map(
+										([label, text]) => (
+											<AmountItem key={label} label={label} value={text} />
+										),
+									)}
 								</div>
 							</div>
 

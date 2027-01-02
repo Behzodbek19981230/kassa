@@ -79,7 +79,7 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 					brand: String(card.brand),
 					product_category: String(card.product_category),
 					brandSize: '',
-					size: Number(card.size),
+					size: String(card.size),
 					type: card.type,
 					type_sklad: String(stock.type_sklad),
 					price: String(stock.real_price ?? ''),
@@ -176,7 +176,7 @@ export default function WarehouseFormPage({ mode }: WarehouseFormPageProps) {
 						brand: Number(row.brand),
 						product_category: Number(row.product_category),
 						type: row.type,
-						size: row.size ?? 0,
+						size: row.size ?? '',
 						real_price: row.price,
 					})),
 				});

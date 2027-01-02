@@ -1,3 +1,4 @@
+import DiscountValue from '@/components/DiscountValue';
 import { createColumnHelper, type PaginationState, type SortingState, type ColumnFiltersState } from '@tanstack/react-table';
 import { useState } from 'react';
 import { FaCheckSquare, FaEdit, FaExclamationTriangle, FaExpand, FaTrash } from 'react-icons/fa';
@@ -131,11 +132,11 @@ export default function WarehouseAccountPage() {
          },
       }),
       columnHelper.accessor('discount_amount', {
-         header: 'Jami chegirma ($)',
+         header: 'Jami chegirma',
          size: 140,
          enableColumnFilter: false,
          cell: (info) => (
-            <span className='font-semibold '>{formatNumber(info.getValue(), 2)} $</span>
+            <div className='font-semibold'><DiscountValue item={info.row.original} /></div>
          ),
       }),
       columnHelper.accessor('my_total_debt', {

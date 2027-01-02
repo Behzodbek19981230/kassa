@@ -68,6 +68,18 @@ export function getBelowWorkerPriceError(err: unknown): { message: string; items
 	};
 }
 
+const DISCOUNT_ERROR_KEYS = ['exchange_rate', 'all_summ_dollar', 'discount_amount', 'discount_som'] as const;
+
+/** The server's messages about the money fields a discount touches, to show under each of them. */
+export type DiscountErrors = Partial<Record<(typeof DISCOUNT_ERROR_KEYS)[number], string>>;
+
+export function getDiscountErrors(err: unknown): DiscountErrors {
+	if (!isAxiosError(err)) return {};
+	const data = err.response?.data as Record<string, unknown> | undefined;
+	if (!data || typeof data !== 'object') return {};
+	return Object.fromEntries(DISCOUNT_ERROR_KEYS.map((key) => [key, firstMessage(data[key])]));
+}
+
 /** Like `getApiErrorMessage`, but also reads error bodies that arrive as a Blob (requests made with `responseType: 'blob'`). */
 export async function getApiErrorMessageAsync(err: unknown, fallback: string): Promise<string> {
 	if (isAxiosError(err) && err.response?.data instanceof Blob) {

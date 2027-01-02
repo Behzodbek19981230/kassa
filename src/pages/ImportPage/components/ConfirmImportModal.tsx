@@ -18,7 +18,8 @@ import {
 	Textarea,
 	useNotification,
 } from '@/components/ui';
-import { getApiErrorMessage } from '@/lib/errors';
+import { type DiscountErrors, getApiErrorMessage, getDiscountErrors } from '@/lib/errors';
+import { somToDollar } from '@/lib/discount';
 import { formatNumber } from '@/lib/number';
 import { useCurrentCompany } from '@/lib/company';
 import { useConfirmImportMutation } from '@/services/import-cart-draft/import-cart-draft.queries';
@@ -26,6 +27,7 @@ import { useConfirmImportMutation } from '@/services/import-cart-draft/import-ca
 const confirmImportFormSchema = z.object({
 	date: z.string().min(1, 'Sana kiritilishi shart'),
 	discount_amount: z.string().optional(),
+	discount_som: z.string().optional(),
 	sum_dollar: z.string().min(1, 'Summani kiriting (0 ham mumkin)'),
 	sum_som: z.string().min(1, 'Summani kiriting (0 ham mumkin)'),
 	car_number: z.string().min(1, 'Mashina raqamini kiriting'),
@@ -55,6 +57,7 @@ export default function ConfirmImportModal({
 }: ConfirmImportModalProps) {
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
+	const [serverErrors, setServerErrors] = useState<DiscountErrors>({});
 
 	const { exchangeRate } = useCurrentCompany();
 	const rate = Number(exchangeRate?.dollar ?? 0);
@@ -70,6 +73,7 @@ export default function ConfirmImportModal({
 		defaultValues: {
 			date: new Date().toISOString().slice(0, 10),
 			discount_amount: '0',
+			discount_som: '0',
 			sum_dollar: '',
 			sum_som: '',
 			car_number: '',
@@ -78,16 +82,19 @@ export default function ConfirmImportModal({
 	});
 
 	const discountAmount = watch('discount_amount');
+	const discountSom = watch('discount_som');
 	const sumDollar = watch('sum_dollar');
 	const sumSom = watch('sum_som');
 
-	const givenSumDollar = (Number(sumDollar) || 0) + (rate > 0 ? (Number(sumSom) || 0) / rate : 0);
-	const remaining = allImportDollar - givenSumDollar - (Number(discountAmount) || 0);
+	const givenSumDollar = (Number(sumDollar) || 0) + somToDollar(sumSom, rate);
+	// Both discounts come off the debt apart from the payment.
+	const remaining = allImportDollar - givenSumDollar - (Number(discountAmount) || 0) - somToDollar(discountSom, rate);
 
 	const confirmImportMutation = useConfirmImportMutation();
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		setServerErrors({});
 		if (!rate) {
 			setFormError("Dollar kursi yuklanmoqda, birozdan so'ng qayta urinib ko'ring.");
 			return;
@@ -103,6 +110,7 @@ export default function ConfirmImportModal({
 				sum_dollar: values.sum_dollar || '0',
 				sum_som: values.sum_som || '0',
 				discount_amount: values.discount_amount || '0',
+				discount_som: values.discount_som || '0',
 				car_number: values.car_number?.trim(),
 				comment: values.comment?.trim(),
 			});
@@ -110,6 +118,7 @@ export default function ConfirmImportModal({
 			setOpen(false);
 			onConfirmed();
 		} catch (err) {
+			setServerErrors(getDiscountErrors(err));
 			setFormError(getApiErrorMessage(err, 'Tasdiqlashda xatolik yuz berdi'));
 		}
 	});
@@ -165,7 +174,7 @@ export default function ConfirmImportModal({
 									render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} />}
 								/>
 							</FormField>
-							<FormField label='Dollar kursi' horizontal={false} className='mb-0'>
+							<FormField label='Dollar kursi' error={serverErrors.exchange_rate} horizontal={false} className='mb-0'>
 								<PriceInput value={rate ? String(rate) : ''} disabled />
 							</FormField>
 						</div>
@@ -199,10 +208,17 @@ export default function ConfirmImportModal({
 							</FormField>
 						</div>
 
-						<div className='mb-3 grid grid-cols-2 gap-3'>
-							<FormField label='Chegirma ($)' horizontal={false} className='mb-0'>
+						<div className='mb-3 grid grid-cols-3 gap-3'>
+							<FormField label='Chegirma ($)' error={serverErrors.discount_amount} horizontal={false} className='mb-0'>
 								<Controller
 									name='discount_amount'
+									control={control}
+									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
+								/>
+							</FormField>
+							<FormField label="Chegirma (so'm)" error={serverErrors.discount_som} horizontal={false} className='mb-0'>
+								<Controller
+									name='discount_som'
 									control={control}
 									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
 								/>

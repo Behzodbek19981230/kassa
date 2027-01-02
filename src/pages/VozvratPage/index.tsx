@@ -71,7 +71,7 @@ interface VozvratCartRow {
    brand_name: string;
    product_category: number;
    product_category_name: string;
-   size: number;
+   size: number | string;
    type: number;
    type_name: string;
    type_sklad: number;

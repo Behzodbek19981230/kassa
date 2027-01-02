@@ -1,3 +1,4 @@
+import DiscountValue from '@/components/DiscountValue';
 import { createColumnHelper, type PaginationState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { FaEdit, FaExclamationTriangle, FaPrint, FaTrash } from 'react-icons/fa';
@@ -148,9 +149,9 @@ export default function MyDebtHistoryTab() {
 			cell: (info) => formatNumber(info.getValue(), 2),
 		}),
 		columnHelper.accessor('discount_amount', {
-			header: 'Chegirma ($)',
+			header: 'Chegirma',
 			size: 120,
-			cell: (info) => formatNumber(info.getValue(), 2),
+			cell: (info) => <DiscountValue item={info.row.original} />,
 		}),
 		columnHelper.accessor('remaining_debt', {
 			header: 'Qolgan qarz ($)',

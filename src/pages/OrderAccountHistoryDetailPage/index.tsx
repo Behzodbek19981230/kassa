@@ -1,3 +1,4 @@
+import { discountRows } from '@/lib/discount';
 import { Fragment, useMemo, useState } from 'react';
 import { FaArrowLeft, FaCoins, FaDownload, FaExclamationTriangle, FaFileExcel, FaHistory, FaTimesCircle, FaUndo } from 'react-icons/fa';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -280,10 +281,12 @@ export default function OrderAccountHistoryDetailPage() {
                   <span className='font-bold text-ca-heading'>{formatNumber(report.sum_cart)}</span>
                </div>
 
-               <div className='flex w-full justify-between gap-4 px-2.5 sm:w-1/2'>
-                  <span className='font-semibold text-ca-orange'>Chegirma ($):</span>
-                  <span className='font-bold text-ca-orange'>{formatNumber(report.discount_amount, 2)} $</span>
-               </div>
+               {discountRows(report).map(([label, text]) => (
+                  <div key={label} className='flex w-full justify-between gap-4 px-2.5 sm:w-1/2'>
+                     <span className='font-semibold text-ca-orange'>{label}:</span>
+                     <span className='font-bold text-ca-orange'>{text}</span>
+                  </div>
+               ))}
                <div className='flex w-full justify-between gap-4 px-2.5 sm:w-1/2'>
                   <span className='font-semibold text-ca-heading'>To'langan summa transferda:</span>
                   <span className='font-bold text-ca-heading'>{formatNumber(report.sum_transfers)}</span>

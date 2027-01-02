@@ -19,7 +19,7 @@ import {
 } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
 import { usePermissions } from '@/lib/permissions';
-import { getApiErrorMessage } from '@/lib/errors';
+import { type DiscountErrors, getApiErrorMessage, getDiscountErrors } from '@/lib/errors';
 import { formatNumber } from '@/lib/number';
 import { generateId } from '@/lib/utils';
 import { useEditSkladMutation, useSkladDetailQuery } from '@/services/sklad/sklad.queries';
@@ -90,6 +90,8 @@ export default function WarehouseAccountEditPage() {
 	// The dollar payment of this receipt (`sum_dollar`); the products' total is calculated by the backend.
 	const [paidDollar, setPaidDollar] = useState('');
 	const [discountAmount, setDiscountAmount] = useState('');
+	const [discountSom, setDiscountSom] = useState('');
+	const [serverErrors, setServerErrors] = useState<DiscountErrors>({});
 	const [carNumber, setCarNumber] = useState('');
 	const [comment, setComment] = useState('');
 	const [rows, setRows] = useState<EditableRow[]>([]);
@@ -104,6 +106,7 @@ export default function WarehouseAccountEditPage() {
 		setExchangeRate(String(data.exchange_rate));
 		setPaidDollar(String(data.sum_dollar));
 		setDiscountAmount(String(data.discount_amount));
+		setDiscountSom(String(Number(data.discount_som) || 0));
 		setCarNumber(data.car_number ?? '');
 		setComment(data.comment ?? '');
 		setRows(
@@ -131,6 +134,7 @@ export default function WarehouseAccountEditPage() {
 	const handleSubmit = async (e: FormEvent) => {
 		e.preventDefault();
 		setFormError('');
+		setServerErrors({});
 		if (!data) return;
 
 		if (!date) {
@@ -181,12 +185,14 @@ export default function WarehouseAccountEditPage() {
 					sum_dollar: paidDollar || '0',
 					sum_som: String(data.sum_som ?? 0),
 					discount_amount: discountAmount || '0',
+					discount_som: discountSom || '0',
 					items,
 				},
 			});
 			notify({ title: 'Tovar yangilandi' });
 			goBack();
 		} catch (err) {
+			setServerErrors(getDiscountErrors(err));
 			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
 		}
 	};
@@ -249,6 +255,7 @@ export default function WarehouseAccountEditPage() {
 								Dollar kursi <span className='text-ca-red'>*</span>
 							</label>
 							<PriceInput value={exchangeRate} onChange={setExchangeRate} />
+							{serverErrors.exchange_rate && <p className='mt-1 text-xs text-ca-red'>{serverErrors.exchange_rate}</p>}
 						</div>
 					</div>
 
@@ -334,7 +341,7 @@ export default function WarehouseAccountEditPage() {
 						<span className='text-sm font-bold text-ca-heading'>{formatNumber(productsTotal, 2)} $</span>
 					</div>
 
-					<div className='mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4'>
+					<div className='mt-3 grid grid-cols-1 gap-3 sm:grid-cols-5'>
 						<div>
 							<label className='mb-1 block text-xs font-semibold text-ca-red'>
 								O'zgargan mahsulotlar bo'yicha izoh kiriting <span className='text-ca-red'>*</span>
@@ -352,6 +359,12 @@ export default function WarehouseAccountEditPage() {
 						<div>
 							<label className='mb-1 block text-xs font-semibold text-ca-orange'>Jami chegirma ($)</label>
 							<PriceInput value={discountAmount} onChange={setDiscountAmount} />
+							{serverErrors.discount_amount && <p className='mt-1 text-xs text-ca-red'>{serverErrors.discount_amount}</p>}
+						</div>
+						<div>
+							<label className='mb-1 block text-xs font-semibold text-ca-orange'>Chegirma (so'm)</label>
+							<PriceInput value={discountSom} onChange={setDiscountSom} />
+							{serverErrors.discount_som && <p className='mt-1 text-xs text-ca-red'>{serverErrors.discount_som}</p>}
 						</div>
 					</div>
 

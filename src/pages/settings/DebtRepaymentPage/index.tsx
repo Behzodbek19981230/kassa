@@ -1,3 +1,4 @@
+import DiscountValue from '@/components/DiscountValue';
 import { createColumnHelper, type PaginationState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -78,6 +79,7 @@ function toDebtRepayment(item: DebtRepaymentGroupedItem): DebtRepayment {
 		total_debt: item.total_debt,
 		exchange_rate: item.exchange_rate,
 		discount_amount: item.discount_amount,
+		discount_som: item.discount_som,
 		all_summ_dollar: item.all_summ_dollar,
 		total_debt_old: item.total_debt_old,
 		is_delete: 0,
@@ -205,9 +207,9 @@ export default function DebtRepaymentPage() {
 			cell: (info) => formatNumber(info.getValue(), 2),
 		}),
 		columnHelper.accessor('discount_amount', {
-			header: 'Chegirma ($)',
+			header: 'Chegirma',
 			size: 120,
-			cell: (info) => formatNumber(info.getValue(), 2),
+			cell: (info) => <DiscountValue item={info.row.original} />,
 		}),
 		columnHelper.display({
 			id: 'zdacha',

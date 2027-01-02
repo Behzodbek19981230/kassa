@@ -94,6 +94,7 @@ export interface ConfirmSalePayload {
 	date: string;
 	exchange_rate: string | number;
 	discount_amount: string | number;
+	discount_som?: string | number;
 	all_summ_dollar: string | number;
 	sum_dollar: string | number;
 	sum_som: string | number;

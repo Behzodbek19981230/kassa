@@ -19,7 +19,7 @@ import { skladTypeService } from '@/services/sklad-type/sklad-type.service';
 import { useSkladProductByPairQuery, useSkladProductListQuery } from '@/services/sklad-product/sklad-product.queries';
 import type { SkladProduct } from '@/services/sklad-product/sklad-product.types';
 import { useWarehouseListQuery } from '@/services/warehouse/warehouse.queries';
-import { formatNumber } from '@/lib/number';
+import { formatNumber, sameSize } from '@/lib/number';
 import { generateId } from '@/lib/utils';
 
 export interface WarehouseRowValue {
@@ -27,7 +27,8 @@ export interface WarehouseRowValue {
 	brand: string;
 	product_category: string;
 	brandSize: string;
-	size: number | null;
+	/** As typed in the size list, which is free text: never turned into a number. */
+	size: string | null;
 	type: number | null;
 	type_sklad: string;
 	price: string;
@@ -148,7 +149,7 @@ export default function WarehouseProductRow({
 		isVariantComplete,
 	);
 	const catalogMatch = isVariantComplete
-		? cardData?.results.find((w) => Number(w.size) === value.size)
+		? cardData?.results.find((w) => value.size !== null && sameSize(w.size, value.size))
 		: undefined;
 	const { data: stockData } = useSkladProductByPairQuery(
 		isVariantComplete && !multiSklad ? catalogMatch?.id : undefined,
@@ -220,7 +221,7 @@ export default function WarehouseProductRow({
 
 	useEffect(() => {
 		if (!value.brandSize && value.size !== null && value.type !== null && brandSizes.length > 0) {
-			const match = brandSizes.find((bs) => Number(bs.size) === value.size && bs.type === value.type);
+			const match = brandSizes.find((bs) => sameSize(bs.size, value.size!) && bs.type === value.type);
 			if (match) onChange({ ...value, brandSize: String(match.id) });
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,7 +241,7 @@ export default function WarehouseProductRow({
 
 	const handleBrandSizeChange = (brandSize: string) => {
 		const bs = brandSizes.find((item) => item.id === Number(brandSize));
-		onChange({ ...value, brandSize, size: bs ? Number(bs.size) : null, type: bs ? bs.type : null });
+		onChange({ ...value, brandSize, size: bs ? bs.size : null, type: bs ? bs.type : null });
 	};
 
 	const loadSkladTypeOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {

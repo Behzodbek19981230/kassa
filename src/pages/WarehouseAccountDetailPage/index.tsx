@@ -1,3 +1,4 @@
+import { discountRows } from '@/lib/discount';
 import { Fragment, useState } from 'react';
 import { FaArrowLeft, FaDownload, FaExclamationTriangle } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -97,10 +98,12 @@ export default function WarehouseAccountDetailPage() {
 						<span className='font-semibold text-ca-orange'>To'langan summa ($):</span>
 						<span className='font-bold text-ca-orange'>{formatNumber(report.sum_dollar, 2)} $</span>
 					</div>
-					<div className='flex items-center justify-between py-2.5'>
-						<span className='font-semibold text-ca-orange'>Chegirma ($):</span>
-						<span className='font-bold text-ca-orange'>{formatNumber(report.discount_amount, 2)} $</span>
-					</div>
+					{discountRows(report).map(([label, text]) => (
+						<div key={label} className='flex items-center justify-between py-2.5'>
+							<span className='font-semibold text-ca-orange'>{label}:</span>
+							<span className='font-bold text-ca-orange'>{text}</span>
+						</div>
+					))}
 					<div className='flex items-center justify-between py-2.5'>
 						<span className='font-semibold text-ca-red'>Qolgan umumiy qarzim ($):</span>
 						<span className='font-bold text-ca-red'>{formatNumber(report.my_total_debt, 2)} $</span>

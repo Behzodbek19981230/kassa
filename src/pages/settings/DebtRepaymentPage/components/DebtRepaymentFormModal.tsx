@@ -23,8 +23,9 @@ import {
 	useUpdateDebtRepaymentMutation,
 } from '@/services/debt-repayment/debt-repayment.queries';
 import type { DebtRepayment, DebtRepaymentPayload } from '@/services/debt-repayment/debt-repayment.types';
-import { getApiErrorMessage } from '@/lib/errors';
-import { formatNumber, roundMoney } from '@/lib/number';
+import { type DiscountErrors, getApiErrorMessage, getDiscountErrors } from '@/lib/errors';
+import { formatNumber } from '@/lib/number';
+import { paymentTotalDollar } from '@/lib/discount';
 import PaymentCardSelect from '@/components/PaymentCardSelect';
 import { needsPaymentCard } from '@/services/payment-card/payment-card.options';
 
@@ -33,6 +34,7 @@ const debtRepaymentFormSchema = z
 	date: z.string().min(1, 'Sana kiritilishi shart'),
 	text: z.string().optional(),
 	discount_amount: z.string().optional(),
+	discount_som: z.string().optional(),
 	sum_som: z.string().trim().min(1, "Summa so'm kiritilishi shart"),
 	summ_dollar: z.string().trim().min(1, "Summa ($) kiritilishi shart"),
 	summ_cart: z.string().trim().min(1, "Summa karta kiritilishi shart"),
@@ -63,6 +65,7 @@ function toFormValues(item: DebtRepayment): DebtRepaymentFormValues {
 		date: item.date,
 		text: item.text ?? '',
 		discount_amount: String(item.discount_amount),
+		discount_som: String(Number(item.discount_som) || 0),
 		sum_som: amountOrEmpty(item.sum_som),
 		summ_dollar: amountOrEmpty(item.summ_dollar),
 		summ_cart: amountOrEmpty(item.summ_cart),
@@ -77,6 +80,7 @@ function toFormValues(item: DebtRepayment): DebtRepaymentFormValues {
 export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepaymentFormModalProps) {
 	const { notify } = useNotification();
 	const [formError, setFormError] = useState('');
+	const [serverErrors, setServerErrors] = useState<DiscountErrors>({});
 	const { companyId, exchangeRate: companyExchangeRate, isSuperAdmin } = useCurrentCompany();
 
 	const repaymentQuery = useDebtRepaymentQuery(item.id);
@@ -107,15 +111,22 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 	const summCart = watch('summ_cart');
 	const sumTransfers = watch('sum_transfers');
 	const discountAmount = watch('discount_amount');
+	const discountSom = watch('discount_som');
 	const zdachaSum = watch('zdacha_sum');
 	const zdachaDollar = watch('zdacha_dollar');
 	const paidByCard = needsPaymentCard(summCart);
 
 	const somTotal = (Number(sumSom) || 0) + (Number(summCart) || 0) + (Number(sumTransfers) || 0);
 	// Change handed back to the client was not kept as payment, so it is taken off the total (same as the sale modal).
-	const changeDollar = (Number(zdachaDollar) || 0) + (rate > 0 ? (Number(zdachaSum) || 0) / rate : 0);
-	const allSummDollar =
-		(rate > 0 ? somTotal / rate : 0) + (Number(summDollar) || 0) + (Number(discountAmount) || 0) - changeDollar;
+	const allSummDollar = paymentTotalDollar({
+		rate,
+		dollar: summDollar,
+		som: somTotal,
+		changeDollar: zdachaDollar,
+		changeSom: zdachaSum,
+		discountDollar: discountAmount,
+		discountSom,
+	});
 	// The client's debt just before this payment: their current debt already has the payment taken off.
 	const oldDebt = Number(currentItem.total_debt_old) || 0;
 	const remainingDebt = oldDebt - allSummDollar;
@@ -124,6 +135,7 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 
 	const onSubmit = handleSubmit(async (values) => {
 		setFormError('');
+		setServerErrors({});
 		const company = item.company ?? companyId;
 		if (!company) {
 			setFormError('Tashkilot topilmadi');
@@ -139,6 +151,7 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 			text: values.text?.trim() ?? '',
 			exchange_rate: rate,
 			discount_amount: Number(values.discount_amount) || 0,
+			discount_som: Number(values.discount_som) || 0,
 			sum_som: Number(values.sum_som) || 0,
 			summ_dollar: Number(values.summ_dollar) || 0,
 			summ_cart: Number(values.summ_cart) || 0,
@@ -146,8 +159,8 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 			payment_card: needsPaymentCard(values.summ_cart) ? Number(values.payment_card) : null,
 			zdacha_sum: Number(values.zdacha_sum) || 0,
 			zdacha_dollar: Number(values.zdacha_dollar) || 0,
-			all_summ_dollar: roundMoney(allSummDollar),
-			summa: roundMoney(allSummDollar),
+			all_summ_dollar: allSummDollar,
+			summa: allSummDollar,
 			total_debt: totalDebt,
 			total_debt_old: oldDebt,
 			is_delete: 0,
@@ -159,6 +172,7 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 			notify({ title: "To'lov yangilandi" });
 			setOpen(false);
 		} catch (err) {
+			setServerErrors(getDiscountErrors(err));
 			setFormError(getApiErrorMessage(err, 'Saqlashda xatolik yuz berdi'));
 		}
 	});
@@ -193,7 +207,7 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 							</div>
 						</div>
 
-						<div className='mb-3 grid grid-cols-3 gap-3'>
+						<div className='mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4'>
 							<FormField label='Sana' error={errors.date?.message} required horizontal={false} className='mb-0'>
 								<Controller
 									name='date'
@@ -204,12 +218,19 @@ export default function DebtRepaymentFormModal({ open, setOpen, item }: DebtRepa
 									)}
 								/>
 							</FormField>
-							<FormField label='Jami summa ($)' horizontal={false} className='mb-0'>
+							<FormField label='Jami summa ($)' error={serverErrors.all_summ_dollar ?? serverErrors.exchange_rate} horizontal={false} className='mb-0'>
 								<PriceInput value={allSummDollar.toFixed(2)} disabled />
 							</FormField>
-							<FormField label='Chegirma ($)' horizontal={false} className='mb-0'>
+							<FormField label='Chegirma ($)' error={serverErrors.discount_amount} horizontal={false} className='mb-0'>
 								<Controller
 									name='discount_amount'
+									control={control}
+									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
+								/>
+							</FormField>
+							<FormField label="Chegirma (so'm)" error={serverErrors.discount_som} horizontal={false} className='mb-0'>
+								<Controller
+									name='discount_som'
 									control={control}
 									render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
 								/>

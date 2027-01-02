@@ -42,6 +42,7 @@ export interface SkladItem {
 	sum_dollar: string;
 	sum_som: string;
 	discount_amount: string;
+	discount_som?: string;
 	import_product_status: boolean;
 	comment: string;
 	given_sum_dollar: string;
@@ -71,6 +72,7 @@ export interface SkladUpdatePayload {
 	sum_dollar: number;
 	sum_som: number;
 	discount_amount: number;
+	discount_som?: number;
 	given_sum_dollar: number;
 	car_number?: string;
 	comment?: string;
@@ -97,6 +99,7 @@ export interface SkladViewReport {
 	sum_dollar: number;
 	sum_som: number;
 	discount_amount: number;
+	discount_som?: number;
 	my_total_debt: number;
 	old_my_total_debt: number;
 }
@@ -189,5 +192,6 @@ export interface SkladEditPayload {
 	sum_dollar: string;
 	sum_som: string;
 	discount_amount: string;
+	discount_som?: string;
 	items: SkladEditItemPayload[];
 }

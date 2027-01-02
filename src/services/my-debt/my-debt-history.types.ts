@@ -12,6 +12,7 @@ export interface MyDebtHistoryItem {
 	cr_date: string;
 	total_debt: string;
 	discount_amount: string;
+	discount_som?: string;
 	exchange_rate: string;
 	all_summ_dollar: string;
 	created_by: number;
@@ -47,6 +48,7 @@ export interface MyDebtHistoryGroupedItem {
 	date_label: string;
 	total_debt: string;
 	discount_amount: string;
+	discount_som?: string;
 	remaining_debt: string;
 	all_summ_dollar: string;
 	consignor: MyDebtHistoryGroupedConsignor;
@@ -114,6 +116,7 @@ export interface MyDebtHistoryUpdatePayload {
 	cr_date?: string;
 	total_debt?: string | number;
 	discount_amount?: string | number;
+	discount_som?: string | number;
 	exchange_rate?: string | number;
 	all_summ_dollar?: string | number;
 }

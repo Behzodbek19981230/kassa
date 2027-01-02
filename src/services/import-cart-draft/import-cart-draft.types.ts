@@ -65,6 +65,7 @@ export interface ConfirmImportPayload {
 	sum_dollar: string | number;
 	sum_som: string | number;
 	discount_amount: string | number;
+	discount_som?: string | number;
 	car_number?: string;
 	comment?: string;
 }

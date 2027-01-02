@@ -1,3 +1,4 @@
+import DiscountValue from '@/components/DiscountValue';
 import { createColumnHelper, type ColumnFiltersState, type PaginationState } from '@tanstack/react-table';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FaCheck, FaClipboardCheck, FaEdit, FaExchangeAlt, FaExclamationTriangle, FaExpand, FaPaperPlane, FaPrint, FaTimesCircle, FaTrash, FaUserPlus } from 'react-icons/fa';
@@ -246,10 +247,11 @@ export default function OrderAccountHistoryTable({
          cell: (info) => money(info.getValue(), (v) => `${formatNumber(v, 2)} $`),
       }),
       columnHelper.accessor('discount_amount', {
-         header: 'Chegirma ($)',
+         header: 'Chegirma',
          size: 120,
          enableColumnFilter: false,
-         cell: (info) => money(info.getValue(), (v) => `${formatNumber(v, 2)} $`),
+         // null: hidden from this user (money() shows that); 0: no discount.
+         cell: (info) => money(info.getValue(), () => <DiscountValue item={info.row.original} />),
       }),
       columnHelper.display({
          id: 'zdacha',

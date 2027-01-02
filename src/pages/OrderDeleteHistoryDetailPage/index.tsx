@@ -1,3 +1,4 @@
+import { discountRows } from '@/lib/discount';
 import { isAxiosError } from 'axios';
 import { type ReactNode, useEffect } from 'react';
 import { FaArrowLeft, FaExclamationTriangle } from 'react-icons/fa';
@@ -126,7 +127,11 @@ export default function OrderDeleteHistoryDetailPage() {
 						<div className='border-t border-ca-border p-4 md:border-t-0'>
 							<InfoRow label="To'lanadigan summa ($)">{formatMoney(order?.all_product_sum)}</InfoRow>
 							<InfoRow label="To'langan summa ($)">{formatMoney(order?.all_summ_dollar)}</InfoRow>
-							<InfoRow label='Chegirma ($)'>{formatMoney(order?.discount_amount)}</InfoRow>
+							{discountRows(order ?? {}).map(([label, text]) => (
+								<InfoRow key={label} label={label}>
+									{text}
+								</InfoRow>
+							))}
 							<InfoRow label='Eski qarz ($)'>{formatMoney(order?.total_debt_old)}</InfoRow>
 							<InfoRow label='Bugungi qarz ($)'>{formatMoney(order?.total_debt_today)}</InfoRow>
 							<InfoRow label='Yakuniy qarz ($)'>

@@ -6,7 +6,7 @@ export interface TransferCartSide {
 	typeSkladName: string;
 	brandName: string;
 	categoryName: string;
-	size: number;
+	size: number | string;
 	typeName: string;
 	quantity: number;
 }

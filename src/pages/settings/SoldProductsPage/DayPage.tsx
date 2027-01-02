@@ -1,3 +1,4 @@
+import { discountRows } from '@/lib/discount';
 import { useMemo, useState } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -167,7 +168,7 @@ function OrderCard({
 		{ label: 'Dollar kursi', value: formatNumber(order.exchange_rate) },
 		{ label: "Jami to'lanadigan", value: `${money(order.all_product_sum)} $` },
 		{ label: "To'langan summa", value: `${money(order.all_summ_dollar)} $` },
-		{ label: 'Chegirma', value: `${money(order.discount_amount)} $` },
+		...discountRows(order).map(([label, value]) => ({ label, value })),
 		{ label: 'Qolgan qarz', value: `${money(order.total_debt)} $`, className: 'text-ca-red' },
 	];
 	const right: { label: string; value: string }[] = [

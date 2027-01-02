@@ -7,8 +7,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Button, Checkbox, DatePicker, FormField, Input, PriceInput, Textarea, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
-import { getApiErrorMessage, getBelowWorkerPriceError } from '@/lib/errors';
-import { formatNumber, roundMoney } from '@/lib/number';
+import { type DiscountErrors, getApiErrorMessage, getBelowWorkerPriceError, getDiscountErrors } from '@/lib/errors';
+import { formatNumber } from '@/lib/number';
+import { paymentTotalDollar } from '@/lib/discount';
 import { usePermissions } from '@/lib/permissions';
 import { generateId } from '@/lib/utils';
 import { skladProductService } from '@/services/sklad-product/sklad-product.service';
@@ -32,6 +33,7 @@ const editOrderFormSchema = z
    date: z.string().min(1, 'Sana kiritilishi shart'),
    exchange_rate: z.string().min(1, 'Dollar kursini kiriting'),
    discount_amount: z.string().optional(),
+   discount_som: z.string().optional(),
    zdacha_dollar: z.string().optional(),
    zdacha_sum: z.string().optional(),
    sum_dollar: z.string().min(1, 'Qiymat kiritilishi shart'),
@@ -93,6 +95,7 @@ export default function OrderAccountHistoryEditPage() {
    const { canWrite } = useCurrentCompany();
    const { canEditRecord, isSuperAdmin, canSellBelowWorkerPrice } = usePermissions();
    const [formError, setFormError] = useState('');
+   const [serverErrors, setServerErrors] = useState<DiscountErrors>({});
 
    useEffect(() => {
       if (!canWrite) navigate('/customer-order-history', { replace: true });
@@ -189,6 +192,7 @@ export default function OrderAccountHistoryEditPage() {
             date: item.date,
             exchange_rate: item.exchange_rate,
             discount_amount: String(Number(item.discount_amount) || 0),
+            discount_som: String(Number(item.discount_som) || 0),
             zdacha_dollar: String(Number(item.zdacha_dollar) || 0),
             zdacha_sum: String(Number(item.zdacha_sum) || 0),
             sum_dollar: plainNumber(item.sum_dollar),
@@ -210,11 +214,16 @@ export default function OrderAccountHistoryEditPage() {
    const rate = Number(watch('exchange_rate')) || 0;
    const somTotal =
       (Number(watch('sum_som')) || 0) + (Number(watch('sum_cart')) || 0) + (Number(watch('sum_transfers')) || 0);
-   const paidDollar = (Number(watch('sum_dollar')) || 0) + (rate > 0 ? somTotal / rate : 0);
    // Change handed back to the client was not kept as payment, so it is taken off the covered total.
-   const changeDollar =
-      (Number(watch('zdacha_dollar')) || 0) + (rate > 0 ? (Number(watch('zdacha_sum')) || 0) / rate : 0);
-   const coveredDollar = paidDollar + (Number(watch('discount_amount')) || 0) - changeDollar;
+   const coveredDollar = paymentTotalDollar({
+      rate,
+      dollar: watch('sum_dollar'),
+      som: somTotal,
+      changeDollar: watch('zdacha_dollar'),
+      changeSom: watch('zdacha_sum'),
+      discountDollar: watch('discount_amount'),
+      discountSom: watch('discount_som'),
+   });
    const remaining = rowsTotal - coveredDollar;
 
    const updateSaleMutation = useUpdateSaleOrderAccountHistoryMutation();
@@ -223,6 +232,7 @@ export default function OrderAccountHistoryEditPage() {
    const onSubmit = handleSubmit(async (values) => {
       if (!item) return;
       setFormError('');
+      setServerErrors({});
 
       const rowErrs: Record<number, string> = {};
       rows.forEach((row, i) => {
@@ -258,9 +268,10 @@ export default function OrderAccountHistoryEditPage() {
                date: values.date,
                exchange_rate: values.exchange_rate,
                discount_amount: values.discount_amount || '0',
+               discount_som: values.discount_som || '0',
                zdacha_dollar: values.zdacha_dollar || '0',
                zdacha_sum: values.zdacha_sum || '0',
-               all_summ_dollar: String(roundMoney(coveredDollar)),
+               all_summ_dollar: String(coveredDollar),
                sum_dollar: values.sum_dollar || '0',
                sum_som: values.sum_som || '0',
                sum_cart: values.sum_cart || '0',
@@ -290,6 +301,7 @@ export default function OrderAccountHistoryEditPage() {
             setFormError(belowPrice.message);
             return;
          }
+         setServerErrors(getDiscountErrors(err));
          const rowErrs = extractRowErrors(err);
          if (Object.keys(rowErrs).length) {
             setRowErrors(rowErrs);
@@ -402,13 +414,20 @@ export default function OrderAccountHistoryEditPage() {
             </div>
 
             <div className='mb-5 rounded-[3px] bg-ca-silver-light p-5 shadow-sm'>
-               <div className='mb-4 grid grid-cols-1 gap-3 sm:grid-cols-6'>
-                  <FormField label='Jami summa dollarda ($)' horizontal={false} className='mb-0'>
+               <div className='mb-4 grid grid-cols-1 gap-3 sm:grid-cols-4 xl:grid-cols-7'>
+                  <FormField label='Jami summa dollarda ($)' error={serverErrors.all_summ_dollar ?? serverErrors.exchange_rate} horizontal={false} className='mb-0'>
                      <PriceInput value={plainNumber(coveredDollar.toFixed(2))} disabled />
                   </FormField>
-                  <FormField label='Jami chegirma ($)' horizontal={false} className='mb-0'>
+                  <FormField label='Jami chegirma ($)' error={serverErrors.discount_amount} horizontal={false} className='mb-0'>
                      <Controller
                         name='discount_amount'
+                        control={control}
+                        render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
+                     />
+                  </FormField>
+                  <FormField label="Chegirma (so'm)" error={serverErrors.discount_som} horizontal={false} className='mb-0'>
+                     <Controller
+                        name='discount_som'
                         control={control}
                         render={({ field }) => <PriceInput value={field.value} onChange={field.onChange} />}
                      />
