@@ -26,6 +26,7 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	Switch,
 	Textarea,
 	useNotification,
 } from '@/components/ui';
@@ -56,10 +57,13 @@ import {
 } from '@/services/user/user.types';
 
 import { getApiErrorMessage } from '@/lib/errors';
-import { usePermissions } from '@/lib/permissions';
+import { ROLE, usePermissions } from '@/lib/permissions';
 import { useCurrentCompany } from '@/lib/company';
 import { formatNumber } from '@/lib/number';
 import { cn } from '@/lib/utils';
+
+/** Roles that may be allowed to sell below the worker price. */
+const SELL_BELOW_ROLE_KEYS: string[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER, ROLE.SKLAD_MANAGER];
 
 const PASSPORT_SERIA_REGEX = /^[A-Z]{2}$/;
 const PASSPORT_NUMBER_REGEX = /^\d{7}$/;
@@ -104,6 +108,7 @@ function buildUserFormSchema(mode: 'create' | 'edit', isEmployee: boolean) {
 			oylik_som: z.string(),
 			password: isEmployee ? z.string() : mode === 'create' ? password : z.union([password, z.literal('')]),
 			is_login_blocked: z.boolean(),
+			can_sell_below_worker_price: z.boolean(),
 		})
 		// The passport is optional, but its series and number only go together.
 		.superRefine((values, ctx) => {
@@ -141,6 +146,7 @@ function userToFormValues(user: User): UserFormValues {
 		oylik_som: user.oylik_som != null ? String(Number(user.oylik_som) || 0) : '',
 		password: '',
 		is_login_blocked: Boolean(user.is_login_blocked),
+		can_sell_below_worker_price: Boolean(user.can_sell_below_worker_price),
 	};
 }
 
@@ -160,7 +166,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 		mode === 'edit' && item ? (isSystemUser(item) ? null : (item.role_key as EmployeeRoleKey)) : (employeeRole ?? null);
 	const isEmployee = employeeKind != null;
 	const { exchangeRate } = useCurrentCompany();
-	const { currentUserId } = usePermissions();
+	const { currentUserId, isSuperAdmin } = usePermissions();
 	// Blocking is set on an existing user, never on yourself (you'd lock yourself out).
 	const showBlockField = mode === 'edit' && item != null && item.id !== currentUserId;
 	// Today's $ → so'm rate; 0 when not set, and then the two salary fields are filled independently.
@@ -169,6 +175,10 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 	const [avatarFile, setAvatarFile] = useState<File | null>(null);
 	const [avatarPreview, setAvatarPreview] = useState<string | null>(item?.avatar ?? null);
 	const [roleLabel, setRoleLabel] = useState(item?.roles?.name ?? '');
+	const [roleKey, setRoleKey] = useState(item?.roles?.key ?? item?.role_key ?? '');
+	// Role id → key of the roles offered so far.
+	const roleKeys = useRef(new Map<string, string>());
+	const showSellBelowField = !isEmployee && isSuperAdmin && SELL_BELOW_ROLE_KEYS.includes(roleKey);
 	const avatarInputRef = useRef<HTMLInputElement>(null);
 
 	const userQuery = useUserQuery(mode === 'edit' ? item?.id : undefined);
@@ -212,6 +222,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 						oylik_som: '',
 						password: '',
 						is_login_blocked: false,
+						can_sell_below_worker_price: false,
 					},
 	});
 
@@ -220,6 +231,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 			reset(userToFormValues(userQuery.data));
 			setAvatarPreview(userQuery.data.avatar ?? null);
 			setRoleLabel(userQuery.data.roles?.name ?? '');
+			setRoleKey(userQuery.data.roles?.key ?? userQuery.data.role_key ?? '');
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [userQuery.data]);
@@ -282,6 +294,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 
 	const loadRoleOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
 		const result = await roleService.list({ search: search || undefined, page, limit: 20 });
+		for (const r of result.results) roleKeys.current.set(String(r.id), r.key);
 		return {
 			options: result.results.map((r) => ({ value: String(r.id), label: r.name })),
 			hasMore: result.pagination.currentPage < result.pagination.lastPage,
@@ -309,6 +322,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 	const handleRoleChange = (value: string, option: ComboboxOption | null) => {
 		setValue('role', value, { shouldValidate: true });
 		setRoleLabel(option?.label ?? '');
+		setRoleKey(roleKeys.current.get(value) ?? '');
 	};
 
 	/**
@@ -378,6 +392,7 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 			...passportPayload(values),
 		};
 		if (values.password) payload.password = values.password;
+		if (showSellBelowField) payload.can_sell_below_worker_price = values.can_sell_below_worker_price;
 		// Move the user off any other company picked earlier in the header: with a single company
 		// the header has no switcher, so they could not get back by themselves.
 		if (mode === 'edit') payload.current_company = tradeCompany;
@@ -836,6 +851,24 @@ export default function UserFormModal({ open, setOpen, mode, item, employeeRole 
 						>
 							<Textarea rows={2} {...register('address')} />
 						</FormField>
+						{showSellBelowField && (
+							<div className='mb-3 flex items-center gap-2'>
+								<Controller
+									name='can_sell_below_worker_price'
+									control={control}
+									render={({ field }) => (
+										<Switch
+											id='user-sell-below-worker-price'
+											checked={field.value}
+											onCheckedChange={field.onChange}
+										/>
+									)}
+								/>
+								<label htmlFor='user-sell-below-worker-price' className='cursor-pointer text-xs text-ca-heading'>
+									Ishchi narxidan past sotishi mumkin
+								</label>
+							</div>
+						)}
 						{showBlockField && (
 							<div className='mb-3'>
 								<Controller

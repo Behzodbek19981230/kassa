@@ -26,7 +26,7 @@ const SIZES = ['width', 'length', 'height', 'weight_kg'] as const;
 const codeKey = (code: string) => code.trim().toLowerCase();
 
 const sizeText = (size: Pick<PackingRow, (typeof SIZES)[number]>) =>
-	`${[size.width, size.length, size.height].map(Number).join(' × ')} sm, ${Number(size.weight_kg)} kg`;
+	`${[size.width, size.length, size.height].map(Number).join(' × ')} m, ${Number(size.weight_kg)} kg`;
 
 /** "Exceldan yuklash": fills the cargo's rows from the factory's packing list; codes we don't have yet can be added. */
 export default function ExcelImport({ consignor, products, onImported }: ExcelImportProps) {

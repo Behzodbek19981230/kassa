@@ -24,7 +24,7 @@ export interface PackingRow {
 	pack: string;
 	/** Yuan per piece. */
 	piece: string;
-	/** Centimetres. */
+	/** Metres, as the sheet has them. */
 	width: string;
 	length: string;
 	height: string;
@@ -65,10 +65,9 @@ export function parsePackingList(rows: string[][]): PackingList {
 			quantity: rounded(cell('quantity'), 0),
 			pack: rounded(cell('pack'), 0),
 			piece: rounded(cell('piece'), 6),
-			// The sheet is in metres.
-			width: rounded(String(Number(cell('width')) * 100), 2),
-			length: rounded(String(Number(cell('length')) * 100), 2),
-			height: rounded(String(Number(cell('height')) * 100), 2),
+			width: rounded(cell('width'), 4),
+			length: rounded(cell('length'), 4),
+			height: rounded(cell('height'), 4),
 			weight_kg: rounded(cell('weight'), 3),
 		};
 		if (columns.total >= 0) {

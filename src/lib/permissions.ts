@@ -53,6 +53,8 @@ export function usePermissions() {
 	const isStaff = userInfo?.is_staff === true;
 	// Kassa users (`is_kassa`): the "Kassa" menu and its action buttons.
 	const isKassaUser = userInfo?.is_kassa === true;
+	// A per-user flag, not a role rule: even a Super Admin needs it. The server checks it too.
+	const canSellBelowWorkerPrice = userInfo?.can_sell_below_worker_price === true;
 
 	// import ('Import qilish'): Super Admin + Sklad Manager + Manager + Admin
 	const canImport = isSuperAdmin || isSkladManager || isManager || isAdmin;
@@ -266,6 +268,7 @@ export function usePermissions() {
 		currentUserId,
 		isSuperAdmin,
 		isManager,
+		canSellBelowWorkerPrice,
 		canConfirmClients,
 		canSendTelegramBroadcast,
 		canViewWarehouseProducts,

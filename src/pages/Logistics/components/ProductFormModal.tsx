@@ -29,11 +29,14 @@ interface ProductFormModalProps {
 }
 
 const SIZE_FIELDS = [
-	['width', 'Eni, sm'],
-	['length', "Bo'yi, sm"],
-	['height', 'Balandligi, sm'],
+	['width', 'Eni, m'],
+	['length', "Bo'yi, m"],
+	['height', 'Balandligi, m'],
 	['weight_kg', '1 tasi, kg'],
 ] as const;
+
+/** The backend refuses a longer side: it was typed in centimetres. */
+const MAX_SIDE_M = 5;
 
 const plain = (value?: string) => (value ? String(Number(value)) : '');
 
@@ -66,6 +69,9 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 		if (!(Number(values.type_count) >= 1)) return setFormError('1 karobkada nechta ekanini kiriting (kamida 1)');
 		if (SIZE_FIELDS.some(([key]) => !(Number(values[key]) > 0))) {
 			return setFormError("Eni, bo'yi, balandligi va kg 0 dan katta bo'lishi kerak");
+		}
+		if ([values.width, values.length, values.height].some((side) => Number(side) > MAX_SIDE_M)) {
+			return setFormError(`O'lcham metrda yoziladi (masalan 0.595), ${MAX_SIDE_M} m dan oshmasin`);
 		}
 		setFormError('');
 		try {
@@ -136,7 +142,7 @@ export default function ProductFormModal({ product, consignor, onSaved, onClose 
 								<FormField key={key} label={label} required htmlFor={`product-${key}`} horizontal={false} className='mb-0'>
 									<PriceInput
 										id={`product-${key}`}
-										decimals={key === 'weight_kg' ? 3 : 2}
+										decimals={key === 'weight_kg' ? 3 : 4}
 										value={values[key]}
 										onChange={(value) => set({ [key]: value })}
 									/>

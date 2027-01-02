@@ -79,9 +79,9 @@ export const formatDollar = (value: string | number | null | undefined) =>
 export const formatCount = (value: string | number | null | undefined) =>
 	value === null || value === undefined ? '' : formatNumber(Number(value));
 
-/** Cubic metres of `quantity` pieces with sizes in centimetres. */
+/** Cubic metres of `quantity` pieces with sizes in metres. */
 export function volumeM3(size: { width: string; length: string; height: string }, quantity: number) {
-	return (Number(size.width) * Number(size.length) * Number(size.height) * quantity) / 1_000_000;
+	return Number(size.width) * Number(size.length) * Number(size.height) * quantity;
 }
 
 export function formatSize(size: { width: string; length: string; height: string }) {

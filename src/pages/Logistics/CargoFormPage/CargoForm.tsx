@@ -436,7 +436,7 @@ export default function CargoForm({ cargo }: { cargo?: CargoDetail }) {
 							<TableRow>
 								<Th>#</Th>
 								<Th>Logistika tovari</Th>
-								<Th>Eni × bo'yi × bal., sm</Th>
+								<Th>Eni × bo'yi × bal., m</Th>
 								<Th num>Karobka soni</Th>
 								<Th num>1 kar., dona</Th>
 								<Th num>1 dona, ¥</Th>

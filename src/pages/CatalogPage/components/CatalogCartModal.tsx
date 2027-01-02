@@ -35,6 +35,8 @@ interface CatalogCartModalProps {
 	isLoading: boolean;
 	totalCount: number;
 	totalSum: number;
+	/** Lines the last sale attempt refused as below the worker price. */
+	belowPriceIds: number[];
 	onConfirm: () => void;
 }
 
@@ -47,6 +49,7 @@ export default function CatalogCartModal({
 	isLoading,
 	totalCount,
 	totalSum,
+	belowPriceIds,
 	onConfirm,
 }: CatalogCartModalProps) {
 	const { notify } = useNotification();
@@ -110,7 +113,10 @@ export default function CatalogCartModal({
 								</TableHeader>
 								<TableBody>
 									{items.map((item, index) => (
-										<TableRow key={item.id}>
+										<TableRow
+											key={item.id}
+											className={belowPriceIds.includes(item.id) ? 'bg-ca-danger-bg text-ca-red' : undefined}
+										>
 											<TableCell>{index + 1}</TableCell>
 											<TableCell>{cartItemSkladName(item) ?? '-'}</TableCell>
 											<TableCell>{item.warehouse_detail?.brand_name ?? '-'}</TableCell>

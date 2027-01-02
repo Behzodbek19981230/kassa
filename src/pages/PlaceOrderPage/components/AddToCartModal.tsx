@@ -113,7 +113,7 @@ interface AddToCartFormProps {
 
 function AddToCartForm({ variant, clientId, hasHeader, onClose, onJoyOpenChange }: AddToCartFormProps) {
 	const { notify } = useNotification();
-	const { isSuperAdmin } = usePermissions();
+	const { canSellBelowWorkerPrice } = usePermissions();
 	const [formError, setFormError] = useState('');
 
 	// Today's rate set for the company, the same one the header shows.
@@ -174,9 +174,9 @@ function AddToCartForm({ variant, clientId, hasHeader, onClose, onJoyOpenChange 
 						});
 						return;
 					}
-					// Only the super admin may sell below the worker price.
+					// The limit is the chosen sklad's worker price; only a user with the permission may go below it.
 					const minDollar = workerPriceByLocation.get(values.joy) ?? 0;
-					if (isSuperAdmin || minDollar <= 0) return;
+					if (canSellBelowWorkerPrice || minDollar <= 0) return;
 					if (Number(values.priceDollar) < minDollar) {
 						ctx.addIssue({
 							code: z.ZodIssueCode.custom,
@@ -195,7 +195,7 @@ function AddToCartForm({ variant, clientId, hasHeader, onClose, onJoyOpenChange 
 						});
 					}
 				}),
-		[stockByLocation, workerPriceByLocation, isSuperAdmin, rate],
+		[stockByLocation, workerPriceByLocation, canSellBelowWorkerPrice, rate],
 	);
 
 	type AddToCartFormValues = z.infer<typeof addToCartSchema>;

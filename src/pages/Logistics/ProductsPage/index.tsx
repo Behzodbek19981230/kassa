@@ -82,9 +82,9 @@ export default function LogisticsProductsPage() {
 							<Th>Jo'natuvchi</Th>
 							<Th>Turi</Th>
 							<Th num>1 karobkada</Th>
-							<Th num>Eni, sm</Th>
-							<Th num>Bo'yi, sm</Th>
-							<Th num>Balandligi, sm</Th>
+							<Th num>Eni, m</Th>
+							<Th num>Bo'yi, m</Th>
+							<Th num>Balandligi, m</Th>
 							<Th num>Hajmi, m³</Th>
 							<Th num>Kg</Th>
 							<Th>Bizdagi tovar</Th>

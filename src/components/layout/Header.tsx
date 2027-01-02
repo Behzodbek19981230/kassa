@@ -110,15 +110,16 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
    const [rateModalCurrency, setRateModalCurrency] = useState<ExchangeRateCurrency | null>(null);
    const [newClientsModalOpen, setNewClientsModalOpen] = useState(false);
 
-   const { data: unconfirmedTransfersData } = useWarehouseTransferListQuery(
-      {
-         state: 'in_progress',
-         limit: 1,
-      },
-      // Transfers are sent and confirmed by other users too, so the count is refreshed on its own.
-      { refetchInterval: 60_000, refetchOnWindowFocus: true, enabled: canViewWarehouseTransfer },
+   // Unfinished transfers: new ones (nobody assigned yet) and those in progress. The list filters by one state only.
+   // Others send and confirm transfers too, so the counts are refreshed on their own.
+   const transferCountOptions = { refetchInterval: 60_000, refetchOnWindowFocus: true, enabled: canViewWarehouseTransfer };
+   const { data: newTransfersData } = useWarehouseTransferListQuery({ state: 'new', limit: 1 }, transferCountOptions);
+   const { data: inProgressTransfersData } = useWarehouseTransferListQuery(
+      { state: 'in_progress', limit: 1 },
+      transferCountOptions,
    );
-   const unconfirmedTransfersCount = unconfirmedTransfersData?.pagination.total ?? 0;
+   const unconfirmedTransfersCount =
+      (newTransfersData?.pagination.total ?? 0) + (inProgressTransfersData?.pagination.total ?? 0);
 
    const { data: unconfirmedClientsData } = useClientListQuery(
       {
@@ -351,7 +352,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                               className='flex items-center gap-1.5 whitespace-nowrap px-[15px] py-[17px] text-sm text-ca-nav-text hover:opacity-60 focus:outline-none'
                               aria-label={
                                  unconfirmedTransfersCount > 0
-                                    ? `Skladlararo transfer (${unconfirmedTransfersCount} ta jarayonda)`
+                                    ? `Skladlararo transfer (${unconfirmedTransfersCount} ta yakunlanmagan)`
                                     : 'Skladlararo transfer'
                               }
                            >
@@ -360,7 +361,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                               {unconfirmedTransfersCount > 0 && (
                                  <Badge
                                     variant='danger'
-                                    title={`${unconfirmedTransfersCount} ta transfer jarayonda`}
+                                    title={`${unconfirmedTransfersCount} ta yakunlanmagan transfer`}
                                     className='h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums'
                                  >
                                     {unconfirmedTransfersCount}

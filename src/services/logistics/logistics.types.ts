@@ -30,7 +30,7 @@ export interface LogisticsProduct {
 	type_name?: string | null;
 	/** How many pieces are in one box. Only information: quantities and prices are not multiplied by it. */
 	type_count?: number | null;
-	/** Centimetres. */
+	/** Metres, up to 4 decimals. */
 	width: string;
 	length: string;
 	height: string;

@@ -50,6 +50,7 @@ export default function CatalogPage() {
 	const [galleryProduct, setGalleryProduct] = useState<CatalogProduct | null>(null);
 	const [promoProduct, setPromoProduct] = useState<CatalogProduct | null>(null);
 	const [checkout, setCheckout] = useState<'cart' | 'sale' | null>(null);
+	const [belowPriceIds, setBelowPriceIds] = useState<number[]>([]);
 
 	const [searchText, setSearchText] = useState('');
 	const [search, setSearch] = useState('');
@@ -366,6 +367,7 @@ export default function CatalogPage() {
 					isLoading={isCartLoading}
 					totalCount={cartTotalCount}
 					totalSum={cartTotalSum}
+					belowPriceIds={belowPriceIds}
 					onConfirm={() => setCheckout('sale')}
 				/>
 			)}
@@ -379,6 +381,7 @@ export default function CatalogPage() {
 					cartCount={cartTotalCount}
 					allSummDollar={cartTotalSum}
 					onConfirmed={handleSaleConfirmed}
+					onBelowWorkerPrice={setBelowPriceIds}
 					cancelLabel='Savatga qaytish'
 				/>
 			)}

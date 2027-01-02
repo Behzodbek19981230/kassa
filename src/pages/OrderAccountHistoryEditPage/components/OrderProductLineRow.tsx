@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { FaPlus, FaTrash } from 'react-icons/fa';
 import { Button, Combobox, type ComboboxLoadParams, type ComboboxLoadResult, PriceInput } from '@/components/ui';
 import { formatNumber } from '@/lib/number';
+import { usePermissions } from '@/lib/permissions';
 import { generateId } from '@/lib/utils';
 import { skladProductService } from '@/services/sklad-product/sklad-product.service';
 import type { Warehouse } from '@/services/warehouse/warehouse.types';
@@ -20,16 +21,27 @@ export interface OrderLineValue {
    skladLabel: string;
    count: number | null;
    price: string;
-   /** Lowest price the line may be sold at (the stock's worker price), for every role; null when unknown. */
+   /** The worker price of the stock the line is sold from; null when unknown. */
    workerPrice: string | null;
+   /** The saved line's stock row and price; unset for a line added now. */
+   originalStockId?: string;
+   originalPrice?: string;
 }
 
-/** The worker-price error for a line, if its price is below it. */
-export function workerPriceError(line: Pick<OrderLineValue, 'price' | 'workerPrice'>): string | undefined {
-   const min = Number(line.workerPrice) || 0;
+type PricedLine = Pick<OrderLineValue, 'price' | 'workerPrice' | 'stockId' | 'originalStockId' | 'originalPrice'>;
+
+/** The worker-price error for a line of a user who may not sell below it. */
+export function workerPriceError(line: PricedLine): string | undefined {
+   const workerPrice = Number(line.workerPrice) || 0;
+   // A line already sold below the worker price may keep its price, just not go lower. With another
+   // product or sklad it counts as a new line.
+   const keepsStock = Boolean(line.originalStockId) && line.stockId === line.originalStockId;
+   const min =
+      keepsStock && line.originalPrice != null ? Math.min(workerPrice, Number(line.originalPrice)) : workerPrice;
    // An empty price is reported as a missing field; "0" must not slip under the minimum.
    if (min > 0 && line.price !== '' && (Number(line.price) || 0) < min) {
-      return `Narx ishchi narxdan (${formatNumber(min, 2)} $) kam bo'lmasligi kerak`;
+      const name = min < workerPrice ? 'eski narxdan' : 'ishchi narxdan';
+      return `Narx ${name} (${formatNumber(min, 2)} $) kam bo'lmasligi kerak`;
    }
 }
 
@@ -82,7 +94,8 @@ export default function OrderProductLineRow({
    const loadedStocks = useRef(new Map<string, SkladProduct>());
    const loadedCards = useRef(new Map<string, Warehouse>());
    const lineTotal = (Number(value.count) || 0) * (Number(value.price) || 0);
-   const priceError = workerPriceError(value);
+   const { canSellBelowWorkerPrice } = usePermissions();
+   const priceError = canSellBelowWorkerPrice ? undefined : workerPriceError(value);
 
    const loadSkladOptions = async ({ search, page }: ComboboxLoadParams): Promise<ComboboxLoadResult> => {
       const result = await skladTypeService.list({ search: search || undefined, page, limit: 20 });
@@ -154,7 +167,7 @@ export default function OrderProductLineRow({
    }
 
    return (
-      <div className='mb-3'>
+      <div className={error || priceError ? 'mb-3 rounded-[3px] bg-ca-danger-bg p-2' : 'mb-3'}>
          <div className='flex flex-wrap items-start gap-3'>
             <div className='min-w-37.5 flex-1'>
                <label className='mb-1 block text-xs font-semibold text-ca-heading'>
@@ -199,8 +212,8 @@ export default function OrderProductLineRow({
                <PriceInput
                   value={value.price}
                   onChange={(price) => onChange({ ...value, price })}
-                  aria-invalid={priceError ? true : undefined}
-                  className={priceError ? 'border-ca-red' : undefined}
+                  aria-invalid={error || priceError ? true : undefined}
+                  className={error || priceError ? 'border-ca-red' : undefined}
                />
                <p className='mt-1 text-[11px] text-ca-text'>
                   Summa: <span className='font-semibold text-ca-heading'>{formatNumber(lineTotal, 2)} $</span>

@@ -44,6 +44,11 @@ export interface User {
 	is_staff?: boolean;
 	/** Whether the user works the kassa: only then do they see the "Kassa" menu and may close, print or export it. */
 	is_kassa?: boolean;
+	/**
+	 * May sell below the stock's worker price. On `/user-info/` the role is already taken into account;
+	 * on `/user/` it is the saved flag, which only a Super Admin may change.
+	 */
+	can_sell_below_worker_price?: boolean;
 	date_joined: string;
 	role: number | null;
 	roles?: UserRoleDetail | null;
@@ -136,6 +141,8 @@ export interface UserPayload {
 	oylik_som?: string;
 	/** Edit only: blocks / unblocks the user. Always sent on a full update so the saved value isn't reset. */
 	is_login_blocked?: boolean;
+	/** Super Admin only, and only for the roles that may have it; omit to keep the saved value. */
+	can_sell_below_worker_price?: boolean;
 }
 
 /**

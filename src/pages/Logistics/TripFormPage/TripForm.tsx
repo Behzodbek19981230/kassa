@@ -296,7 +296,7 @@ export default function TripForm({ trip }: { trip?: TripDetail }) {
 								<Th num>Qoldiq</Th>
 								<Th num>Jo'natiladi</Th>
 								<Th num>Qoladi</Th>
-								<Th>Eni × bo'yi × bal., sm</Th>
+								<Th>Eni × bo'yi × bal., m</Th>
 								<Th num>Kg</Th>
 								<Th num>Hajm, m³</Th>
 								<Th num>Narxi</Th>

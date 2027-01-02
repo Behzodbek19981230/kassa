@@ -19,7 +19,7 @@ import {
 	Textarea,
 	useNotification,
 } from '@/components/ui';
-import { getApiErrorMessage } from '@/lib/errors';
+import { getApiErrorMessage, getBelowWorkerPriceError } from '@/lib/errors';
 import { formatNumber, roundMoney } from '@/lib/number';
 import { useConfirmSaleMutation } from '@/services/order-cart/order-cart.queries';
 import type { ConfirmSaleSummary } from '@/services/order-cart/order-cart.types';
@@ -59,6 +59,8 @@ interface ConfirmSaleModalProps {
 	cartCount: number;
 	allSummDollar: number;
 	onConfirmed: (summary: ConfirmSaleSummary) => void;
+	/** Cart line ids the server refused as below the worker price (empty on a new attempt). */
+	onBelowWorkerPrice: (cartDraftIds: number[]) => void;
 	cancelLabel?: string;
 }
 
@@ -70,6 +72,7 @@ export default function ConfirmSaleModal({
 	cartCount,
 	allSummDollar,
 	onConfirmed,
+	onBelowWorkerPrice,
 	cancelLabel = 'Bekor qilish',
 }: ConfirmSaleModalProps) {
 	const { notify } = useNotification();
@@ -129,6 +132,7 @@ export default function ConfirmSaleModal({
 			return;
 		}
 
+		onBelowWorkerPrice([]);
 		try {
 			const result = await confirmSaleMutation.mutateAsync({
 				company: companyId,
@@ -153,6 +157,8 @@ export default function ConfirmSaleModal({
 			setOpen(false);
 			onConfirmed(result.summary);
 		} catch (err) {
+			const belowPrice = getBelowWorkerPriceError(err);
+			if (belowPrice) onBelowWorkerPrice(belowPrice.items.flatMap((item) => item.cart_draft ?? []));
 			setFormError(getApiErrorMessage(err, 'Tasdiqlashda xatolik yuz berdi'));
 		}
 	});

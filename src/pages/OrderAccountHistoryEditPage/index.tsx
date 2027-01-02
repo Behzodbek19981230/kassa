@@ -7,7 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Button, Checkbox, DatePicker, FormField, Input, PriceInput, Textarea, useNotification } from '@/components/ui';
 import { useCurrentCompany } from '@/lib/company';
-import { getApiErrorMessage } from '@/lib/errors';
+import { getApiErrorMessage, getBelowWorkerPriceError } from '@/lib/errors';
 import { formatNumber, roundMoney } from '@/lib/number';
 import { usePermissions } from '@/lib/permissions';
 import { generateId } from '@/lib/utils';
@@ -91,7 +91,7 @@ export default function OrderAccountHistoryEditPage() {
    const orderId = id ? Number(id) : undefined;
    const { notify } = useNotification();
    const { canWrite } = useCurrentCompany();
-   const { canEditRecord, isSuperAdmin } = usePermissions();
+   const { canEditRecord, isSuperAdmin, canSellBelowWorkerPrice } = usePermissions();
    const [formError, setFormError] = useState('');
 
    useEffect(() => {
@@ -129,11 +129,14 @@ export default function OrderAccountHistoryEditPage() {
                           .then((s) => s.worker_price)
                           .catch(() => null)
                      : (stock?.worker_price ?? null);
+               const stockId = line.sklad_product != null ? String(line.sklad_product) : stock ? String(stock.id) : '';
                return {
                   key: generateId(),
                   type_sklad: line.type_sklad != null ? String(line.type_sklad) : '',
                   skladLabel: line.type_sklad_detail?.name ?? '',
-                  stockId: line.sklad_product != null ? String(line.sklad_product) : stock ? String(stock.id) : '',
+                  stockId,
+                  originalStockId: stockId,
+                  originalPrice: String(line.price),
                   warehouse: line.warehouse,
                   productLabel: [
                      line.brand_detail?.name,
@@ -229,8 +232,7 @@ export default function OrderAccountHistoryEditPage() {
             rowErrs[i] = 'Skladni tanlang';
          } else if (!row.stockId) {
             rowErrs[i] = 'Bu tovar tanlangan skladda topilmadi';
-         } else {
-            // No role, Super Admin included, may sell below the worker price.
+         } else if (!canSellBelowWorkerPrice) {
             const priceErr = workerPriceError(row);
             if (priceErr) rowErrs[i] = priceErr;
          }
@@ -276,6 +278,18 @@ export default function OrderAccountHistoryEditPage() {
          notify({ title: 'Buyurtma yangilandi' });
          navigate(-1);
       } catch (err) {
+         const belowPrice = getBelowWorkerPriceError(err);
+         if (belowPrice) {
+            const errs: Record<number, string> = {};
+            for (const line of belowPrice.items) {
+               if (line.item_index != null) {
+                  errs[line.item_index] = `Ishchi narxidan past (ishchi narxi ${formatNumber(line.worker_price, 2)} $)`;
+               }
+            }
+            setRowErrors(errs);
+            setFormError(belowPrice.message);
+            return;
+         }
          const rowErrs = extractRowErrors(err);
          if (Object.keys(rowErrs).length) {
             setRowErrors(rowErrs);

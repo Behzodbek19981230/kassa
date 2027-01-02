@@ -37,6 +37,9 @@ function buildUserFormData(payload: UserPayload, avatar?: File | null) {
   if (payload.oylik_dollar != null) formData.append('oylik_dollar', payload.oylik_dollar)
   if (payload.oylik_som != null) formData.append('oylik_som', payload.oylik_som)
   if (payload.is_login_blocked != null) formData.append('is_login_blocked', String(payload.is_login_blocked))
+  if (payload.can_sell_below_worker_price != null) {
+    formData.append('can_sell_below_worker_price', String(payload.can_sell_below_worker_price))
+  }
   if (avatar) formData.append('avatar', avatar)
   return formData
 }

@@ -10,11 +10,11 @@ export default function ArchiveSwitch({ children, archive }: { children: ReactNo
 
 	return (
 		<>
-			<div className='mb-3 flex gap-2'>
-				<Button type='button' size='sm' variant={isArchive ? 'white' : 'theme'} onClick={() => setIsArchive(false)}>
+			<div className='mb-3 flex gap-2 rounded-[3px] bg-ca-silver-light p-3 shadow-sm'>
+				<Button type='button' className='flex-1' variant={isArchive ? 'white' : 'theme'} onClick={() => setIsArchive(false)}>
 					Ro'yxat
 				</Button>
-				<Button type='button' size='sm' variant={isArchive ? 'theme' : 'white'} onClick={() => setIsArchive(true)}>
+				<Button type='button' className='flex-1' variant={isArchive ? 'theme' : 'white'} onClick={() => setIsArchive(true)}>
 					Arxiv
 				</Button>
 			</div>

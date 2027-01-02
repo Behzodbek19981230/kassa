@@ -126,6 +126,7 @@ export default function PlaceOrderPage() {
    const loadedClients = useRef(new Map<string, Client>());
    const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
    const [confirmSaleOpen, setConfirmSaleOpen] = useState(false);
+   const [belowPriceIds, setBelowPriceIds] = useState<number[]>([]);
    const [clearCartOpen, setClearCartOpen] = useState(false);
 
    const {
@@ -495,7 +496,10 @@ export default function PlaceOrderPage() {
                                  const totalPrice =
                                     Number(item.total_price) || item.count * Number(item.price);
                                  return (
-                                    <TableRow key={item.id} className='bg-red-50'>
+                                    <TableRow
+                                       key={item.id}
+                                       className={belowPriceIds.includes(item.id) ? 'bg-ca-danger-bg text-ca-red' : 'bg-red-50'}
+                                    >
                                        <TableCell>{index + 1}</TableCell>
                                        {cartCols.isVisible('location') && (
                                           <TableCell>
@@ -638,6 +642,7 @@ export default function PlaceOrderPage() {
                cartCount={cartTotalCount}
                allSummDollar={cartTotalSum}
                onConfirmed={handleSaleConfirmed}
+               onBelowWorkerPrice={setBelowPriceIds}
             />
          )}
 

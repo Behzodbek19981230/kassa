@@ -43,6 +43,31 @@ export function getApiErrorMessage(err: unknown, fallback: string): string {
 	return fallback;
 }
 
+export interface BelowWorkerPriceItem {
+	/** Order edit only: the line's position in the sent `items`, from 0. */
+	item_index?: number;
+	/** Sale confirmation only: the cart line's id. */
+	cart_draft?: number;
+	warehouse: number;
+	sklad_product: number | null;
+	name: string;
+	price: string;
+	worker_price: string;
+}
+
+/** The server's "sold below the worker price" refusal (`code: below_worker_price`), with every offending line. */
+export function getBelowWorkerPriceError(err: unknown): { message: string; items: BelowWorkerPriceItem[] } | null {
+	if (!isAxiosError(err)) return null;
+	const data = err.response?.data as { code?: unknown; items?: unknown } | undefined;
+	// DRF may wrap the code in a list.
+	const code = Array.isArray(data?.code) ? data.code[0] : data?.code;
+	if (code !== 'below_worker_price') return null;
+	return {
+		message: getApiErrorMessage(err, "Ishchi narxidan past narxda sotishga ruxsatingiz yo'q"),
+		items: Array.isArray(data?.items) ? (data.items as BelowWorkerPriceItem[]) : [],
+	};
+}
+
 /** Like `getApiErrorMessage`, but also reads error bodies that arrive as a Blob (requests made with `responseType: 'blob'`). */
 export async function getApiErrorMessageAsync(err: unknown, fallback: string): Promise<string> {
 	if (isAxiosError(err) && err.response?.data instanceof Blob) {
